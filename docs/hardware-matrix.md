@@ -24,7 +24,7 @@ From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURC
 
 ## First boot and recovery sequence
 
-Before the device session, use `mtools`, `zstd` and the offline checker to verify the Omarchy boot patch and the compressed ESP extracted from its 4.5.0 installer. The output records the hashes of the reference rEFInd, Android launcher, filesystem drivers and firmware.
+Before the device session, use `mtools`, `zstd` and the offline checker to verify the Omarchy boot patch and the compressed ESP extracted from its 4.5.0 installer. The output confirms the firmware embedded in the Android-format boot image and records the hashes of the reference rEFInd, Android launcher and filesystem drivers.
 
 ```sh
 python3 scripts/verify-boot-reference.py erhai-bootpatch.zip omarchy-esp.img.zst

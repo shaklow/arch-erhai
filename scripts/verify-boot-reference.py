@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from zipfile import BadZipFile, ZipFile
+import zlib
 
 
 def check_digest(name, actual, expected):
@@ -29,6 +30,25 @@ def verify_efi(name, data):
         raise ValueError(f"{name} is not an ARM64 PE executable")
 
 
+def verify_embedded_firmware(image, firmware):
+    page_size = 4096  # Android boot header v4 uses a fixed page size.
+    if len(image) < page_size or image[:8] != b"ANDROID!" or int.from_bytes(image[40:44], "little") != 4:
+        raise ValueError("Mu-erhai.img must contain an Android v4 boot header")
+    kernel_size = int.from_bytes(image[8:12], "little")
+    if not 0 < kernel_size <= len(image) - page_size:
+        raise ValueError("Mu-erhai.img has an invalid kernel size")
+
+    gzip = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    kernel = gzip.decompress(image[page_size:page_size + kernel_size], len(firmware) + page_size)
+    dtb = gzip.unused_data
+    offset = kernel.find(firmware)
+    if not gzip.eof or offset < 0:
+        raise ValueError("Mu-erhai.img does not embed the verified firmware")
+    if dtb[:4] != b"\xd0\x0d\xfe\xed" or int.from_bytes(dtb[4:8], "big") != len(dtb):
+        raise ValueError("Mu-erhai.img lacks the appended DTB")
+    print(f"Mu-erhai.img embeds the locked firmware at gzip output offset {offset} and appends a DTB")
+
+
 def verify_boot_reference(bootpatch, esp, lock):
     firmware = lock["mu_silicium"]
     refind = lock["refind"]
@@ -36,12 +56,11 @@ def verify_boot_reference(bootpatch, esp, lock):
     verify_file(esp, refind["esp_zstd_sha256"])
 
     with ZipFile(bootpatch) as bundle:
-        for name, expected in (
-            (firmware["uefi_file"], firmware["uefi_sha256"]),
-            ("Mu-erhai.img", firmware["image_sha256"]),
-        ):
-            contents = bundle.read(name)
-            check_digest(name, hashlib.sha256(contents).hexdigest(), expected)
+        fd = bundle.read(firmware["uefi_file"])
+        image = bundle.read("Mu-erhai.img")
+    check_digest(firmware["uefi_file"], hashlib.sha256(fd).hexdigest(), firmware["uefi_sha256"])
+    check_digest("Mu-erhai.img", hashlib.sha256(image).hexdigest(), firmware["image_sha256"])
+    verify_embedded_firmware(image, fd)
 
     required_paths = (
         (refind["efi_path"], refind["efi_sha256"]),
@@ -72,7 +91,7 @@ def main():
     lock_path = Path(__file__).resolve().parents[1] / "sources.lock"
     try:
         verify_boot_reference(args.bootpatch, args.esp, json.loads(lock_path.read_text()))
-    except (BadZipFile, KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (BadZipFile, KeyError, OSError, ValueError, subprocess.CalledProcessError, zlib.error) as error:
         parser.exit(1, f"verify-boot-reference: {error}\n")
 
 
