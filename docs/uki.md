@@ -31,7 +31,7 @@ The local UKIs use a fixture PARTUUID. A separate Ubuntu candidate initramfs was
 
 ## Kernel packages and rollback
 
-The kernel workflow emits the Image, DTB and modules archive and an external-module headers archive with a shared checksum file. Extract the workflow ZIP and give its directory to the Arch build host.
+The [native kernel workflow](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) emitted the Image, DTB and modules archive and the external-module headers archive with a shared checksum file. It compiled an external module from the exported header tree and checked its vermagic. Extract the workflow ZIP and give its directory to the Arch build host.
 
 ```sh
 ERHAI_KERNEL_DIST=/absolute/path/to/kernel-artifact \
