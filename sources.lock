@@ -79,7 +79,7 @@
     "a8xx_typed_ssbo": {
       "test_pkgrel": "3.3",
       "patch": "0005-turnip-a8xx-typed-ssbo.patch",
-      "sha256": "f3e3ca190a997d136ed9962e346d066491c20a9186ce3d5eb772d179b576e030"
+      "sha256": "25257a62e51c091dbeae631ca04df66a22550b4efdb8e49c2ac420ecdc13fd1c"
     }
   },
   "denial": {

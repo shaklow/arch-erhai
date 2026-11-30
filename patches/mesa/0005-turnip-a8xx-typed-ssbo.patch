@@ -26,13 +26,13 @@ Original patch SHA-256: db09cd21e029b2904ff9c4abd23877f03f6c75045a047b0ae24afd1e
 
 ---
  .../nir/tests/load_store_vectorizer_tests.cpp      |  81 +++++++++++++++
- src/freedreno/ir3/ir3_compiler.h                   |  17 ++++
+ src/freedreno/ir3/ir3_compiler.h                   |   9 ++
  src/freedreno/ir3/ir3_compiler_nir.c               |  45 +++++++-
  src/freedreno/ir3/ir3_ssbo.h                       |  54 ++++++++++
  src/freedreno/vulkan/tu_cmd_buffer.cc              |   2 +
  src/freedreno/vulkan/tu_common.h                   |   2 +-
  src/freedreno/vulkan/tu_descriptor_set.cc          |  24 +++--
- src/freedreno/vulkan/tu_descriptor_set.h           |   6 ++
+ src/freedreno/vulkan/tu_descriptor_set.h           |  14 +++
  src/freedreno/vulkan/tu_device.cc                  |  29 ++++--
  src/freedreno/vulkan/tu_shader.cc                  | 113 ++++++++++++++++-----
  10 files changed, 324 insertions(+), 49 deletions(-)
@@ -136,21 +136,13 @@ index ccf921b581a4f32482c251537f4609013bd64f20..8d71833b0202170fd7956856ef7e0eae
  protected:
     nir_load_store_vectorize_test()
 diff --git a/src/freedreno/ir3/ir3_compiler.h b/src/freedreno/ir3/ir3_compiler.h
-index fbeffcc31012a774055b4de8e24f376644afb6ea..2f4bf5f0f58221abdf5f32623f19befb1511b8b7 100644
+index fbeffcc31012a774055b4de8e24f376644afb6ea..5175592f741c4eb75c76c436eeaaece227f9012a 100644
 --- a/src/freedreno/ir3/ir3_compiler.h
 +++ b/src/freedreno/ir3/ir3_compiler.h
-@@ -23,6 +23,21 @@ BEGINC;
+@@ -23,6 +23,13 @@ BEGINC;
  struct ir3_ra_reg_set;
  struct ir3_shader;
 
-+static inline bool
-+ir3_has_typed_ssbo(const struct fd_dev_info *info)
-+{
-+   /* Turnip's A8XX descriptor carries an unshifted byte address. isam.v
-+    * also keeps legacy 32-bit loads at the base descriptor index. */
-+   return info->chip == A8XX && info->props.has_isam_v;
-+}
-+
 +static inline unsigned
 +ir3_ssbo_base_descriptors(const struct fd_dev_info *info)
 +{
@@ -161,7 +153,7 @@ index fbeffcc31012a774055b4de8e24f376644afb6ea..2f4bf5f0f58221abdf5f32623f19befb
  struct ir3_compiler_options {
     /* If true, promote UBOs (except for constant data) to constants using ldc.k
      * in the preamble. The driver should ignore everything in ubo_state except
-@@ -46,6 +61,8 @@ struct ir3_compiler_options {
+@@ -46,6 +53,8 @@ struct ir3_compiler_options {
     bool storage_16bit;
     /* True if 8-bit descriptors are available. */
     bool storage_8bit;
@@ -367,7 +359,7 @@ index dfa46d8b359a1785e27f4e259e390ce8e87b71d0..053ea265b2e884482d21c03e8b3b320e
 
  #define TU_MAX_VIS_STREAMS 4
 diff --git a/src/freedreno/vulkan/tu_descriptor_set.cc b/src/freedreno/vulkan/tu_descriptor_set.cc
-index 18b9299a3c9bfb154634b511e343a816e186af94..5698e393df54db32a8c05f66b1eaf57c4d259175 100644
+index 18b9299a3c9bfb154634b511e343a816e186af94..6eae03bc505a0d314e01adce3c96e08d70849240 100644
 --- a/src/freedreno/vulkan/tu_descriptor_set.cc
 +++ b/src/freedreno/vulkan/tu_descriptor_set.cc
 @@ -63,10 +63,8 @@ descriptor_size(struct tu_device *dev,
@@ -409,7 +401,7 @@ index 18b9299a3c9bfb154634b511e343a816e186af94..5698e393df54db32a8c05f66b1eaf57c
        dst += FDL6_TEX_CONST_DWORDS;
     }
 +
-+   if (ir3_has_typed_ssbo(info)) {
++   if (tu_has_typed_ssbo(info)) {
 +      /* Keep the original R16/R8 slots and their untyped size encoding. */
 +      const pipe_format formats[] = { PIPE_FORMAT_R32_UINT,
 +         PIPE_FORMAT_R32G32_UINT, PIPE_FORMAT_R32G32B32A32_UINT };
@@ -423,24 +415,32 @@ index 18b9299a3c9bfb154634b511e343a816e186af94..5698e393df54db32a8c05f66b1eaf57c
 
  template <chip CHIP>
 diff --git a/src/freedreno/vulkan/tu_descriptor_set.h b/src/freedreno/vulkan/tu_descriptor_set.h
-index 74b36ec193bd42aa34e35892d58810bf27b1849a..d4bd626fabecab45a946d8991045d08dd8cd11d5 100644
+index 74b36ec193bd42aa34e35892d58810bf27b1849a..603ab5114296331aeea0efa1832768607b9c7285 100644
 --- a/src/freedreno/vulkan/tu_descriptor_set.h
 +++ b/src/freedreno/vulkan/tu_descriptor_set.h
-@@ -28,6 +28,12 @@
+@@ -28,6 +28,20 @@
   */
  #define MAX_SET_SIZE ((1 << 28) * 4)
 
++static inline bool
++tu_has_typed_ssbo(const struct fd_dev_info *info)
++{
++   /* The A8XX descriptor carries an unshifted byte address. isam.v
++    * also keeps legacy 32-bit loads at the base descriptor index. */
++   return info->chip == A8XX && info->props.has_isam_v;
++}
++
 +static inline unsigned
 +tu_storage_buffer_descriptor_count(const struct fd_dev_info *info)
 +{
-+   return ir3_ssbo_base_descriptors(info) + (ir3_has_typed_ssbo(info) ? 3 : 0);
++   return ir3_ssbo_base_descriptors(info) + (tu_has_typed_ssbo(info) ? 3 : 0);
 +}
 +
  /* The vma heap reserves 0 to mean NULL; we have to offset by some amount to
   * ensure we can allocate the entire BO without hitting zero. The actual
   * amount doesn't matter.
 diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
-index 28198219675afec157f9e69c5a67326f219922cb..9e8cc01863b1720029078a7269926d40f0486702 100644
+index 28198219675afec157f9e69c5a67326f219922cb..5f2cb25fc4926b59ec26458f7a82ab9f5ae2ea8c 100644
 --- a/src/freedreno/vulkan/tu_device.cc
 +++ b/src/freedreno/vulkan/tu_device.cc
 @@ -996,10 +996,9 @@ tu_get_physical_device_properties_1_1(struct tu_physical_device *pdevice,
@@ -451,7 +451,7 @@ index 28198219675afec157f9e69c5a67326f219922cb..9e8cc01863b1720029078a7269926d40
 -    * sampler descriptor.
 -    */
 -   p->maxPerSetDescriptors = MAX_SET_SIZE / (2 * FDL6_TEX_CONST_DWORDS * 4);
-+   unsigned max_descriptor_slots = MAX2(2, tu_storage_buffer_descriptor_count(pdevice->info));
++   unsigned max_descriptor_slots = MAX2(2u, tu_storage_buffer_descriptor_count(pdevice->info));
 +   p->maxPerSetDescriptors = MAX_SET_SIZE /
 +      (max_descriptor_slots * FDL6_TEX_CONST_DWORDS * 4);
     /* Our buffer size fields allow only this much */
@@ -465,7 +465,7 @@ index 28198219675afec157f9e69c5a67326f219922cb..9e8cc01863b1720029078a7269926d40
 +static uint32_t
 +max_storage_buffers(const struct fd_dev_info *info)
 +{
-+   if (ir3_has_typed_ssbo(info))
++   if (tu_has_typed_ssbo(info))
 +      return max_descriptor_set_size / tu_storage_buffer_descriptor_count(info);
 +   return max_descriptor_set_size;
 +}
@@ -524,7 +524,7 @@ index 28198219675afec157f9e69c5a67326f219922cb..9e8cc01863b1720029078a7269926d40
           .bindless_fb_read_slot = -1,
           .storage_16bit = physical_device->info->props.storage_16bit,
           .storage_8bit = physical_device->info->props.storage_8bit,
-+         .typed_isam_ssbo = ir3_has_typed_ssbo(physical_device->info),
++         .typed_isam_ssbo = tu_has_typed_ssbo(physical_device->info),
           .shared_push_consts = !TU_DEBUG(PUSH_CONSTS_PER_STAGE),
           .uche_trap_base = physical_device->uche_trap_base,
        };
