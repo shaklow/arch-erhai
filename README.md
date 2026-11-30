@@ -21,9 +21,13 @@ scripts/verify-rootfs.py "$PWD/dist/arch-erhai-minimal-aarch64.tar.zst"
 
 The output includes the rootfs, installed package versions and its SHA-256. The rootfs is a generic, desktop-independent userspace for later Erhai builds. Its account setup happens offline on the target filesystem. See [UKI integration and provisioning](docs/uki.md).
 
-Use `--export-packages` during an online build to save the signed dependency closure. Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds. The Denial and development manifests record later profile inputs.
+Use `--export-packages` during an online build to save the signed dependency closure. Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds.
 
 For an offline ext4 image, run `sudo scripts/build-image.sh dist/arch-erhai-minimal-aarch64.tar.zst dist/arch-erhai.ext4 2G`. It runs a read-only filesystem check on the new image. Device identity and proposed partition UUIDs can be inspected with `installer/erhai-plan`.
+
+## Denial desktop
+
+Use `--profile denial` to build the ARM64 desktop rootfs with Denial, SDDM and its touch keyboard. The desktop build can export the signed package set for a local replay and assemble a file-backed ext4 image for later provisioning. [Desktop build and provisioning](docs/desktop.md)
 
 ## Development
 

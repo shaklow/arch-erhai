@@ -12,7 +12,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Suspend and charge | Record `s2idle` state and wake sources, 30 manual and 30 lid cycles, 100 DPMS cycles, timed idle suspend, unattended battery drain and resume after CPU/GPU/storage load. Include USB data, fast charge and external-display cases. |
 | Audio and sensors | Verify speaker, microphone, Bluetooth and USB/DP audio, and record stock speaker protection limitations. Verify all orientations, ambient light, and stopping and restarting sensor streams over sleep. |
 | Adreno compute | Compare Mesa `3.1`, `3.2` and `3.3` on the same kernel. Check aligned and unaligned storage-buffer addresses, descriptor arrays and dynamic offsets, exact `vec3` results and robustness2. Record GPU errors and compare output before measuring performance. |
-| Desktop | Verify Denial session from SDDM with touch, on-screen keyboard, logout, lock, resumption and sane scale before accepting the desktop profile. |
+| Desktop | Use the [Denial desktop image](desktop.md) with stock Mesa first. Verify SDDM touch and on-screen password entry, Denial Wayland login, logout back to the greeter, lock and unlock, suspend and resume, and usable scale and touch mapping. Record the DRM connector and mode before setting display defaults. Check Fcitx5 input in Wayland and Xwayland applications. |
 | Update and recovery | Verify UKI plus matching modules for both current and fallback versions, pacman upgrade with an offline or full ESP, manual fallback, and ColorOS OTA recovery. Use file-backed fault simulations before trying devices. |
 
 ## Read-only collection

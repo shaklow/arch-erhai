@@ -72,6 +72,11 @@ mapfile -t packages < "$project/profiles/minimal/packages.list"
 keyring=/etc/pacman.d/gnupg/
 if [[ $profile == denial ]]; then
     sddm_package=$(realpath -e -- "$sddm_package")
+    printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Never\n' > "$work/local.conf"
+    if [[ $(pacman --config "$work/local.conf" -Qqp -- "$sddm_package") != erhai-sddm ]]; then
+        echo "Expected the project-built erhai-sddm package." >&2
+        exit 1
+    fi
     keyring=$work/gnupg
     install -d -m 0700 "$keyring"
     if [[ -n $package_dir ]]; then
@@ -132,8 +137,6 @@ fi
 if [[ $profile == denial ]]; then
     # Only the project-built SDDM config uses this local transaction.
     # The distro and pinned Denial packages use the signed transaction above.
-    printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Never\n' > "$work/local.conf"
-    [[ $(pacman --config "$work/local.conf" -Qp --queryformat '%n' -- "$sddm_package") == erhai-sddm ]] || usage
     pacman --config "$work/local.conf" --root "$root" -U --noconfirm -- "$sddm_package"
     packages+=(erhai-sddm)
     systemctl --root="$root" enable sddm.service
