@@ -17,6 +17,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 - Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
 - The [native Ubuntu candidate build](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) exported the ARM64 Image, OPD2413 DTB, modules and external-module headers for `7.2.15-erhai-dev-arch-erhai`. It compiled an external module and checked its vermagic. The [package run](https://github.com/shaklow/arch-erhai/actions/runs/46395287504) assembled four pacman packages and verified that pacman refuses to remove a release with a visible UKI. See [UKI integration notes](docs/uki.md).
+- Verify the local Omarchy boot patch and compressed ESP with `python3 scripts/verify-boot-reference.py BOOTPATCH ESP`. It uses `mtools` and checks the locked inputs and ARM64 EFI binaries before the [first-boot and recovery sequence](docs/hardware-matrix.md#first-boot-and-recovery-sequence).
 - Record the exact command and outcome for each claimed verification. Distinguish source inspection, compilation, package assembly and physical-device results. Report the runner failure when a check is blocked.
 
 ## Handoff

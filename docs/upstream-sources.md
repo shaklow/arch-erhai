@@ -13,7 +13,7 @@
 | [SDDM v0.21.0](https://github.com/sddm/sddm/tree/v0.21.0) | SDDM session and greeter reference. Confirm the actual package in the Arch Linux ARM transaction before testing login. |
 | [Arch Linux ARM keyring](https://github.com/archlinuxarm/archlinuxarm-keyring/tree/91e6b11698f8df66042d56aaa56fbe9c9263847d) | The signed bootstrap was verified against the recorded build-system key fingerprint. |
 
-The Omarchy release ZIP, embedded `ERHAI_UEFI.fd` and `Mu-erhai.img` were hashed locally. The corresponding Mu-Silicium source commit remains unknown. Treat the ZIP digest as the binary identity. A Project-Silicium release number by itself does not identify this build.
+The Omarchy release ZIP, embedded `ERHAI_UEFI.fd` and `Mu-erhai.img` were hashed locally. The firmware contains the `Project Silicium` build string. The standard Project Silicium image archives from `v3.9`, `v4.0` and `v4.1` were checked against their GitHub digests. None of their entries has the hash of either Erhai payload. The source commit remains unknown. Use the Omarchy ZIP digest as the reference binary identity. [Project Silicium releases](https://github.com/Project-Silicium/Mu-Silicium/releases) · [Omarchy 4.5.0 release](https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/tag/4.5.0)
 
 The official installer advertises its full ZIP digest. The selected ESP entry was retrieved separately using its ZIP offset and checked against its CRC before hashing. Its `EFI/BOOT/bootaa64.efi` embeds rEFInd 0.14.2, corroborated by the packaged configuration. The ESP includes ext4 and Btrfs drivers and an AndroidBootPkg entry. The binary, config and ext4 driver hashes are in the lock.
 

@@ -1,0 +1,14 @@
+--- a/erhai-cover.py
++++ b/erhai-cover.py
+@@ -64,7 +64,10 @@ def main():
+         print(f'cover: following {node}, cover {"closed" if closed else "open"}', flush=True)
+         while True:
+             select.select([fd], [], [])
+-            for _sec, _usec, kind, code, value in EVENT.iter_unpack(os.read(fd, EVENT.size * 64)):
++            data = os.read(fd, EVENT.size * 64)
++            if not data:
++                raise OSError('lid input disconnected')
++            for _sec, _usec, kind, code, value in EVENT.iter_unpack(data):
+                 if kind == EV_SW and code == SW_LID and bool(value) != closed:
+                     closed = bool(value)
+                     inhibit_touch(closed)

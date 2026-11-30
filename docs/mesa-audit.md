@@ -18,3 +18,9 @@ cd mesa-26.3.1
 git apply --check /path/to/ubuntu-erhai/packaging/mesa/patches/NAME
 git apply --reverse --check /path/to/ubuntu-erhai/packaging/mesa/patches/NAME
 ```
+
+## ARM64 test build
+
+`scripts/stage-mesa.sh build/mesa` stages the verified public recipe, the two candidate patches and the upstream signing keys in a new directory. The derived recipe builds `1:26.3.1-3.1` and keeps the public recipe's driver build options. The workflow uses a disposable Arch Linux ARM chroot to upgrade `mesa`, `vulkan-freedreno`, `vulkan-swrast` and `vulkan-mesa-implicit-layers` together.
+
+The offline checks initialize surfaceless Mesa EGL, load the Freedreno ICD and negotiate its Vulkan loader interface, and enumerate the software Vulkan device with `vulkaninfo`. Adreno rendering and performance acceptance remain in the [OPD2413 hardware matrix](hardware-matrix.md). [ARM64 Mesa workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-mesa.yml)

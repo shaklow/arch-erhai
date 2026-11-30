@@ -22,6 +22,18 @@ From Android, collect `adb shell getprop ro.product.model`, `adb shell getprop r
 
 From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURCE,FSTYPE /`, `lsblk -o NAME,SIZE,FSTYPE,PARTLABEL,PARTUUID`, DTB model and compatible strings under `/sys/firmware/devicetree/base`, and the kernel journal. Compare mount source, filesystem, EFI state and any UFS, DTB or remoteproc errors before testing userspace features.
 
+## First boot and recovery sequence
+
+Before the device session, use `mtools`, `zstd` and the offline checker to verify the Omarchy boot patch and the compressed ESP extracted from its 4.5.0 installer. The output records the hashes of the reference rEFInd, Android launcher, filesystem drivers and firmware.
+
+```sh
+python3 scripts/verify-boot-reference.py erhai-bootpatch.zip omarchy-esp.img.zst
+```
+
+1. Record the exact device and Android build, current Android slot, readable partition map, and the stock boot files for the slot under test. Verify the archive below. Keep the matching stock images and a copy of the partition map available from a separate machine.
+2. At the authorized device session, confirm the UFS partitions and recovery access before touching the Android boot path. Compare the actual ESP and root PARTUUIDs against the saved plan. Record whether the device exposes both volumes in the rEFInd log.
+3. Confirm the rEFInd Android entry returns to the original ColorOS installation. Then boot the Omarchy reference and the Ubuntu candidate against the same provisioned test root, using the DTB paired with each kernel. Save the two sets of logs before enabling optional device packages.
+4. Verify the visible fallback UKI and its matching modules before trying a package update. Use the rEFInd menu to select the fallback if the candidate fails. Once a fallback boots, use [`erhai-boot rollback`](uki.md#kernel-packages-and-rollback) to hide the failed entry and confirm Android still boots. Handle recovery of the Android boot images against the verified archive and the recorded slot in a separately authorized session.
 
 ## Offline backup files
 
@@ -34,3 +46,20 @@ installer/erhai-plan verify-backup opd2413-slot-a.tar
 ```
 
 The archive retains the slot and SHA-256 of each file. Check the archive before using it for a later recovery plan.
+
+## Cover, suspend and charging baseline
+
+The Ubuntu candidate's DTB declares the cover Hall switch as `EV_SW`/`SW_LID`, with wake on cover-open. The Arch `erhai-cover` service handles touch and pen gating. The same switch event remains available to logind for suspend. The upstream power-key helper uses GNOME lock and backlight APIs and consumes a suspend marker before acting on a wake press. Check the logind policy and power-key wake behavior before adding a graphical power-key action.
+
+Record this state at idle and after resume. Repeat while unplugged, on USB power and attached to an external display. Save the kernel journal alongside the output to link PMIC GLINK, Type-C and power-supply changes to each test.
+
+```sh
+systemd-analyze cat-config systemd/logind.conf
+systemd-inhibit --list
+cat /sys/power/mem_sleep
+for supply in /sys/class/power_supply/*; do
+  [ -r "$supply/uevent" ] || continue
+  printf '\n%s\n' "$supply"
+  cat "$supply/uevent"
+done
+```
