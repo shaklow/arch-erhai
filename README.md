@@ -15,6 +15,8 @@ The output includes the rootfs, installed package versions and its SHA-256. The 
 
 Use `--export-packages` during an online build to save the signed dependency closure. Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds. The Denial and development manifests record later profile inputs.
 
+For an offline ext4 image, run `sudo scripts/build-image.sh dist/arch-erhai-minimal-aarch64.tar.zst dist/arch-erhai.ext4 2G`. It runs a read-only filesystem check on the new image. Device identity and proposed partition UUIDs can be inspected with `installer/erhai-plan`.
+
 ## Development
 
 - [Repository instructions and handoff](AGENTS.md)

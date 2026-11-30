@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Read device identity and plan a test rootfs layout."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import uuid
+
+
+def probe(serial):
+    adb = ["adb"]
+    if serial:
+        adb.extend(("-s", serial))
+    output = subprocess.run(
+        [*adb, "shell", "getprop"], check=True, text=True, capture_output=True,
+    ).stdout
+    keys = {
+        "ro.product.model": "model",
+        "ro.product.device": "device",
+        "ro.board.platform": "platform",
+        "ro.build.display.id": "android_build",
+    }
+    observation = {}
+    for line in output.splitlines():
+        key, delimiter, value = line.partition("]: [")
+        if delimiter and key[1:] in keys and value.endswith("]"):
+            observation[keys[key[1:]]] = value[:-1]
+    return observation
+
+
+def doctor(observation):
+    if not isinstance(observation, dict):
+        raise ValueError("device observations must be a JSON object")
+    if observation.get("model") != "OPD2413":
+        raise ValueError("device model is not OPD2413")
+    if observation.get("device") != "erhai" or observation.get("platform") not in ("sun", "sunp", "sm8750"):
+        raise ValueError("device codename or Qualcomm platform needs review")
+    if not isinstance(observation.get("android_build"), str) or not observation["android_build"]:
+        raise ValueError("Android build is missing")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    probe_parser = actions.add_parser("probe", help="read public model properties with adb")
+    probe_parser.add_argument("--serial")
+    actions.add_parser("doctor", help="validate device identity from a saved probe").add_argument(
+        "observations", type=Path
+    )
+    plan = actions.add_parser("plan", help="describe an existing-partition installation candidate")
+    plan.add_argument("observations", type=Path)
+    plan.add_argument("--root-partuuid", required=True, type=uuid.UUID)
+    plan.add_argument("--esp-partuuid", required=True, type=uuid.UUID)
+    args = parser.parse_args()
+
+    try:
+        if args.action == "probe":
+            print(json.dumps(probe(args.serial), indent=2))
+            return
+        observations = json.loads(args.observations.read_text())
+        doctor(observations)
+        if args.action == "doctor":
+            print("OPD2413 identity fields match. UEFI and disk geometry require device checks.")
+            return
+        if args.root_partuuid == args.esp_partuuid or not (args.root_partuuid.int and args.esp_partuuid.int):
+            raise ValueError("root and ESP require distinct, nonzero PARTUUIDs")
+        print(json.dumps({
+            "model": observations["model"],
+            "android_build": observations["android_build"],
+            "root_partuuid": str(args.root_partuuid),
+            "root_fstype": "ext4",
+            "esp_partuuid": str(args.esp_partuuid),
+            "efi_filename": "arch-erhai-ubuntu.efi",
+            "status": "requires-device-verification",
+        }, indent=2))
+    except subprocess.CalledProcessError as error:
+        parser.exit(1, f"adb could not read device properties (exit {error.returncode}).\n")
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()
