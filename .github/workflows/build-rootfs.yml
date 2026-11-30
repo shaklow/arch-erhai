@@ -56,6 +56,9 @@ jobs:
             printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
+            # This bootstrap chroot has no writable download sandbox for the
+            # alpm account. Package signatures still use the populated keyring.
+            sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
             chroot "$root" /usr/bin/pacman -Sy --noconfirm arch-install-scripts
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist
           ' bash "$bootstrap" "$PWD"
