@@ -25,7 +25,7 @@ def verify(archive, profile="minimal"):
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/sddm"})
         config_lines.update({
             "./usr/share/wayland-sessions/denial.desktop": b"Exec=/usr/bin/denial-session",
-            "./usr/lib/sddm/sddm.conf.d/40-erhai.conf": b"InputMethod=qtvirtualkeyboard",
+            "./usr/lib/sddm/sddm.conf.d/erhai.conf": b"InputMethod=qtvirtualkeyboard",
         })
         required.update({
             "./usr/bin/denial-session", "./etc/denial/outputs.conf",

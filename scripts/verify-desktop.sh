@@ -10,7 +10,8 @@ root=$(realpath -e -- "$1")
 [[ $(systemctl --root="$root" get-default) == graphical.target ]]
 systemctl --root="$root" is-enabled sddm.service
 grep -Fx 'Exec=/usr/bin/denial-session' "$root/usr/share/wayland-sessions/denial.desktop"
-grep -Fx 'InputMethod=qtvirtualkeyboard' "$root/usr/lib/sddm/sddm.conf.d/40-erhai.conf"
+grep -Fx 'DisplayServer=x11' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
+grep -Fx 'InputMethod=qtvirtualkeyboard' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
 test -x "$root/usr/bin/Xwayland"
 test -x "$root/usr/bin/Xorg"
 test -f "$root/usr/lib/qt6/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so"

@@ -8,7 +8,7 @@ Use a native aarch64 Arch Linux ARM build host with `arch-install-scripts`, `bas
 
 ```sh
 scripts/build-packages.sh dist/local-packages erhai-sddm
-sddm_package=$(realpath dist/local-packages/erhai-sddm-0.1.0-1-any.pkg.tar.xz)
+sddm_package=$(realpath dist/local-packages/erhai-sddm-0.1.0-2-any.pkg.tar.xz)
 sudo scripts/build-rootfs.sh dist/desktop --profile denial --sddm-package "$sddm_package" --export-packages
 scripts/verify-rootfs.py dist/desktop/arch-erhai-denial-aarch64.tar.zst --profile denial
 sudo scripts/build-image.sh dist/desktop/arch-erhai-denial-aarch64.tar.zst \
@@ -26,4 +26,4 @@ cmp dist/desktop/arch-erhai-denial-aarch64.packages.txt \
   dist/desktop-rebuild/arch-erhai-denial-aarch64.packages.txt
 ```
 
-The desktop output is a userspace rootfs tarball and a file-backed ext4 filesystem. Supply the matching kernel, DTB and locally sourced firmware through the existing UKI workflow. The root account is locked and the image has no preconfigured test user. Provision a named user with a local password before testing SDDM. Denial copies its display defaults into per-user state on first launch, so display changes can be tested without modifying the image defaults. For recovery, use a TTY or boot `systemd.unit=multi-user.target` to reach the provisioned login. [UKI and account provisioning](uki.md) · [Hardware acceptance](hardware-matrix.md)
+The desktop output is a userspace rootfs tarball and a file-backed ext4 filesystem. Supply the matching kernel, DTB and locally sourced firmware through the existing UKI workflow. The root account is locked. Provision a named user with a local password before testing SDDM. Denial copies the display defaults into per-user state on first launch. For recovery, use a TTY or boot `systemd.unit=multi-user.target` to reach the provisioned login. [UKI and account provisioning](uki.md) · [Hardware acceptance](hardware-matrix.md)

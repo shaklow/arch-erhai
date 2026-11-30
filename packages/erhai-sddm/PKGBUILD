@@ -1,16 +1,17 @@
 pkgname=erhai-sddm
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Touch keyboard configuration for the Arch Erhai SDDM greeter'
 arch=('any')
 url='https://github.com/shaklow/arch-erhai'
 license=('0BSD')
 options=(!strip !debug)
 depends=('sddm' 'qt6-virtualkeyboard')
-source=('40-erhai.conf' 'LICENSE')
-sha256sums=('05a48d57f2e39434c9d06c087559676e3604005eddd46bed1b2e00dec8b933b8' 'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010')
+source=('erhai.conf' 'LICENSE')
+sha256sums=('dddf60a5bda539121d9fc078d3a8318833f119cf24cb4e7535ed5afae340e21b' 'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010')
 
 package() {
-  install -Dm644 "$srcdir/40-erhai.conf" "$pkgdir/usr/lib/sddm/sddm.conf.d/40-erhai.conf"
+  # SDDM reads vendor drop-ins alphabetically. Apply this after default.conf.
+  install -Dm644 "$srcdir/erhai.conf" "$pkgdir/usr/lib/sddm/sddm.conf.d/erhai.conf"
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

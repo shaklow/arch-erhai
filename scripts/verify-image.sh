@@ -13,7 +13,7 @@ if [[ $(e2label "$image") != arch-erhai ]]; then
 fi
 paths=(/usr/bin/pacman /etc/pacman.conf /etc/systemd/system/multi-user.target.wants/NetworkManager.service)
 if [[ ${3-} == denial ]]; then
-    paths+=(/usr/share/wayland-sessions/denial.desktop /usr/lib/sddm/sddm.conf.d/40-erhai.conf
+    paths+=(/usr/share/wayland-sessions/denial.desktop /usr/lib/sddm/sddm.conf.d/erhai.conf
         /etc/systemd/system/display-manager.service /etc/systemd/system/default.target
         /usr/lib/denial/flutter/lib/libflutter_engine.so)
 fi
