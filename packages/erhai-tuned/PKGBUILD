@@ -1,0 +1,41 @@
+pkgname=erhai-tuned
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='TuneD and PowerProfiles policies for the OnePlus Pad 2 Pro'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('MIT')
+options=(!strip !debug)
+depends=('tuned' 'tuned-ppd')
+source=(
+  'erhai-ppd.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/etc/tuned/erhai-ppd.conf'
+  '50-erhai-profiles.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/systemd/system/tuned-ppd.service.d/50-erhai-profiles.conf'
+  'erhai-power-saver.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/tuned/profiles/erhai-power-saver/tuned.conf'
+  'erhai-balanced.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/tuned/profiles/erhai-balanced/tuned.conf'
+  'erhai-performance.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/tuned/profiles/erhai-performance/tuned.conf'
+  'MIT.txt::https://raw.githubusercontent.com/yzddmr6/xiaomipad-8pro-mainline/0a7914dc8adaeab45db847343b924c446000295a/LICENSES/debian-piano-MIT.txt'
+  'NOTICE::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/NOTICE'
+)
+sha256sums=(
+  'd71bc88e7b9693d1a23a3be649acb325c65dd158fc823e1d485ab74033b5413a'
+  '4235da70572e5995fa3062f4a0a91864154590392037e589e0d94ace90e2ce28'
+  'e19c928689c25242aa89578f7d7a10de8ae74aaea47c5b1817db1a71a2cd322c'
+  'c8ee3811baceb1209065d31a76b65f814d17a0f098c5f6b00e926877f56b107f'
+  'b1b2389f6bc002e83219754524c0f1e3b4672c826f9bf06f809be85a9d909906'
+  'bc00e6a1d60ea679c2daf2c4723dca11c1ce6b47732171dd56c225bc5bf64ff3'
+  '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44'
+)
+
+package() {
+  local profile
+  for profile in erhai-power-saver erhai-balanced erhai-performance; do
+    install -Dm644 "$srcdir/$profile.conf" "$pkgdir/usr/lib/tuned/profiles/$profile/tuned.conf"
+  done
+  install -Dm644 "$srcdir/erhai-ppd.conf" "$pkgdir/usr/share/erhai-tuned/ppd.conf"
+  install -Dm644 "$srcdir/50-erhai-profiles.conf" \
+    "$pkgdir/usr/lib/systemd/system/tuned-ppd.service.d/50-erhai-profiles.conf"
+  sed -i 's,/etc/tuned/erhai-ppd.conf,/usr/share/erhai-tuned/ppd.conf,g' \
+    "$pkgdir/usr/lib/systemd/system/tuned-ppd.service.d/50-erhai-profiles.conf"
+  install -Dm644 "$srcdir/MIT.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}

@@ -1,0 +1,21 @@
+pkgname=erhai-zram
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='Zstd zram policy for the OnePlus Pad 2 Pro'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('MIT')
+options=(!strip !debug)
+depends=('zram-generator')
+source=(
+  '50-erhai.conf::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/systemd/zram-generator.conf.d/50-erhai.conf'
+  'MIT.txt::https://raw.githubusercontent.com/yzddmr6/xiaomipad-8pro-mainline/0a7914dc8adaeab45db847343b924c446000295a/LICENSES/debian-piano-MIT.txt'
+  'NOTICE::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/NOTICE'
+)
+sha256sums=('3dd7165984bdea3561caabf69fb6e52aa77e777f80a54e2561c89f30a9ccf7ab' 'bc00e6a1d60ea679c2daf2c4723dca11c1ce6b47732171dd56c225bc5bf64ff3' '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44')
+
+package() {
+  install -Dm644 "$srcdir/50-erhai.conf" "$pkgdir/usr/lib/systemd/zram-generator.conf.d/50-erhai.conf"
+  install -Dm644 "$srcdir/MIT.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}

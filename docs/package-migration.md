@@ -1,5 +1,7 @@
 # Device package migration
 
+The initial source-only PKGBUILDs provide `erhai-cover`, `erhai-zram`, `erhai-tuned` and `erhai-sddm`. Build them as an unprivileged user on Arch with `scripts/build-packages.sh dist/packages`. Enable device services only in a provisioned Erhai test system.
+
 This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0/packaging) and Omarchy 4.5.0's packaged file list. Each port should keep a separate PKGBUILD and license notices. For scripts, check the interpreter, absolute paths, dependencies and unit ordering before running them. Arch systemd and udev vendor files belong under `/usr/lib`.
 
 | Priority | Arch package | Source and migration |
@@ -13,7 +15,7 @@ This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://gith
 | P0 | `erhai-boot` | Use the UKI approach from Omarchy's kernel package. Depend on mkinitcpio, kmod, systemd-ukify and an AA64 stub. Keep new and fallback UKIs and matching modules. Verify ESP identity and stage a complete artifact before updating the active path. |
 | P1 | `erhai-audio` | Build the AudioReach topology from `audio/source.json`. Package ALSA UCM, the WirePlumber configuration and speaker control from `erhai-audio` with alsa-ucm-conf, alsa-utils and Python. The vendor DSP speaker protection is currently absent. |
 | P1 | `erhai-sensors` | Build the pinned libssc, private hexagonrpcd and SSC-aware iio-sensor-proxy. Preserve the private state directory, sleep sequencing and udev rules. Per-unit registry import remains a separate local step. Verify orientation, ambient light and resume independently. |
-| P1 | `erhai-tuned`, `erhai-zram` | Move Ubuntu's three TuneD profiles and tuned-ppd mapping out of `erhai-device-support`. Ship zram through zram-generator's vendor drop-in and keep the zstd kernel dependency. |
+| P1 | `erhai-tuned`, `erhai-zram` | Move Ubuntu's three TuneD profiles and tuned-ppd mapping out of `erhai-device-support`. The pinned balanced and performance profiles differ in boost and prime-core maximum frequency. Ship zram through zram-generator's vendor drop-in and keep the zstd kernel dependency. |
 | P1 | `erhai-video` | Build the pinned Iris VA-API backend against Arch dependencies. Port `erhai-video-defaults` only for installed apps and verify support with multiple clients. |
 | P1 | `erhai-desktop`, `erhai-sddm` | Use Denial's signed aarch64 packages and its paired engine. SDDM uses the installed Denial Wayland session via `denial-session`. Check greeter keyboard, touch handling, session start, logout and unlock before adding a theme. |
 | P2 | `erhai-camera`, `erhai-virtualization` | Build and verify ISP pipeline/tuning files and the Gunyah stack independently. |

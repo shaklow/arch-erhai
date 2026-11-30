@@ -1,0 +1,30 @@
+pkgname=erhai-cover
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='Touch and pen input gating for the OnePlus Pad 2 Pro folio'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('GPL-2.0-only')
+options=(!strip !debug)
+depends=('python' 'systemd')
+source=(
+  'erhai-cover.py::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/sbin/erhai-cover'
+  'erhai-cover.service::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/erhai-device-support/tree/usr/lib/systemd/system/erhai-cover.service'
+  'LICENSE::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/LICENSE'
+  'NOTICE::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/NOTICE'
+)
+sha256sums=(
+  '632f670e9905d4821babaab31ce697a1badcd0ebce21a238ee89f545cc565ea2'
+  '0bf23cf24c8edab2def9cd00723e02b1322bc332b0868573a135de749829ffa3'
+  '8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa'
+  '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44'
+)
+
+package() {
+  install -Dm755 "$srcdir/erhai-cover.py" "$pkgdir/usr/bin/erhai-cover"
+  install -Dm644 "$srcdir/erhai-cover.service" "$pkgdir/usr/lib/systemd/system/erhai-cover.service"
+  sed -i 's,/usr/sbin/erhai-cover,/usr/bin/erhai-cover,g' \
+    "$pkgdir/usr/lib/systemd/system/erhai-cover.service"
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}
