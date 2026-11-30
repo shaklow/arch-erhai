@@ -13,7 +13,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 ## Build and test
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
-- The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. Refer to [the build run](https://github.com/shaklow/arch-erhai/actions/runs/46357811546).
+- The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [full ARM64 CI run](https://github.com/shaklow/arch-erhai/actions/runs/46359097500) also rebuilt from the signed package closure, checked the ext4 image and built the four initial configuration packages.
 - Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
 - Build the Ubuntu candidate with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
@@ -21,7 +21,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Handoff
 
-1. Use the CI workflows to rebuild the signed package closure and check the Ubuntu kernel artifact. Keep a package manifest with each rootfs.
+1. Verify the Ubuntu kernel artifact, Image, DTB and matching modules. Keep a package manifest with each rootfs.
 2. Validate UKI assembly with the Ubuntu kernel and inspect its PE sections. Use the Omarchy package and the same rootfs as the later A/B boot reference. Keep both DTBs separate.
 3. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
 4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.

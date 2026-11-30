@@ -1,6 +1,8 @@
 denial
 denial-flutter-engine
 erhai-sddm
+mesa
+vulkan-freedreno
 xorg-xwayland
 pipewire
 pipewire-pulse
