@@ -1,0 +1,95 @@
+name: Build Erhai Mesa test packages
+
+on:
+  push:
+    branches: [arch-erhai]
+    paths:
+      - .github/workflows/build-mesa.yml
+      - scripts/fetch-alarm-bootstrap.sh
+      - scripts/stage-mesa.sh
+      - scripts/verify-mesa.py
+      - sources.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mesa:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify and stage the packages' sources
+        run: |
+          mkdir -p build dist
+          scripts/stage-mesa.sh build/mesa
+          scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
+      - name: Build the ARM64 package set and test a pacman upgrade
+        run: |
+          bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
+          sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xzf "$RUNNER_TEMP/alarm.tar.gz" -C "$bootstrap"
+          sudo unshare --mount --propagation private bash -euo pipefail -c '
+            root=$1
+            work=$2
+            mount --bind "$root" "$root"
+            mount -t proc proc "$root/proc"
+            mount --rbind /dev "$root/dev"
+            mount --rbind /sys "$root/sys"
+            mount -t tmpfs tmpfs "$root/run"
+            resolver=/etc/resolv.conf
+            if [[ -s /run/systemd/resolve/resolv.conf ]]; then
+              resolver=/run/systemd/resolve/resolv.conf
+            fi
+            cp --remove-destination -L "$resolver" "$root/etc/resolv.conf"
+            mkdir -p "$root/work"
+            mount --bind "$work" "$root/work"
+            printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
+            chroot "$root" /usr/bin/pacman-key --init
+            chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
+            # Package signatures still use the populated keyring in the chroot.
+            sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed base-devel python
+            chroot "$root" /usr/bin/useradd --create-home --user-group mesabuilder
+            chroot "$root" /usr/bin/chown -R mesabuilder:mesabuilder /work/build/mesa
+            chroot "$root" /usr/bin/install -d -o mesabuilder -g mesabuilder /work/dist/mesa-packages
+            chroot "$root" /usr/bin/runuser -u mesabuilder -- /usr/bin/bash -ec "
+              cd /work/build/mesa
+              makepkg --printsrcinfo
+            " > "$work/build/mesa.SRCINFO"
+            mapfile -t dependencies < <(sed -nE "s/^[[:space:]]+(makedepends|checkdepends) = (.+)$/\2/p" "$work/build/mesa.SRCINFO" | sort -u)
+            test "${#dependencies[@]}" -gt 0
+            chroot "$root" /usr/bin/pacman -S --noconfirm --needed "${dependencies[@]}" \
+              mesa vulkan-freedreno vulkan-swrast vulkan-mesa-implicit-layers vulkan-tools
+            chroot "$root" /usr/bin/pacman -Q mesa vulkan-freedreno
+            chroot "$root" /usr/bin/python3 /work/scripts/verify-mesa.py
+            find "$root/var/cache/pacman/pkg" -maxdepth 1 -type f -delete
+            chroot "$root" /usr/bin/runuser -u mesabuilder -- /usr/bin/bash -ec "
+              cd /work/build/mesa
+              export GNUPGHOME=\$PWD/gnupg
+              install -d -m700 \"\$GNUPGHOME\"
+              gpg --batch --import keys/pgp/*.asc
+              PKGDEST=/work/dist/mesa-packages makepkg --noconfirm
+            "
+            shopt -s nullglob
+            packages=()
+            for archive in "$work"/dist/mesa-packages/*.pkg.tar.*; do
+              packages+=("/work/dist/mesa-packages/${archive##*/}")
+            done
+            test "${#packages[@]}" -eq 4
+            chroot "$root" /usr/bin/pacman -U --noconfirm "${packages[@]}"
+            chroot "$root" /usr/bin/pacman -Q mesa vulkan-freedreno vulkan-swrast vulkan-mesa-implicit-layers
+            chroot "$root" /usr/bin/python3 /work/scripts/verify-mesa.py
+            manifests=/usr/share/vulkan/icd.d
+            chroot "$root" /usr/bin/env VK_DRIVER_FILES="$manifests/freedreno_icd.json:$manifests/lvp_icd.json" \
+              XDG_RUNTIME_DIR=/run /usr/bin/vulkaninfo --summary > "$work/build/vulkan-smoke.log" 2>&1
+            cat "$work/build/vulkan-smoke.log"
+            grep -i llvmpipe "$work/build/vulkan-smoke.log"
+          ' bash "$bootstrap" "$PWD"
+          sudo chown -R "$(id -u):$(id -g)" dist/mesa-packages
+          (cd dist/mesa-packages && sha256sum -- *.pkg.tar.* > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: erhai-mesa-arm64-test-packages
+          path: dist/mesa-packages/
+          if-no-files-found: error
