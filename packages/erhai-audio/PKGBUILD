@@ -1,0 +1,87 @@
+pkgname=erhai-audio
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='AudioReach topology and ALSA controls for the OnePlus Pad 2 Pro'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('BSD-3-Clause' 'GPL-2.0-only')
+options=(!strip !debug)
+depends=('alsa-ucm-conf' 'alsa-utils' 'python')
+makedepends=('m4')
+optdepends=('wireplumber: session-manager configuration')
+
+_pin=9482a3ddf853f59e39ba28c90ef1144ff3fe0687
+_root="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$_pin"
+_files=(
+  'packaging/audio/OnePlus-Pad-2-Pro.m4'
+  'packaging/audio/audioreach-topology-993a17dc.tar.gz'
+  'packaging/audio/audioreach/module_mfc_cfg.m4'
+  'packaging/audio/audioreach/module_tdm.m4'
+  'packaging/audio/source.json'
+  'packaging/erhai-audio/tree/usr/sbin/erhai-audio-speaker'
+  'packaging/erhai-audio/tree/usr/share/alsa/ucm2/Qualcomm/sm8750/OnePlus-Pad-2-Pro/DisplayPort.conf'
+  'packaging/erhai-audio/tree/usr/share/alsa/ucm2/Qualcomm/sm8750/OnePlus-Pad-2-Pro/HiFi.conf'
+  'packaging/erhai-audio/tree/usr/share/alsa/ucm2/Qualcomm/sm8750/OnePlus-Pad-2-Pro/Speaker.conf'
+  'packaging/erhai-audio/tree/usr/share/alsa/ucm2/conf.d/sm8750/OnePlus-Pad-2-Pro.conf'
+  'packaging/erhai-audio/tree/usr/share/wireplumber/wireplumber.conf.d/51-erhai-speaker.conf'
+  'tools/build-debs.py'
+  'tools/lib/abl_layout.py'
+  'LICENSE'
+  'NOTICE'
+)
+source=()
+for _file in "${_files[@]}"; do
+  source+=("${_file##*/}::$_root/$_file")
+done
+noextract=('audioreach-topology-993a17dc.tar.gz')
+sha256sums=(
+  '668569f85562953124793d9a24cea377e24672f189801ce12107988c11d37c2f'
+  '58e0fa0ab9702c5237b4bea1f0486bcc8af7470fafd2d4ad8d508754fd269b17'
+  '567a98d73ba82291f73ce5071d20f8002019d363debfab3ccef982132ebac2c9'
+  '29473408ea00988c17b677ac22b82b9df97619fcdcd4492e1d605fbf18d0f228'
+  'ed4a45e4a78c9d6a5bcae4c210996d9d82f78974920c9d21093c3eba1efa837d'
+  '5e569dbb446f2ad7fc93d5408c601316f45489cecdb74d1cfc36d751cafc7158'
+  '35037bd23b063cecd2bb41d48a86f6b1f43cf584c39dd1c003886c692835ff57'
+  'f018fe044998cddf8d8d66a22afd9e68375e22da114eb7c977bd68b4676759f6'
+  'a9780631e93791e9d5def026ef35c7d48494980120610e363c6674ada0555c97'
+  'f7cecda051a1fabce564a0427a0ded2754c21f1b13d6a4723e9e557855ca043a'
+  '6c8bdf7702896e40e2049b4e128e3aa53e21840a357f61d6484cb8955098cc8d'
+  'e01b302961dd5014e43f93bbb2207f8ba91bfa9381eda1881891b5e4584361d2'
+  '54d3760d2e3e82994aca1372b06a90922995a9ccb30ca4aa858ddac25107b92d'
+  '8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa'
+  '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44'
+)
+
+prepare() {
+  local path
+  for path in "${_files[@]}"; do
+    install -Dm644 "$srcdir/${path##*/}" "$srcdir/upstream/$path"
+  done
+}
+
+build() {
+  # Reuse the locked upstream topology builder and its route/widget checks.
+  python3 - "$srcdir/upstream" "$srcdir/payload" <<'PY'
+import importlib.util
+from pathlib import Path
+import sys
+
+source = Path(sys.argv[1])
+sys.path.insert(0, str(source / "tools"))
+spec = importlib.util.spec_from_file_location("erhai_upstream", source / "tools/build-debs.py")
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+builder.stage_audio(Path(sys.argv[2]), source / "packaging/audio/audioreach-topology-993a17dc.tar.gz")
+PY
+}
+
+package() {
+  cp -a "$srcdir/payload/." "$pkgdir/"
+  install -d "$pkgdir/usr/bin"
+  mv -T "$pkgdir/usr/sbin/erhai-audio-speaker" "$pkgdir/usr/bin/erhai-audio-speaker"
+  rmdir "$pkgdir/usr/sbin"
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+  install -Dm644 "$pkgdir/usr/share/doc/erhai-audio/copyright" \
+    "$pkgdir/usr/share/licenses/$pkgname/audioreach-topology"
+}
