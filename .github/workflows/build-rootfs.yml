@@ -56,7 +56,7 @@ jobs:
             # This bootstrap chroot has no writable download sandbox for the
             # alpm account. Package signatures still use the populated keyring.
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm arch-install-scripts python fakeroot alsa-utils m4 gcc meson ninja pkgconf libva libdrm libglvnd mesa patch
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm arch-install-scripts python fakeroot alsa-utils m4 gcc meson ninja pkgconf libva libdrm libglvnd mesa patch glib2-devel libgudev libqmi polkit protobuf-c protobuf
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --export-packages
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild \
               --package-dir /work/dist/package-bundle

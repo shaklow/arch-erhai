@@ -1,0 +1,193 @@
+pkgname=erhai-sensors
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='Private Qualcomm Sensor Core stack for the OnePlus Pad 2 Pro'
+arch=('aarch64')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('GPL-2.0-only' 'GPL-3.0-only' 'GPL-3.0-or-later')
+options=(!debug)
+depends=('glibc' 'glib2' 'libgudev' 'libqmi' 'polkit' 'protobuf-c' 'iio-sensor-proxy'
+         'gawk' 'python' 'systemd')
+makedepends=('gcc' 'glib2-devel' 'meson' 'ninja' 'patch' 'pkgconf' 'protobuf')
+optdepends=('erhai-sensor-rom-local: required to activate the Erhai Sensor Core services')
+_prefix=/usr/lib/erhai/sensors
+_hexagon_dir=hexagonrpc-598b591ae9da6a6cfe2ca5ea78998019ca6395ea
+_ssc_dir=libssc
+_iio_dir=iio-sensor-proxy-3.9
+
+_pin=9482a3ddf853f59e39ba28c90ef1144ff3fe0687
+_upstream="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$_pin"
+_hexagon_patches=(
+  'patches/hexagonrpc/0001-hexagonrpcd-expose-the-SSC-registry-version-sibling.patch'
+  'patches/hexagonrpc/0002-hexagonrpcd-add-a-narrow-sns_registry-property-shim.patch'
+  'patches/hexagonrpc/0003-hexagonrpcd-serve-the-ODM-sensor-configuration-directory.patch'
+  'patches/hexagonrpc/0004-hexagonrpcd-answer-apps_std-fopen_with_env_fd-lookups.patch'
+  'patches/hexagonrpc/0005-hexagonrpcd-keep-listening-after-refusing-a-request.patch'
+)
+_ssc_patches=(
+  'patches/libssc/0001-libssc-select-the-delivery-and-batching-of-streams-at-run-time.patch'
+  'patches/libssc/0002-libssc-choose-the-stream-delivery-by-sensor-type.patch'
+)
+_iio_patches=(
+  'patches/iio-sensor-proxy/0001-iio-sensor-proxy-start-preclaimed-coldplug-sensor.patch'
+  'patches/iio-sensor-proxy/0002-iio-sensor-proxy-serialize-ssc-accel-polling.patch'
+  'patches/iio-sensor-proxy/0003-iio-sensor-proxy-cancel-released-pending-claims.patch'
+  'patches/iio-sensor-proxy/0004-iio-sensor-proxy-broadcast-sensor-availability.patch'
+  'patches/iio-sensor-proxy/0005-iio-sensor-proxy-serialize-ssc-light-polling.patch'
+  'patches/iio-sensor-proxy/0006-iio-sensor-proxy-expose-the-SSC-gyroscope.patch'
+)
+_support=(
+  'packaging/erhai-sensors/tree/usr/lib/systemd/system/erhai-sensors-rpcd.service'
+  'packaging/erhai-sensors/tree/usr/lib/systemd/system/erhai-sensors-gate.service'
+  'packaging/erhai-sensors/tree/usr/lib/systemd/system/erhai-sensors-sleep.service'
+  'packaging/erhai-sensors/tree/usr/lib/udev/rules.d/81-erhai-sensors.rules'
+  'packaging/erhai-sensors/tree/usr/lib/sysusers.d/erhai-sensors.conf'
+  'packaging/erhai-sensors/tree/usr/lib/tmpfiles.d/erhai-sensors.conf'
+  'packaging/erhai-sensors/tree/usr/libexec/erhai-sensors/sleep-streams'
+  'packaging/erhai-sensors/tree/usr/libexec/erhai-sensors/ssc-sample-gate'
+  'packaging/erhai-sensors/tree/usr/sbin/erhai-sensors-import-registry'
+  'packaging/erhai-sensors/tree/usr/sbin/erhai-sensors-ssc-delivery'
+  'packaging/sensors/sources.json'
+  'LICENSE'
+  'NOTICE'
+)
+source=(
+  'hexagonrpc-598b591ae9da6a6cfe2ca5ea78998019ca6395ea.tar.gz::https://codeload.github.com/linux-msm/hexagonrpc/tar.gz/598b591ae9da6a6cfe2ca5ea78998019ca6395ea'
+  'libssc_0.4.4.orig.tar.gz::https://deb.debian.org/debian/pool/main/libs/libssc/libssc_0.4.4.orig.tar.gz'
+  'iio-sensor-proxy_3.9.orig.tar.bz2::https://deb.debian.org/debian/pool/main/i/iio-sensor-proxy/iio-sensor-proxy_3.9.orig.tar.bz2'
+  'sensor-proxy'
+  '80-erhai-ssc.conf'
+)
+for _file in "${_hexagon_patches[@]}" "${_ssc_patches[@]}" "${_iio_patches[@]}"; do
+  source+=("${_file##*/}::$_upstream/packaging/sensors/$_file")
+done
+for _file in "${_support[@]}"; do
+  _name=${_file##*/}
+  if [[ $_name == erhai-sensors.conf ]]; then
+    _directory=${_file%/*}
+    _name=${_directory##*/}-$_name
+  fi
+  source+=("$_name::$_upstream/$_file")
+done
+sha256sums=(
+  '05181d130f1e3a3f4c368be606a627562f7abd972c5efff92a21d66d35a2fe51'
+  '716d6bd6b34d2d753060c6b54c9a87e34fae75b724c763bf9ef487efa3621587'
+  '19a4ae99b1b8af603fc789841025f9747bf445418d69ec7389e75adb6c8186bf'
+  '0b7353397807dde82e364b40cdcba971152100e1993dfe0d5742e996b16c1f2a'
+  'f00dea60e748d8aec8e1749921e12adecadd19bed4f463ed301f291b4f57b8ed'
+  '2dd07af5d94dac11171f4e461d3fb76400d121e22f122b3c227e5656fcf29fea'
+  '1fd0eb8b6f1731ab49c55fd88f02a9eba8054f0082897a05a5f6a25d55d37d6f'
+  'aafe8d77959bd05c6cb5327bfc8775c0a9145c9d253823dabcca36ccbf99400d'
+  'b233ec4ada75271c64a263e542e90f84a23f205de4e062f68b98b3f2eeb01ad4'
+  'd1d62233e4bf8b6c587e8781a9d164fb6e62b8e86eb683c985f423a46906cfae'
+  '0d9945fcde4de14a42eef92f0ff6d71d92a301a978bcac596bd29b667205db00'
+  '435d75da463a7615c9c7e9b183f68b4eb011be35b0edc56880fc9f73d72770c1'
+  '84bd7c4986d5e1ad68a6edfe241147e41262db3c95f69b054e464a95846ac808'
+  '978b9d168584890e576ac6cee4b27fb75260d0117da4b0d68813a25fe15fa738'
+  'c46633a0ff858cd4d28fcdc14226f473a874c7fc6073970a215bc77b1be11aaf'
+  'c260ff38fc9f08e0ac9e84e0c661a3c692166f8969e2402f9ad50108cd6dc35c'
+  '0df2077947affd5d2e197d72b680f7e635f7b8a87c4764c41cbd105d1e358b47'
+  '409a54b66b5c3822658db4addf7319e2ac5ad8c2c96f8b3229eaff18c22c97f0'
+  '57022b7c04300634680e539c49039d29be25a9cfeda4e67ed057eaeaa66126c2'
+  '8b9f9f639491469d499933353741c8fef75efba0baf5a263675fa18588661c67'
+  '9012d2c762e3f2b429415dbbf78bb966cb9662471509332be572107d5be00a51'
+  'f30961ce16cc52187dcc103347b3a5ee92280af836e55b76d044cb2c4970cad9'
+  '289220f9c48eaba66b8e370e065eacbca365da8be808929362cec98c2498c1de'
+  'a6ff13980b9e947727314e7d9a521af8e4e19e7b15c8e7d2f3bef39a74b858f3'
+  '1c8d1fadfb6505a87fb2b5dfc98a00158102d6c9b3d809e6bfbc090ecf283187'
+  '4fc12eed6192c7e38072f9aa4c5076a2fdd762b996cf8efca2f202e9c5a55e62'
+  '701b4f1c912efff45ff7cb086d3f54774952071c92dc919b021158bbeae75c34'
+  'b81e9495554f8a1adcb4e31b579797b520dc377fd0a77f38b7bd195934ff9af3'
+  'a0a216f76f4bac8265cd1e871b6cc6d0f73046a66cf00015e17f65fc6fca5bea'
+  '8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa'
+  '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44'
+)
+
+_apply_patches() {
+  local tree=$1 file
+  shift
+  for file in "$@"; do
+    patch -d "$tree" -p1 --batch --fuzz=0 -i "$srcdir/${file##*/}"
+  done
+}
+
+prepare() {
+  _apply_patches "$_hexagon_dir" "${_hexagon_patches[@]}"
+  _apply_patches "$_ssc_dir" "${_ssc_patches[@]}"
+  _apply_patches "$_iio_dir" "${_iio_patches[@]}"
+
+  local unit
+  for unit in erhai-sensors-{rpcd,gate,sleep}.service; do
+    sed -e '/^ConditionDirectoryNotEmpty=/d' \
+        -e '/^\[Unit\]$/a ConditionPathExists=/etc/erhai/enable-sensors\nConditionPathExists=/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf\nConditionDirectoryNotEmpty=/var/lib/erhai/sensors/persist/registry' \
+        "$unit" > "arch-$unit"
+  done
+  # Leave Arch's stock discovery in place until the operator enables SSC.
+  sed '/^GROUP=/i TEST!="/etc/erhai/enable-sensors", GOTO="erhai_sensors_end"\nTEST!="/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf", GOTO="erhai_sensors_end"\nTEST!="/var/lib/erhai/sensors/persist/registry", GOTO="erhai_sensors_end"' \
+      81-erhai-sensors.rules > arch-81-erhai-sensors.rules
+}
+
+_setup() {
+  meson setup "$1" "$2" --prefix="$_prefix" --bindir=bin --libdir=lib \
+    --libexecdir=libexec --buildtype=release --wrap-mode=nofallback \
+    "-Dc_link_args=-Wl,-rpath,$_prefix/lib" "${@:3}"
+}
+
+build() {
+  _setup build-rpc "$_hexagon_dir"
+  meson compile -C build-rpc
+
+  _setup build-ssc "$_ssc_dir"
+  meson compile -C build-ssc
+  meson install -C build-ssc --no-rebuild --destdir "$srcdir/stage"
+
+  # Resolve the private libssc at configure time without installing it on the host.
+  local lib="$srcdir/stage$_prefix/lib" pc
+  for pc in "$lib/pkgconfig/"*.pc; do
+    sed -i "s|^prefix=.*|prefix=$srcdir/stage$_prefix|" "$pc"
+  done
+  PKG_CONFIG_PATH="$lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+    _setup build-proxy "$_iio_dir" -Dssc-support=enabled \
+    -Dudevrulesdir="$_prefix/unused/udev" -Dsystemdsystemunitdir="$_prefix/unused/systemd"
+  meson compile -C build-proxy
+}
+
+check() {
+  meson test -C build-rpc --print-errorlogs
+  build-ssc/tests/tests-delivery
+  meson test -C build-proxy --print-errorlogs test-mount-matrix test-orientation
+}
+
+package() {
+  meson install -C build-rpc --no-rebuild --destdir "$srcdir/stage"
+  meson install -C build-proxy --no-rebuild --destdir "$srcdir/stage"
+  local staged="$srcdir/stage$_prefix" private="$pkgdir$_prefix"
+  local units="$pkgdir/usr/lib/systemd/system" served="$pkgdir/usr/share/erhai-sensors/hexagonrpcd"
+  local unit component
+
+  install -Dm755 -t "$private/bin" "$staged/bin/"{hexagonrpcd,ssccli}
+  install -Dm755 -t "$private/libexec" "$staged/libexec/iio-sensor-proxy"
+  install -d "$private/lib"
+  cp -a "$staged/lib/"{libhexagonrpc.so.*,libssc.so.*} "$private/lib/"
+  install -Dm755 sensor-proxy "$private/sensor-proxy"
+
+  for unit in erhai-sensors-{rpcd,gate,sleep}.service; do
+    install -Dm644 "arch-$unit" "$units/$unit"
+  done
+  install -Dm644 80-erhai-ssc.conf "$units/iio-sensor-proxy.service.d/80-erhai-ssc.conf"
+  install -Dm644 arch-81-erhai-sensors.rules "$pkgdir/usr/lib/udev/rules.d/81-erhai-sensors.rules"
+  install -Dm644 sysusers.d-erhai-sensors.conf "$pkgdir/usr/lib/sysusers.d/erhai-sensors.conf"
+  install -Dm644 tmpfiles.d-erhai-sensors.conf "$pkgdir/usr/lib/tmpfiles.d/erhai-sensors.conf"
+  install -Dm755 -t "$pkgdir/usr/libexec/erhai-sensors" sleep-streams ssc-sample-gate
+  install -Dm755 -t "$pkgdir/usr/bin" erhai-sensors-{import-registry,ssc-delivery}
+
+  install -d "$served/sensors"
+  ln -s /var/lib/erhai/sensors/persist/registry "$served/sensors/registry"
+  ln -s /var/lib/erhai/sensors/persist/sns_reg_version "$served/sensors/sns_reg_version"
+  ln -s /var/lib/erhai/sensors/socinfo "$served/socinfo"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE NOTICE
+  for component in "$_hexagon_dir/COPYING" "$_ssc_dir/LICENSE" "$_iio_dir/COPYING"; do
+    install -Dm644 "$component" "$pkgdir/usr/share/licenses/$pkgname/${component%/*}-${component##*/}"
+  done
+  install -Dm644 sources.json "$pkgdir/usr/share/doc/$pkgname/sources.json"
+}

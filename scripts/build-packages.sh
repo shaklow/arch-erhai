@@ -15,6 +15,10 @@ if [[ -n ${ERHAI_KERNEL_DIST:-} ]]; then
     ERHAI_KERNEL_DIST=$(realpath -e -- "$ERHAI_KERNEL_DIST")
     export ERHAI_KERNEL_DIST
 fi
+if [[ -n ${ERHAI_SENSOR_ROM:-} ]]; then
+    ERHAI_SENSOR_ROM=$(realpath -e -- "$ERHAI_SENSOR_ROM")
+    export ERHAI_SENSOR_ROM
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -23,6 +27,7 @@ if (( $# == 0 )); then
     for recipe in "$project"/packages/*/PKGBUILD; do
         package=$(basename -- "$(dirname -- "$recipe")")
         if [[ $package == erhai-firmware-local && -z ${ERHAI_FIRMWARE_PACKAGING:-} ]] ||
+           [[ $package == erhai-sensor-rom-local && -z ${ERHAI_SENSOR_ROM:-} ]] ||
            [[ $package == linux-erhai && -z ${ERHAI_KERNEL_DIST:-} ]]; then
             continue
         fi

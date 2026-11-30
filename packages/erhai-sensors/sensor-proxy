@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+
+if [ -f /etc/erhai/enable-sensors ] &&
+    [ -f /usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf ] &&
+    [ -d /var/lib/erhai/sensors/persist/registry ]; then
+    grep -qx 'result=pass' /run/erhai-sensors/accel-gate.result 2>/dev/null || {
+        echo 'Erhai accelerometer sample gate has not passed' >&2
+        exit 1
+    }
+    exec /usr/lib/erhai/sensors/libexec/iio-sensor-proxy "$@"
+fi
+exec /usr/lib/iio-sensor-proxy "$@"

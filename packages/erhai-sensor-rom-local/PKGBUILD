@@ -1,0 +1,38 @@
+pkgname=erhai-sensor-rom-local
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='Stock OPD2413 sensor configuration from a locally supplied Ubuntu Erhai snapshot'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('custom:vendor-firmware')
+options=(!strip !debug)
+depends=('erhai-sensors')
+makedepends=('python')
+source=('rom-config.json::https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/9482a3ddf853f59e39ba28c90ef1144ff3fe0687/packaging/sensors/rom-config.json')
+sha256sums=('39dcaa3257bda6881bb3b5ec20d3b710b633ccc7c7dde45771b66b69f80e9a20')
+
+package() {
+  : "${ERHAI_SENSOR_ROM:?Set ERHAI_SENSOR_ROM to the local v0.7.0 packaging/sensors directory}"
+  python3 - "$srcdir/rom-config.json" "$ERHAI_SENSOR_ROM" "$pkgdir/usr/share/erhai-sensors/hexagonrpcd" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+manifest, source, destination = map(Path, sys.argv[1:])
+entries = json.loads(manifest.read_text())["files"]
+for entry in entries:
+    input_file = source / entry["file"]
+    if input_file.is_symlink() or not input_file.is_file():
+        raise SystemExit(f"expected a regular ROM file: {input_file}")
+    contents = input_file.read_bytes()
+    if len(contents) != entry["size"] or hashlib.sha256(contents).hexdigest() != entry["sha256"]:
+        raise SystemExit(f"sensor ROM file does not match the pinned manifest: {input_file}")
+    output_file = destination / entry["install"]
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    output_file.write_bytes(contents)
+    output_file.chmod(0o644)
+print(f"Verified {len(entries)} stock sensor configuration files")
+PY
+  install -Dm644 "$srcdir/rom-config.json" "$pkgdir/usr/share/doc/$pkgname/rom-config.json"
+}
