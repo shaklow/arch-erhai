@@ -23,4 +23,16 @@ git apply --reverse --check /path/to/ubuntu-erhai/packaging/mesa/patches/NAME
 
 `scripts/stage-mesa.sh build/mesa` stages the verified public recipe, the two candidate patches and the upstream signing keys in a new directory. The derived recipe builds `1:26.3.1-3.1` and keeps the public recipe's driver build options. The workflow uses a disposable Arch Linux ARM chroot to upgrade `mesa`, `vulkan-freedreno`, `vulkan-swrast` and `vulkan-mesa-implicit-layers` together.
 
-The offline checks initialize surfaceless Mesa EGL, load the Freedreno ICD and negotiate its Vulkan loader interface, and enumerate the software Vulkan device with `vulkaninfo`. Adreno rendering and performance acceptance remain in the [OPD2413 hardware matrix](hardware-matrix.md). [ARM64 Mesa workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-mesa.yml)
+The verified ARM64 run upgraded all four packages in one pacman transaction, initialized surfaceless EGL 1.5, negotiated Freedreno loader interface 7 and enumerated llvmpipe with `vulkaninfo`. The downloaded artifact's SHA-256, its four inner package hashes and the aarch64 version metadata were checked separately. Adreno rendering and performance acceptance remain in the [OPD2413 hardware matrix](hardware-matrix.md). [Verified run](https://github.com/shaklow/arch-erhai/actions/runs/46402172365) · [Package archive](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128)
+
+Unzip the GitHub artifact, then run these commands from an empty directory containing the extracted tar file.
+
+```sh
+tar -xf erhai-mesa-arm64-test-packages.tar
+sha256sum --check --strict SHA256SUMS
+```
+
+## Remaining Turnip changes
+
+- The runtime-unroll patch conflicts in `ir3_nir.c` and `ir3_ra.c`. Port the Gen8 compute-only pass at the point before load/store vectorization and review the register-pressure cap against the current allocator. Preserve the Ubuntu patch's signed and unsigned loop tests, serialized marker test and rejection cases for volatile loads, subgroups and side effects.
+- The exact-width SSBO patch conflicts in `tu_device.cc` and `tu_shader.cc`. Review descriptor limits, strides and shader lowering together. The patch uses an aligned typed read and an untyped fallback when the actual SSBO base is misaligned. Reference tests need both descriptor indexing and unaligned buffer ranges on Adreno.
