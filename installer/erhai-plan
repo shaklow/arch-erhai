@@ -2,10 +2,18 @@
 """Read device identity and plan a test rootfs layout."""
 
 import argparse
+import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import subprocess
+import tarfile
+import tempfile
 import uuid
+
+
+BOOT_IMAGES = ("boot", "init_boot", "vendor_boot")
 
 
 def probe(serial):
@@ -40,6 +48,85 @@ def doctor(observation):
         raise ValueError("Android build is missing")
 
 
+def backup_names(slot):
+    if slot not in ("a", "b"):
+        raise ValueError("invalid Android slot")
+    return {"partition-layout.json", *(f"{name}_{slot}.img" for name in BOOT_IMAGES)}
+
+
+def describe_file(stream):
+    size = stream.seek(0, os.SEEK_END)
+    stream.seek(0)
+    return {"size": size, "sha256": hashlib.file_digest(stream, "sha256").hexdigest()}
+
+
+def verify_backup(archive):
+    with tarfile.open(archive, "r:") as bundle:
+        members = bundle.getmembers()
+        indexed = {member.name: member for member in members}
+        if len(indexed) != len(members) or any(not member.isfile() for member in members):
+            raise ValueError("backup must contain distinct regular files")
+        if "manifest.json" not in indexed or indexed["manifest.json"].size > 16384:
+            raise ValueError("missing or oversized backup manifest")
+        with bundle.extractfile("manifest.json") as stream:
+            manifest = json.load(stream)
+        if not isinstance(manifest, dict) or manifest.get("schema") != 1:
+            raise ValueError("unsupported backup manifest")
+        doctor(manifest.get("device"))
+        names = backup_names(manifest.get("slot"))
+        files = manifest.get("files")
+        if not isinstance(files, dict) or set(files) != names or set(indexed) != names | {"manifest.json"}:
+            raise ValueError("backup does not contain the specified boot triplet and layout")
+        for name in sorted(names):
+            with bundle.extractfile(name) as stream:
+                metadata = describe_file(stream)
+            if not metadata["size"] or metadata != files[name]:
+                raise ValueError(f"backup checksum or size mismatch for {name}")
+    return manifest
+
+
+def create_backup(observations, slot, images, layout, output):
+    doctor(observations)
+    names = backup_names(slot)
+    if os.path.lexists(output) or output.suffix != ".tar":
+        raise ValueError("choose a new .tar backup filename")
+    if not layout.is_file() or layout.is_symlink():
+        raise ValueError("supply a saved regular partition-layout JSON file")
+    layout_data = json.loads(layout.read_text())
+    if not isinstance(layout_data, dict) or not isinstance(layout_data.get("partitiontable"), dict):
+        raise ValueError("expected a saved sfdisk JSON partition table")
+    with tempfile.TemporaryDirectory(prefix=".erhai-backup-", dir=output.parent) as directory:
+        staged = Path(directory) / "backup.tar"
+        manifest = {
+            "schema": 1,
+            "device": {key: observations[key] for key in ("model", "device", "platform", "android_build")},
+            "slot": slot,
+            "files": {},
+        }
+        with tarfile.open(staged, "w:") as bundle:
+            for name in sorted(names):
+                source = layout if name == "partition-layout.json" else images / name
+                if not source.is_file() or source.is_symlink():
+                    raise ValueError(f"expected a local regular file: {source}")
+                with source.open("rb") as stream:
+                    metadata = describe_file(stream)
+                    stream.seek(0)
+                    member = tarfile.TarInfo(name)
+                    member.size = metadata["size"]
+                    bundle.addfile(member, stream)
+                manifest["files"][name] = metadata
+            content = json.dumps(manifest, indent=2).encode()
+            member = tarfile.TarInfo("manifest.json")
+            member.size = len(content)
+            bundle.addfile(member, io.BytesIO(content))
+        verify_backup(staged)
+        staged.chmod(0o600)
+        with staged.open("rb") as backup:
+            os.fsync(backup.fileno())
+        os.link(staged, output)
+    return manifest
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
@@ -52,13 +139,30 @@ def main():
     plan.add_argument("observations", type=Path)
     plan.add_argument("--root-partuuid", required=True, type=uuid.UUID)
     plan.add_argument("--esp-partuuid", required=True, type=uuid.UUID)
+    backup = actions.add_parser("backup", help="archive an existing local copy of the Android boot triplet")
+    backup.add_argument("observations", type=Path)
+    backup.add_argument("--slot", required=True, choices=("a", "b"))
+    backup.add_argument("--images", required=True, type=Path)
+    backup.add_argument("--layout", required=True, type=Path)
+    backup.add_argument("--output", required=True, type=Path)
+    actions.add_parser("verify-backup", help="check the archive manifest and every checksum").add_argument(
+        "archive", type=Path
+    )
     args = parser.parse_args()
 
     try:
         if args.action == "probe":
             print(json.dumps(probe(args.serial), indent=2))
             return
+        if args.action == "verify-backup":
+            print(json.dumps(verify_backup(args.archive), indent=2))
+            return
         observations = json.loads(args.observations.read_text())
+        if args.action == "backup":
+            print(json.dumps(
+                create_backup(observations, args.slot, args.images, args.layout, args.output), indent=2
+            ))
+            return
         doctor(observations)
         if args.action == "doctor":
             print("OPD2413 identity fields match. UEFI and disk geometry require device checks.")
@@ -76,7 +180,7 @@ def main():
         }, indent=2))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"adb could not read device properties (exit {error.returncode}).\n")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, tarfile.TarError) as error:
         parser.exit(1, f"{error}\n")
 
 

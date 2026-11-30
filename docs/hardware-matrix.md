@@ -21,3 +21,16 @@ Save `installer/erhai-plan probe` as JSON when ADB is available. Run `installer/
 From Android, collect `adb shell getprop ro.product.model`, `adb shell getprop ro.build.display.id`, `adb shell cat /proc/meminfo` and, where readable, `adb shell ls -l /dev/block/by-name`. Collect device logs locally and remove device identifiers before sharing.
 
 From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURCE,FSTYPE /`, `lsblk -o NAME,SIZE,FSTYPE,PARTLABEL,PARTUUID`, DTB model and compatible strings under `/sys/firmware/devicetree/base`, and the kernel journal. Compare mount source, filesystem, EFI state and any UFS, DTB or remoteproc errors before testing userspace features.
+
+
+## Offline backup files
+
+The installer can archive existing local copies of `boot_a.img`, `init_boot_a.img` and `vendor_boot_a.img`, or their slot B equivalents, with the saved JSON partition table. Supply observations for the same device and Android build.
+
+```sh
+installer/erhai-plan backup observations.json --slot a --images ./stock-images \
+    --layout partition-layout.json --output opd2413-slot-a.tar
+installer/erhai-plan verify-backup opd2413-slot-a.tar
+```
+
+The archive retains the slot and SHA-256 of each file. Check the archive before using it for a later recovery plan.
