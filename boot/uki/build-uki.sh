@@ -19,8 +19,10 @@ if [[ $output != *.efi || -e $output || -L $output ]]; then
     echo "Use a new .efi filename in a build output directory." >&2
     exit 1
 fi
+os_release=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/os-release
 cmdline=$(<"$cmdline_file")
-if [[ $cmdline == *$'\n'* || ! $cmdline =~ (^|[[:space:]])root=PARTUUID=[0-9a-fA-F-]+($|[[:space:]]) ]]; then
+partuuid="[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+if [[ $cmdline == *$'\n'* || ! $cmdline =~ (^|[[:space:]])root=PARTUUID=$partuuid($|[[:space:]]) ]]; then
     echo "Supply one kernel command line with an explicit root=PARTUUID= value." >&2
     exit 1
 fi
@@ -28,7 +30,8 @@ fi
 stage=$(mktemp --directory -- "$(dirname -- "$output")/.uki.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 ukify build --efi-arch aa64 --stub "$stub" --linux "$image" --devicetree "$dtb" \
-    --initrd "$initrd" --cmdline "@$cmdline_file" --output "$stage/image.efi"
+    --initrd "$initrd" --cmdline "@$cmdline_file" --os-release "@$os_release" \
+    --output "$stage/image.efi"
 ukify inspect "$stage/image.efi"
 # Use a hard link so a concurrent build cannot replace an existing output.
 ln -- "$stage/image.efi" "$output"

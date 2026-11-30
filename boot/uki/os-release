@@ -1,0 +1,5 @@
+NAME="Arch Erhai"
+PRETTY_NAME="Arch Erhai"
+ID=archarm
+ID_LIKE=arch
+BUILD_ID=rolling

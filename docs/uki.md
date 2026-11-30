@@ -18,7 +18,7 @@ boot/uki/build-uki.sh /usr/lib/systemd/boot/efi/linuxaa64.efi.stub \
 ukify inspect build/uki/arch-erhai-ubuntu.efi
 ```
 
-Confirm the kernel, DTB, initrd and command-line sections in the AA64 PE. Use a small separate test ESP directory for packaging and inspect the files before any device work. The standalone UKI builder creates a new file only and leaves firmware and ESP writes to a separate device workflow. The rEFInd entry depends on the on-device ESP layout and the version shipped with the actual firmware bundle.
+Confirm the kernel, DTB, initrd and command-line sections in the AA64 PE. Use a small separate test ESP directory for packaging and inspect the files before any device work. The standalone UKI builder creates a new file only and leaves firmware and ESP writes to a separate device workflow. Keep the Omarchy baseline’s direct-boot behavior. Its package notes report slower boot and panel trouble in an earlier initrd trial. If both candidates need an initrd or an ext4 root filesystem differs from the upstream Btrfs setup, record that variation in the A/B results. The rEFInd entry depends on the on-device ESP layout and version.
 
 Compare each DTS's reserved-memory regions and chosen node, and check whether UEFI publishes a device tree. systemd-stub can install the embedded DTB in the UEFI configuration table. On target, check which DTB Linux actually uses, how reserved memory is reported, and whether its firmware files match. The two upstream DTBs must remain paired with their own kernels.
 
