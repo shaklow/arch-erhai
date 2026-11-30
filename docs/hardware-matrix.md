@@ -16,7 +16,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 
 ## Read-only collection
 
-Save `installer/erhai-plan probe` as JSON when ADB is available. Run `installer/erhai-plan doctor` on that file. The `plan` subcommand takes the root and ESP PARTUUIDs of existing test partitions and reports the proposed selection. It leaves disk geometry and UEFI verification to the device acceptance steps.
+Save `installer/erhai-plan probe` as JSON when ADB is available. Run `installer/erhai-plan doctor` on that file. The `plan` subcommand takes the root and ESP PARTUUIDs of existing test partitions and reports the proposed selection. Supply the recorded `sfdisk --json` output with `--layout` to confirm each selected PARTUUID, GPT type and byte geometry. Repeat `--layout` when the root and ESP are on different UFS LUNs. UEFI visibility and the filesystems still require device checks.
 
 From Android, collect `adb shell getprop ro.product.model`, `adb shell getprop ro.build.display.id`, `adb shell cat /proc/meminfo` and, where readable, `adb shell ls -l /dev/block/by-name`. Collect device logs locally and remove device identifiers before sharing.
 

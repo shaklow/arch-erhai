@@ -14,6 +14,11 @@ import uuid
 
 
 BOOT_IMAGES = ("boot", "init_boot", "vendor_boot")
+EFI_SYSTEM_TYPE = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+LINUX_ROOT_TYPES = {
+    uuid.UUID("0fc63daf-8483-4772-8e79-3d69d8477de4"),  # Linux filesystem
+    uuid.UUID("b921b045-1df0-41c3-af44-4c6f280d3fae"),  # Linux ARM64 root
+}
 
 
 def probe(serial):
@@ -46,6 +51,48 @@ def doctor(observation):
         raise ValueError("device codename or Qualcomm platform needs review")
     if not isinstance(observation.get("android_build"), str) or not observation["android_build"]:
         raise ValueError("Android build is missing")
+
+
+def find_planned_partitions(layouts, root, esp):
+    selected = {}
+    types = {root: LINUX_ROOT_TYPES, esp: {EFI_SYSTEM_TYPE}}
+    for path in layouts:
+        if not path.is_file():
+            raise ValueError(f"{path} must be a saved regular GPT JSON file")
+        document = json.loads(path.read_text())
+        table = document.get("partitiontable") if isinstance(document, dict) else None
+        if not isinstance(table, dict) or table.get("label") != "gpt" or table.get("unit") != "sectors":
+            raise ValueError(f"{path} must contain an sfdisk GPT partition table in sectors")
+        sector_size = table.get("sectorsize")
+        partitions = table.get("partitions")
+        if type(sector_size) is not int or sector_size <= 0 or not isinstance(partitions, list):
+            raise ValueError(f"{path} is missing the GPT sector size or partition list")
+        for partition in partitions:
+            if not isinstance(partition, dict) or not isinstance(partition.get("uuid"), str):
+                raise ValueError(f"{path} contains a GPT partition without a UUID")
+            partition_uuid = uuid.UUID(partition["uuid"])
+            if partition_uuid not in types:
+                continue
+            if partition_uuid in selected:
+                raise ValueError(f"PARTUUID {partition_uuid} appears more than once in the saved maps")
+            if not isinstance(partition.get("type"), str) or uuid.UUID(partition["type"]) not in types[partition_uuid]:
+                raise ValueError(f"PARTUUID {partition_uuid} has an unexpected GPT type")
+            first = partition.get("start")
+            count = partition.get("size")
+            node = partition.get("node")
+            if (type(first) is not int or first <= 0 or type(count) is not int or count <= 0
+                    or not isinstance(node, str) or not node):
+                raise ValueError(f"PARTUUID {partition_uuid} has incomplete saved geometry")
+            selected[partition_uuid] = {
+                "node": node,
+                "name": partition.get("name"),
+                "start_bytes": first * sector_size,
+                "size_bytes": count * sector_size,
+            }
+    for partition_uuid in types:
+        if partition_uuid not in selected:
+            raise ValueError(f"PARTUUID {partition_uuid} is missing from the saved maps")
+    return {"root": selected[root], "esp": selected[esp]}
 
 
 def backup_names(slot):
@@ -139,6 +186,7 @@ def main():
     plan.add_argument("observations", type=Path)
     plan.add_argument("--root-partuuid", required=True, type=uuid.UUID)
     plan.add_argument("--esp-partuuid", required=True, type=uuid.UUID)
+    plan.add_argument("--layout", type=Path, action="append", default=[], help="saved sfdisk GPT JSON, repeatable")
     backup = actions.add_parser("backup", help="archive an existing local copy of the Android boot triplet")
     backup.add_argument("observations", type=Path)
     backup.add_argument("--slot", required=True, choices=("a", "b"))
@@ -169,7 +217,7 @@ def main():
             return
         if args.root_partuuid == args.esp_partuuid or not (args.root_partuuid.int and args.esp_partuuid.int):
             raise ValueError("root and ESP require distinct, nonzero PARTUUIDs")
-        print(json.dumps({
+        result = {
             "model": observations["model"],
             "android_build": observations["android_build"],
             "root_partuuid": str(args.root_partuuid),
@@ -177,7 +225,10 @@ def main():
             "esp_partuuid": str(args.esp_partuuid),
             "efi_filename": "arch-erhai-ubuntu.efi",
             "status": "requires-device-verification",
-        }, indent=2))
+        }
+        if args.layout:
+            result["partition_map"] = find_planned_partitions(args.layout, args.root_partuuid, args.esp_partuuid)
+        print(json.dumps(result, indent=2))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"adb could not read device properties (exit {error.returncode}).\n")
     except (OSError, ValueError, tarfile.TarError) as error:
