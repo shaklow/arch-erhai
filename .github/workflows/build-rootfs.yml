@@ -50,7 +50,11 @@ jobs:
             mount --rbind /dev "$root/dev"
             mount --rbind /sys "$root/sys"
             mount -t tmpfs tmpfs "$root/run"
-            cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+            resolver=/etc/resolv.conf
+            if [[ -s /run/systemd/resolve/resolv.conf ]]; then
+              resolver=/run/systemd/resolve/resolv.conf
+            fi
+            cp --remove-destination -L "$resolver" "$root/etc/resolv.conf"
             mkdir -p "$root/work"
             mount --bind "$work" "$root/work"
             printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
