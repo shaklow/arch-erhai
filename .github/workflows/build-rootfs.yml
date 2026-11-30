@@ -7,6 +7,7 @@ on:
       - .github/workflows/build-rootfs.yml
       - scripts/build-rootfs.sh
       - scripts/verify-rootfs.py
+      - scripts/export-rootfs-packages.py
       - profiles/minimal/**
       - sources.lock
   workflow_dispatch:
@@ -64,14 +65,26 @@ jobs:
             # This bootstrap chroot has no writable download sandbox for the
             # alpm account. Package signatures still use the populated keyring.
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Sy --noconfirm arch-install-scripts
-            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist
+            chroot "$root" /usr/bin/pacman -Sy --noconfirm arch-install-scripts python
+            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --export-packages
+            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild \
+              --package-dir /work/dist/package-bundle
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           scripts/verify-rootfs.py dist/arch-erhai-minimal-aarch64.tar.zst
           (cd dist && sha256sum --check arch-erhai-minimal-aarch64.sha256)
+          scripts/verify-rootfs.py dist/rebuild/arch-erhai-minimal-aarch64.tar.zst
+          cmp dist/arch-erhai-minimal-aarch64.packages.txt \
+            dist/rebuild/arch-erhai-minimal-aarch64.packages.txt
+          cat dist/arch-erhai-minimal-aarch64.sha256 >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: arch-erhai-minimal-aarch64
-          path: dist/
+          path: dist/arch-erhai-minimal-aarch64.*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arch-erhai-minimal-signed-packages
+          path: dist/package-bundle/
+          compression-level: 0
           if-no-files-found: error

@@ -2,11 +2,11 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 OUTPUT_DIRECTORY [--package-dir DIRECTORY]" >&2
+    echo "Usage: $0 OUTPUT_DIRECTORY [--package-dir DIRECTORY | --export-packages]" >&2
     exit 2
 }
 
-[[ $# == 1 || ($# == 3 && $2 == --package-dir) ]] || usage
+[[ $# == 1 || ($# == 2 && $2 == --export-packages) || ($# == 3 && $2 == --package-dir) ]] || usage
 if [[ $(uname -m) != aarch64 || $EUID != 0 ]]; then
     echo "Run as root on an aarch64 Arch Linux ARM build host." >&2
     exit 1
@@ -18,6 +18,10 @@ done
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 mkdir -p -- "$1"
 output=$(realpath -- "$1")
+if [[ ${2-} == --export-packages && -e $output/package-bundle ]]; then
+    echo "Use an output directory without an existing package-bundle." >&2
+    exit 1
+fi
 work=$(mktemp -d "$output/.rootfs.XXXXXXXX")
 cleanup() {
     if mountpoint -q "$work/root" || findmnt -rn -o TARGET | awk -v p="$work/root/" 'index($0,p)==1 {found=1} END {exit !found}'; then
@@ -52,12 +56,18 @@ if [[ $# == 3 ]]; then
     for archive in "${archives[@]}"; do
         [[ -s $archive.sig ]] || { echo "Missing detached signature for $archive" >&2; exit 1; }
     done
+    if [[ -f $package_dir/SHA256SUMS ]]; then
+        (cd -- "$package_dir" && sha256sum --check SHA256SUMS)
+    fi
     pacstrap -GMU -C "$work/pacman.conf" "$root" "${archives[@]}"
 else
     for repo in core extra alarm aur; do
         printf '\n[%s]\nServer = %s/$arch/$repo\n' "$repo" "$mirror" >> "$work/pacman.conf"
     done
     pacstrap -GM -C "$work/pacman.conf" "$root" "${packages[@]}"
+    if [[ ${2-} == --export-packages ]]; then
+        "$project/scripts/export-rootfs-packages.py" "$root" "$work/package-bundle"
+    fi
 fi
 
 for package in "${packages[@]}"; do
@@ -88,3 +98,6 @@ tar --directory="$root" --sort=name --numeric-owner --acls --xattrs \
 )
 mv -- "$work/packages.txt" "$output/$name.packages.txt"
 mv -- "$work/$name.tar.zst" "$work/$name.sha256" "$output/"
+if [[ -d $work/package-bundle ]]; then
+    mv -T -- "$work/package-bundle" "$output/package-bundle"
+fi

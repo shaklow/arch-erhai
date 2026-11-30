@@ -13,7 +13,7 @@ scripts/verify-rootfs.py "$PWD/dist/arch-erhai-minimal-aarch64.tar.zst"
 
 The output includes the rootfs, installed package versions and its SHA-256. The rootfs is a generic, desktop-independent userspace for later Erhai builds. Its account setup happens offline on the target filesystem. See [UKI integration and provisioning](docs/uki.md).
 
-Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds. The Denial and development manifests record later profile inputs.
+Use `--export-packages` during an online build to save the signed dependency closure. Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds. The Denial and development manifests record later profile inputs.
 
 ## Development
 
