@@ -74,7 +74,7 @@ sha256sums=(
   '716d6bd6b34d2d753060c6b54c9a87e34fae75b724c763bf9ef487efa3621587'
   '19a4ae99b1b8af603fc789841025f9747bf445418d69ec7389e75adb6c8186bf'
   '0b7353397807dde82e364b40cdcba971152100e1993dfe0d5742e996b16c1f2a'
-  'f00dea60e748d8aec8e1749921e12adecadd19bed4f463ed301f291b4f57b8ed'
+  '4d3d3701f367cb14e913d566818c6cfb7ef8788cc1104d7781ad07a90b698299'
   '2dd07af5d94dac11171f4e461d3fb76400d121e22f122b3c227e5656fcf29fea'
   '1fd0eb8b6f1731ab49c55fd88f02a9eba8054f0082897a05a5f6a25d55d37d6f'
   'aafe8d77959bd05c6cb5327bfc8775c0a9145c9d253823dabcca36ccbf99400d'
@@ -123,7 +123,8 @@ prepare() {
         "$unit" > "arch-$unit"
   done
   # Leave Arch's stock discovery in place until the operator enables SSC.
-  sed '/^GROUP=/i TEST!="/etc/erhai/enable-sensors", GOTO="erhai_sensors_end"\nTEST!="/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf", GOTO="erhai_sensors_end"\nTEST!="/var/lib/erhai/sensors/persist/registry", GOTO="erhai_sensors_end"' \
+  sed -e '/^GROUP=/i TEST!="/etc/erhai/enable-sensors", GOTO="erhai_sensors_end"\nTEST!="/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf", GOTO="erhai_sensors_end"\nTEST!="/var/lib/erhai/sensors/persist/registry", GOTO="erhai_sensors_end"' \
+      -e 's/erhai-sensors-rpcd\.service iio-sensor-proxy\.service/erhai-sensors-gate.service iio-sensor-proxy.service/' \
       81-erhai-sensors.rules > arch-81-erhai-sensors.rules
 }
 

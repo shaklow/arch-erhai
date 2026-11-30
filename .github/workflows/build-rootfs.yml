@@ -56,7 +56,10 @@ jobs:
             # This bootstrap chroot has no writable download sandbox for the
             # alpm account. Package signatures still use the populated keyring.
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm arch-install-scripts python fakeroot alsa-utils m4 gcc meson ninja pkgconf libva libdrm libglvnd mesa patch glib2-devel libgudev libqmi polkit protobuf-c protobuf
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm \
+              arch-install-scripts python fakeroot alsa-utils m4 gcc meson ninja pkgconf \
+              libva libdrm libglvnd mesa patch glib2-devel libgudev libqmi polkit protobuf-c protobuf \
+              iio-sensor-proxy gawk
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --export-packages
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild \
               --package-dir /work/dist/package-bundle
@@ -64,6 +67,15 @@ jobs:
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/device-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/device-packages
+            sensor=("$root"/work/dist/device-packages/erhai-sensors-*.pkg.tar.*)
+            chroot "$root" /usr/bin/pacman -U --noconfirm "${sensor[0]#"$root"}"
+            private=/usr/lib/erhai/sensors
+            chroot "$root" /usr/bin/ldd "$private/libexec/iio-sensor-proxy" | \
+              grep -F "libssc.so.2 => $private/lib/libssc.so.2"
+            chroot "$root" /usr/bin/ldd "$private/bin/hexagonrpcd" | \
+              grep -F "libhexagonrpc.so.0.5 => $private/lib/libhexagonrpc.so.0.5"
+            test ! -e "$root/etc/erhai/enable-sensors"
+            test ! -e "$root/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           scripts/verify-rootfs.py dist/arch-erhai-minimal-aarch64.tar.zst
