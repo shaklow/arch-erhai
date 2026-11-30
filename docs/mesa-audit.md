@@ -9,7 +9,7 @@ The Arch Linux ARM mirror listed Mesa and vulkan-freedreno `1:26.3.1-3` for aarc
 | EGL shared-context publication | Passes | Fails | Candidate for a context-initialization backport. |
 | Turnip Gen8 texture line offset | Fails | Passes | Present in the source release. |
 | Turnip A8xx runtime loop unrolling | Fails | Fails | The rebased patch is available in the `1:26.3.1-3.2` candidate recipe. |
-| Turnip exact-width read-only SSBO loads | Fails | Fails | The patch needs rework around Vulkan device and shader state. |
+| Turnip exact-width read-only SSBO loads | Fails | Fails | The rebased patch is available in the `1:26.3.1-3.3` candidate recipe. |
 
 The two forward-applying fixes pass a combined `git apply --check` with the Arch Linux ARM Panfrost patch on the pristine source tree. The Arch Linux ARM Build System key `68B3537F39A313B3E574D06777193F152BDBE6A6` verified both aarch64 packages at `1:26.3.1-3`. Their `.BUILDINFO` records share the PKGBUILD hash `aeb336668b0ebe7108590195a51774d557f8d552af9efa5409765bb252941b33`. The public recipe at the corresponding version commit has hash `15eb01a3f0c70e50f2951e26f758f81411ec3ca1c56f861aceae0b3c7112599f` and declares `arch=(x86_64)`. Use it as the starting point for an aarch64 test recipe and account for the build differences before replacing distro packages. Playback, rendering and suspend acceptance require an OPD2413 baseline with the stock Arch packages. [Arch Linux ARM recipe](https://github.com/archlinuxarm/PKGBUILDs/tree/5e261bb0fa365b81951ef8880e9dbf5b1285fcf5/extra/mesa)
 
@@ -44,6 +44,30 @@ The port runs the Gen8 compute-only pass after vector shrinking and before load/
 
 The ARM64 build ran the same 37 focused tests with NIR assertions enabled. It then upgraded the four `1:26.3.1-3.2` packages together and repeated the EGL, Freedreno loader and software Vulkan checks. The downloaded ZIP, the four inner package hashes and their aarch64 version metadata passed verification. Unzip the artifact and extract `erhai-mesa-a8xx-runtime-unroll-test-packages.tar` before checking its `SHA256SUMS`. Adreno compute output and performance remain part of the device acceptance run. [Verified ARM64 run](https://github.com/shaklow/arch-erhai/actions/runs/46408989021) · [Candidate archive](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676)
 
-## Remaining Turnip changes
+## A8xx exact-width SSBO candidate
 
-The exact-width SSBO patch still conflicts in `tu_device.cc` and `tu_shader.cc` with the runtime-unroll port applied. Account for the current `compiler_options.enable_ssbo_emulation` flag and reserved descriptor set when calculating bindless constant allocation. Review descriptor limits, strides and shader lowering together. The patch uses an aligned typed read and an untyped fallback when the actual SSBO base is misaligned. Reference tests need both descriptor indexing and unaligned buffer ranges on Adreno.
+Stage `1:26.3.1-3.3` with `scripts/stage-mesa.sh --a8xx-typed-ssbo build/mesa-ssbo`. This recipe adds the exact-width SSBO port to the `3.2` runtime-unroll candidate. On A8xx with `isam.v`, Turnip appends R32, RG32 and RGBA32 aliases and uses their shared slot count throughout descriptor packing, layout sizes, indexing and the reported storage-buffer limits. The shader lowering keeps the reserved descriptor set in bindless constant allocation. It reads the actual base address from the first descriptor word without marking that read speculative. Non-aligned bases use the untyped load path, and robustness2 keeps its existing bounds-checked path. Dynamic rebasing preserves zeroed descriptors.
+
+The local x86-64 NIR build passed 42 focused tests and all 6,208 enabled tests in `nir_tests`. The new tests check `vec3` decomposition, actual base alignment and the untyped fallback. The A830 DRM shim verified 320-byte storage descriptors with five slots, preserved aligned and misaligned addresses, the descriptor array stride and compilation of the indexed `uvec3` shader. The disassembly showed the indexed descriptor address read, two-component and one-component typed reads, and a three-component untyped fallback. Shim validation ends at pipeline creation. Adreno execution, robustness and performance remain device tests. [Vulkan smoke test](../tests/mesa/ssbo-smoke.c) · [Hardware acceptance](hardware-matrix.md)
+
+To repeat the shim test on an x86-64 build host, point `mesa_source` at the patched candidate source. Use Meson, Ninja, a C compiler, `glslangValidator`, `jq` and the Vulkan loader.
+
+```sh
+mesa_source=/absolute/path/to/patched/mesa-26.3.1
+meson setup build/mesa-ssbo-check "$mesa_source" --buildtype=release \
+  -Dbuild-tests=true -Db_ndebug=false -Dplatforms=[] -Dgallium-drivers=[] -Dvulkan-drivers=freedreno \
+  -Dfreedreno-kmds=msm -Dtools=drm-shim,freedreno -Dopengl=false \
+  -Dglx=disabled -Degl=disabled -Dllvm=disabled
+build_dir=$(realpath build/mesa-ssbo-check)
+driver=src/freedreno/vulkan/libvulkan_freedreno.so
+manifest=src/freedreno/vulkan/freedreno_icd.x86_64.json
+shim=src/freedreno/drm-shim/libfreedreno_noop_drm_shim.so
+ninja -C "$build_dir" "$driver" "$manifest" "$shim"
+jq --arg path "$build_dir/$driver" '.ICD.library_path = $path' \
+  "$build_dir/$manifest" > "$build_dir/ssbo-smoke-icd.json"
+glslangValidator -V tests/mesa/ssbo-smoke.comp -o "$build_dir/ssbo-smoke.spv"
+cc -std=c11 -Wall -Wextra -Werror -I "$mesa_source/include" \
+  tests/mesa/ssbo-smoke.c -Wl,-l:libvulkan.so.1 -o "$build_dir/ssbo-smoke"
+(cd "$build_dir" && env FD_GPU_ID=830 VK_DRIVER_FILES="$build_dir/ssbo-smoke-icd.json" \
+  LD_PRELOAD="$build_dir/$shim" MESA_SHADER_CACHE_DISABLE=true IR3_SHADER_DEBUG=disasm ./ssbo-smoke)
+```
