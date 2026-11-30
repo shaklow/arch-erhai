@@ -87,9 +87,15 @@ jobs:
             grep -i llvmpipe "$work/build/vulkan-smoke.log"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist/mesa-packages
-          (cd dist/mesa-packages && sha256sum -- *.pkg.tar.* > SHA256SUMS)
+          (
+            cd dist/mesa-packages
+            sha256sum -- *.pkg.tar.* > SHA256SUMS
+            # Keep pacman's epoch in the filenames inside the downloadable archive.
+            tar -cf ../erhai-mesa-arm64-test-packages.tar -- SHA256SUMS *.pkg.tar.*
+          )
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: erhai-mesa-arm64-test-packages
-          path: dist/mesa-packages/
+          path: dist/erhai-mesa-arm64-test-packages.tar
+          compression-level: 0
           if-no-files-found: error
