@@ -21,7 +21,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Handoff
 
-1. Validate UKI assembly with the Ubuntu kernel and inspect its PE sections. Use the Omarchy package and the same rootfs as the later A/B boot reference. Keep both DTBs separate.
+1. Use the verified Ubuntu and Omarchy UKI assembly steps in the UKI guide. For physical A/B testing, use the same rootfs and keep each DTB matched to its own kernel. Include the early-boot firmware from the local package.
 2. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
 3. Complete Mesa packaging, the update/rollback transaction and the complete Denial image profile before advertising an installable build.
 4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.

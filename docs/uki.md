@@ -23,6 +23,12 @@ For a device test, include early probe firmware in the initramfs from the locall
 
 Compare each DTS's reserved-memory regions and chosen node, and check whether UEFI publishes a device tree. systemd-stub can install the embedded DTB in the UEFI configuration table. On target, check which DTB Linux actually uses, how reserved memory is reported, and whether its firmware files match. The two upstream DTBs must remain paired with their own kernels.
 
+## Offline verification
+
+The [Ubuntu kernel CI build](https://github.com/shaklow/arch-erhai/actions/runs/46357411604) produced an ARM64 Image, OPD2413 DTB and 1,256 modules for `7.2.15-erhai-dev-arch-erhai`. Local testing used native ARM64 mkinitcpio under QEMU user emulation and an AA64 systemd stub extracted from the verified Arch rootfs. The resulting UKI was checked as PE32+ AA64, and its kernel, DTB and initramfs sections matched the original files byte for byte. The Omarchy 7.3.4 reference was also assembled and checked offline.
+
+The locally built UKIs use a fixture PARTUUID and generic initramfs. Device firmware, the actual root PARTUUID and the firmware/DTB handoff still need device-specific acceptance.
+
 ## Provision test login
 
 After creating the target filesystem in an authorized test environment, extract the minimal rootfs with numeric owners, xattrs and ACLs. With its aarch64 userspace accessible through `arch-chroot`, run `pacman-key --init` and `pacman-key --populate archlinuxarm`. Create a named non-root test user and set a local password or add an SSH public key. Set a password before testing TTY login. NetworkManager is enabled and SSH is enabled only during test provisioning. Keep the provisioned rootfs constant for both kernel boots.
