@@ -75,6 +75,11 @@
       "test_pkgrel": "3.2",
       "patch": "0004-turnip-a8xx-runtime-unroll.patch",
       "sha256": "1511c6cc5e015be924b7c9f38b35b43f32095552ce4002a9b298382c79e9fb00"
+    },
+    "a8xx_typed_ssbo": {
+      "test_pkgrel": "3.3",
+      "patch": "0005-turnip-a8xx-typed-ssbo.patch",
+      "sha256": "f3e3ca190a997d136ed9962e346d066491c20a9186ce3d5eb772d179b576e030"
     }
   },
   "denial": {

@@ -2,12 +2,20 @@
 set -euo pipefail
 
 runtime_unroll=0
-if [[ ${1:-} == --a8xx-runtime-unroll ]]; then
-    runtime_unroll=1
-    shift
-fi
+typed_ssbo=0
+case ${1:-} in
+    --a8xx-runtime-unroll)
+        runtime_unroll=1
+        shift
+        ;;
+    --a8xx-typed-ssbo)
+        runtime_unroll=1
+        typed_ssbo=1
+        shift
+        ;;
+esac
 if [[ $# != 1 ]]; then
-    echo "Usage: $0 [--a8xx-runtime-unroll] NEW_RECIPE_DIRECTORY" >&2
+    echo "Usage: $0 [--a8xx-runtime-unroll | --a8xx-typed-ssbo] NEW_RECIPE_DIRECTORY" >&2
     exit 2
 fi
 
@@ -28,6 +36,9 @@ ubuntu_commit=$(jq -er .ubuntu_device.commit "$lock")
 release=$(jq -er .arch_mesa.test_pkgrel "$lock")
 if (( runtime_unroll )); then
     release=$(jq -er .arch_mesa.a8xx_runtime_unroll.test_pkgrel "$lock")
+fi
+if (( typed_ssbo )); then
+    release=$(jq -er .arch_mesa.a8xx_typed_ssbo.test_pkgrel "$lock")
 fi
 curl -fsSL --retry 3 "https://codeload.github.com/archlinuxarm/PKGBUILDs/tar.gz/$commit" \
     -o "$work/arch-recipes.tar.gz"
@@ -77,10 +88,17 @@ _test_runtime_unroll() {
     -Dbuild-tests=true -Db_ndebug=false -Dplatforms=[] \
     -Dgallium-drivers=softpipe -Dvulkan-drivers=[] \
     -Dglx=disabled -Degl=disabled -Dllvm=disabled
-  GTEST_FILTER='nir_runtime_unroll_test.*:nir_loop_unroll_test.*' \
+  GTEST_FILTER="${_erhai_ssbo_tests:-}nir_runtime_unroll_test.*:nir_loop_unroll_test.*" \
     meson test -C build-nir-tests --print-errorlogs --verbose nir_tests
 }
 EOF
+fi
+if (( typed_ssbo )); then
+    patch=$(jq -er .arch_mesa.a8xx_typed_ssbo.patch "$lock")
+    hash=$(jq -er .arch_mesa.a8xx_typed_ssbo.sha256 "$lock")
+    cp -- "$project/patches/mesa/$patch" "$patch"
+    append_patch "$patch" "$hash"
+    printf "_erhai_ssbo_tests='nir_typed_ssbo_test.*:'\n" >> PKGBUILD
 fi
 bash -n PKGBUILD
 cd "$work"

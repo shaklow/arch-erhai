@@ -1,0 +1,742 @@
+From: yzddmr6 <46088090+yzddmr6@users.noreply.github.com>
+Date: Mon, 26 Oct 2026 09:31:24 +0800
+Subject: [PATCH] turnip/ir3: use exact-width typed reads for aligned readonly
+ SSBOs
+
+Add R32, RG32 and RGBA32 aliases to storage-buffer descriptors and select
+ordinary typed reads for aligned readonly vectors. Decompose vectors
+without reading extra components; retain the existing path for unaligned
+accesses and robustness2.
+
+Expand the descriptor stride from two to five slots and use multiplication
+for resource index and reindex addressing. Update dynamic offsets, mutable
+pool sizing, descriptor-buffer sizes and null descriptors consistently.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+
+Port to Mesa 26.3.1 on top of the A8xx runtime-unroll candidate.
+Use the current Turnip compiler options and reserved descriptor set;
+share alias counts across layout, packing, limits and IR3 lowering.
+Load the actual A8xx base low word without permitting speculative
+descriptor reads. Preserve null descriptors during dynamic rebasing.
+Add CPU NIR tests for width decomposition and alignment fallback.
+
+Ubuntu source commit: 9482a3ddf853f59e39ba28c90ef1144ff3fe0687
+Original patch SHA-256: db09cd21e029b2904ff9c4abd23877f03f6c75045a047b0ae24afd1ea6cf458e
+
+---
+ .../nir/tests/load_store_vectorizer_tests.cpp      |  81 +++++++++++++++
+ src/freedreno/ir3/ir3_compiler.h                   |  17 ++++
+ src/freedreno/ir3/ir3_compiler_nir.c               |  45 +++++++-
+ src/freedreno/ir3/ir3_ssbo.h                       |  54 ++++++++++
+ src/freedreno/vulkan/tu_cmd_buffer.cc              |   2 +
+ src/freedreno/vulkan/tu_common.h                   |   2 +-
+ src/freedreno/vulkan/tu_descriptor_set.cc          |  24 +++--
+ src/freedreno/vulkan/tu_descriptor_set.h           |   6 ++
+ src/freedreno/vulkan/tu_device.cc                  |  29 ++++--
+ src/freedreno/vulkan/tu_shader.cc                  | 113 ++++++++++++++++-----
+ 10 files changed, 324 insertions(+), 49 deletions(-)
+diff --git a/src/compiler/nir/tests/load_store_vectorizer_tests.cpp b/src/compiler/nir/tests/load_store_vectorizer_tests.cpp
+index ccf921b581a4f32482c251537f4609013bd64f20..8d71833b0202170fd7956856ef7e0eae8519df43 100644
+--- a/src/compiler/nir/tests/load_store_vectorizer_tests.cpp
++++ b/src/compiler/nir/tests/load_store_vectorizer_tests.cpp
+@@ -23,6 +23,7 @@
+
+ #include "nir.h"
+ #include "nir_test.h"
++#include "freedreno/ir3/ir3_ssbo.h"
+
+ /* This is a macro so you get good line numbers */
+ #define EXPECT_INSTR_SWIZZLES(instr, load, expected_swizzle)    \
+@@ -31,6 +32,86 @@
+
+ namespace {
+
++class nir_typed_ssbo_test : public nir_test {
++protected:
++   nir_typed_ssbo_test() : nir_test("nir_typed_ssbo_test") {}
++
++   nir_intrinsic_instr *load(unsigned components, unsigned align_mul,
++                             unsigned align_offset)
++   {
++      nir_def *zero = nir_imm_int(b, 0);
++      nir_def *value = nir_load_ssbo(
++         b, components, 32, zero, nir_imm_int(b, align_offset),
++         (gl_access_qualifier)(ACCESS_NON_WRITEABLE | ACCESS_CAN_REORDER),
++         align_mul, align_offset, 0);
++      return nir_def_as_intrinsic(value);
++   }
++
++   void check_alignment_guard(uint32_t base, bool expect_typed)
++   {
++      nir_intrinsic_instr *intr = load(4, 16, 0);
++      nir_def *zero = nir_imm_int(b, 0);
++      nir_store_ssbo(b, &intr->def, zero, zero, 0xf, (gl_access_qualifier)0, 16, 0, 0);
++      b->cursor = nir_before_instr(&intr->instr);
++      ir3_nir_guard_typed_ssbo_load(b, intr, nir_imm_int(b, base), 16);
++      nir_validate_shader(b->shader, "typed SSBO alignment guard");
++      ASSERT_TRUE(nir_opt_constant_folding(b->shader));
++      ASSERT_TRUE(nir_opt_dead_cf(b->shader));
++      nir_opt_dce(b->shader);
++      nir_validate_shader(b->shader, "resolved typed SSBO alignment guard");
++      unsigned loads = 0;
++      nir_foreach_block(block, b->impl) {
++         nir_foreach_instr(instr, block) {
++            if (instr->type != nir_instr_type_intrinsic)
++               continue;
++            nir_intrinsic_instr *read = nir_instr_as_intrinsic(instr);
++            if (read->intrinsic != nir_intrinsic_load_ssbo)
++               continue;
++            EXPECT_EQ(4u, read->def.num_components);
++            EXPECT_EQ(expect_typed, bool(nir_intrinsic_access(read) & ACCESS_CAN_REORDER));
++            loads++;
++         }
++      }
++      EXPECT_EQ(1u, loads);
++   }
++};
++
++TEST_F(nir_typed_ssbo_test, vec3_reads_two_then_one)
++{
++   auto *intr = load(3, 16, 0);
++   EXPECT_EQ(2u, ir3_ssbo_typed_width(intr, 0));
++   EXPECT_EQ(1u, ir3_ssbo_typed_width(intr, 2));
++   EXPECT_EQ(8u, ir3_ssbo_typed_alignment(intr));
++}
++
++TEST_F(nir_typed_ssbo_test, vec3_reads_one_then_two)
++{
++   auto *intr = load(3, 16, 4);
++   EXPECT_EQ(1u, ir3_ssbo_typed_width(intr, 0));
++   EXPECT_EQ(2u, ir3_ssbo_typed_width(intr, 1));
++   EXPECT_EQ(8u, ir3_ssbo_typed_alignment(intr));
++}
++
++TEST_F(nir_typed_ssbo_test, vec4_uses_only_proven_alignment)
++{
++   auto *aligned = load(4, 16, 0);
++   EXPECT_EQ(4u, ir3_ssbo_typed_width(aligned, 0));
++   EXPECT_EQ(16u, ir3_ssbo_typed_alignment(aligned));
++   auto *scalar = load(4, 4, 0);
++   EXPECT_EQ(1u, ir3_ssbo_typed_width(scalar, 0));
++   EXPECT_EQ(4u, ir3_ssbo_typed_alignment(scalar));
++}
++
++TEST_F(nir_typed_ssbo_test, aligned_real_base_uses_typed_path)
++{
++   check_alignment_guard(0x1000, true);
++}
++
++TEST_F(nir_typed_ssbo_test, misaligned_real_base_uses_untyped_path)
++{
++   check_alignment_guard(0x1004, false);
++}
++
+ class nir_load_store_vectorize_test : public nir_test {
+ protected:
+    nir_load_store_vectorize_test()
+diff --git a/src/freedreno/ir3/ir3_compiler.h b/src/freedreno/ir3/ir3_compiler.h
+index fbeffcc31012a774055b4de8e24f376644afb6ea..2f4bf5f0f58221abdf5f32623f19befb1511b8b7 100644
+--- a/src/freedreno/ir3/ir3_compiler.h
++++ b/src/freedreno/ir3/ir3_compiler.h
+@@ -23,6 +23,21 @@ BEGINC;
+ struct ir3_ra_reg_set;
+ struct ir3_shader;
+
++static inline bool
++ir3_has_typed_ssbo(const struct fd_dev_info *info)
++{
++   /* Turnip's A8XX descriptor carries an unshifted byte address. isam.v
++    * also keeps legacy 32-bit loads at the base descriptor index. */
++   return info->chip == A8XX && info->props.has_isam_v;
++}
++
++static inline unsigned
++ir3_ssbo_base_descriptors(const struct fd_dev_info *info)
++{
++   return 1 + info->props.storage_8bit +
++          (info->props.storage_16bit && !info->props.has_isam_v);
++}
++
+ struct ir3_compiler_options {
+    /* If true, promote UBOs (except for constant data) to constants using ldc.k
+     * in the preamble. The driver should ignore everything in ubo_state except
+@@ -46,6 +61,8 @@ struct ir3_compiler_options {
+    bool storage_16bit;
+    /* True if 8-bit descriptors are available. */
+    bool storage_8bit;
++   /* Driver appends R32/RG32/RGBA32 aliases after the storage descriptors. */
++   bool typed_isam_ssbo;
+
+    /* If base_vertex should be lowered in nir */
+    bool lower_base_vertex;
+diff --git a/src/freedreno/ir3/ir3_compiler_nir.c b/src/freedreno/ir3/ir3_compiler_nir.c
+index bcad8e19eaaf0b1f7e83df63c4a8ec1569ba4c63..77ec7accde233469b23832d0ab5efd6d22d5daa8 100644
+--- a/src/freedreno/ir3/ir3_compiler_nir.c
++++ b/src/freedreno/ir3/ir3_compiler_nir.c
+@@ -16,6 +16,7 @@
+ #include "ir3_image.h"
+ #include "ir3_nir.h"
+ #include "ir3_shader.h"
++#include "ir3_ssbo.h"
+
+ #include "instr-a3xx.h"
+ #include "ir3.h"
+@@ -1626,7 +1627,8 @@ struct tex_src_info {
+  * to handle with the image_mapping table..
+  */
+ static struct tex_src_info
+-get_image_ssbo_samp_tex_src(struct ir3_context *ctx, nir_src *src, bool image)
++get_image_ssbo_samp_tex_src(struct ir3_context *ctx, nir_src *src, bool image,
++                            unsigned descriptor_delta)
+ {
+    struct ir3_builder *b = &ctx->build;
+    struct tex_src_info info = {0};
+@@ -1643,7 +1645,7 @@ get_image_ssbo_samp_tex_src(struct ir3_context *ctx, nir_src *src, bool image)
+       info.tex_base = nir_intrinsic_desc_set(bindless_tex);
+       bool tex_const = nir_src_is_const(bindless_tex->src[0]);
+       if (tex_const)
+-         info.tex_idx = nir_src_as_uint(bindless_tex->src[0]);
++         info.tex_idx = nir_src_as_uint(bindless_tex->src[0]) + descriptor_delta;
+       info.samp_idx = 0;
+
+       /* Choose encoding. */
+@@ -1669,11 +1671,14 @@ get_image_ssbo_samp_tex_src(struct ir3_context *ctx, nir_src *src, bool image)
+          struct ir3_instruction *texture, *sampler;
+
+          texture = ir3_get_src(ctx, src)[0];
++         if (descriptor_delta)
++            texture = ir3_ADD_U(b, texture, 0, create_immed(b, descriptor_delta), 0);
+          sampler = create_immed(b, 0);
+          info.samp_tex = ir3_collect(b, texture, sampler);
+       }
+    } else {
+       info.flags |= IR3_INSTR_S2EN;
++      assert(descriptor_delta == 0);
+       unsigned slot = nir_src_as_uint(*src);
+       unsigned tex_idx = image ?
+             ir3_image_to_tex(&ctx->so->image_mapping, slot) :
+@@ -1737,7 +1742,7 @@ emit_intrinsic_load_image(struct ir3_context *ctx, nir_intrinsic_instr *intr,
+    }
+
+    struct ir3_builder *b = &ctx->build;
+-   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, &intr->src[0], true);
++   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, &intr->src[0], true, 0);
+    struct ir3_instruction *sam, *rck;
+    struct ir3_instruction *const *src0 = ir3_get_src(ctx, &intr->src[1]);
+    struct ir3_instruction *coords[4];
+@@ -1790,7 +1795,7 @@ emit_intrinsic_image_size_tex(struct ir3_context *ctx,
+                               struct ir3_instruction **dst)
+ {
+    struct ir3_builder *b = &ctx->build;
+-   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, &intr->src[0], true);
++   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, &intr->src[0], true, 0);
+    struct ir3_instruction *sam, *lod;
+    unsigned flags, ncoords = ir3_get_image_coords(intr, &flags);
+    type_t dst_type = intr->def.bit_size == 16 ? TYPE_U16 : TYPE_U32;
+@@ -1981,7 +1986,7 @@ emit_readonly_load_uav(struct ir3_context *ctx,
+                        struct ir3_instruction **dst)
+ {
+    struct ir3_builder *b = &ctx->build;
+-   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, index, false);
++   struct tex_src_info info = get_image_ssbo_samp_tex_src(ctx, index, false, 0);
+
+    struct ir3_instruction *src1;
+    if (ctx->compiler->info->props.has_isam_v && !uav_load) {
+@@ -2054,6 +2059,36 @@ emit_intrinsic_load_ssbo(struct ir3_context *ctx,
+          ir3_collect(b, ir3_get_src(ctx, offset_src)[0], create_immed(b, 0));
+    }
+
++   if (ctx->compiler->options.typed_isam_ssbo &&
++       ctx->so->type == MESA_SHADER_COMPUTE && intr->def.bit_size == 32 &&
++       nir_intrinsic_align_mul(intr) >= 4 && nir_intrinsic_align_offset(intr) % 4 == 0 &&
++       (intr->def.num_components == 1 || ir3_ssbo_typed_alignment(intr) > 4) &&
++       !(ctx->so->shader_options.nir_options.robust_modes & nir_var_mem_ssbo)) {
++      /* Exact-width chunks: never read a fourth component for a vec3.  Keep
++       * robust2 on the original component-wise bounds-checked path. */
++      const unsigned aliases = ir3_ssbo_base_descriptors(ctx->compiler->info);
++      for (unsigned c = 0; c < intr->def.num_components;) {
++         unsigned width = ir3_ssbo_typed_width(intr, c);
++         unsigned shift = util_logbase2(width);
++         struct tex_src_info info = get_image_ssbo_samp_tex_src(
++            ctx, &intr->src[0], false, aliases + shift);
++         struct ir3_instruction *offset = coords;
++         if (imm_offset + c)
++            offset = ir3_ADD_U(b, offset, 0, create_immed(b, imm_offset + c), 0);
++         if (shift)
++            offset = ir3_SHR_B(b, offset, 0, create_immed(b, shift), 0);
++         struct ir3_instruction *xy = ir3_collect(b, offset, create_immed(b, 0));
++         struct ir3_instruction *sam =
++            emit_sam(ctx, OPC_ISAM, info, TYPE_U32, MASK(width), xy, NULL);
++         ir3_handle_nonuniform(sam, intr);
++         sam->barrier_class = IR3_BARRIER_BUFFER_R;
++         sam->barrier_conflict = IR3_BARRIER_BUFFER_W;
++         ir3_split_dest(b, dst + c, sam, 0, width);
++         c += width;
++      }
++      return;
++   }
++
+    emit_readonly_load_uav(ctx, intr, &intr->src[0], coords, imm_offset, false, dst);
+ }
+
+diff --git a/src/freedreno/ir3/ir3_ssbo.h b/src/freedreno/ir3/ir3_ssbo.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..014ab39e1baaf860c0ce4cf47f458339c4830cc7
+--- /dev/null
++++ b/src/freedreno/ir3/ir3_ssbo.h
+@@ -0,0 +1,54 @@
++/* SPDX-License-Identifier: MIT */
++
++#ifndef IR3_SSBO_H
++#define IR3_SSBO_H
++
++#include "compiler/nir/nir_builder.h"
++
++static inline unsigned
++ir3_ssbo_typed_width(const nir_intrinsic_instr *intr, unsigned component)
++{
++   for (unsigned width = 4; width >= 2; width /= 2) {
++      if (intr->def.num_components - component >= width &&
++          nir_intrinsic_align_mul(intr) >= width * 4 &&
++          (nir_intrinsic_align_offset(intr) + component * 4) % (width * 4) == 0)
++         return width;
++   }
++   return 1;
++}
++
++/* Include scalar prefixes followed by wider suffixes. */
++static inline unsigned
++ir3_ssbo_typed_alignment(const nir_intrinsic_instr *intr)
++{
++   unsigned alignment = 4;
++   for (unsigned i = 0; i < intr->def.num_components;) {
++      unsigned width = ir3_ssbo_typed_width(intr, i);
++      alignment = MAX2(alignment, width * 4);
++      i += width;
++   }
++   return alignment;
++}
++
++static inline void
++ir3_nir_guard_typed_ssbo_load(nir_builder *b, nir_intrinsic_instr *intr,
++                             nir_def *descriptor_low, unsigned alignment)
++{
++   nir_def *low_bits = nir_iand_imm(b, descriptor_low, alignment - 1);
++   nir_if *aligned = nir_push_if(b, nir_ieq_imm(b, low_bits, 0));
++   nir_intrinsic_instr *typed =
++      nir_instr_as_intrinsic(nir_instr_clone(b->shader, &intr->instr));
++   nir_builder_instr_insert(b, &typed->instr);
++   nir_push_else(b, aligned);
++   nir_intrinsic_instr *fallback =
++      nir_instr_as_intrinsic(nir_instr_clone(b->shader, &intr->instr));
++   /* The untyped LDIB path accepts unaligned bases. */
++   nir_intrinsic_set_access(fallback, (enum gl_access_qualifier)
++      (nir_intrinsic_access(fallback) & ~ACCESS_CAN_REORDER));
++   nir_builder_instr_insert(b, &fallback->instr);
++   nir_pop_if(b, aligned);
++   nir_def_rewrite_uses(&intr->def, nir_if_phi(b, &typed->def, &fallback->def));
++   nir_instr_remove(&intr->instr);
++}
++
++#endif
+diff --git a/src/freedreno/vulkan/tu_cmd_buffer.cc b/src/freedreno/vulkan/tu_cmd_buffer.cc
+index b90e4e69eec4124d690d65f74c786ea10bc87799..4da8583ffc4b65d4c1d2b9350b2f144ce7e9b59b 100644
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -4937,6 +4937,8 @@ tu_bind_descriptor_sets(struct tu_cmd_buffer *cmd,
+                          * the STARTOFFSETTEXELS field no longer exists.
+                          * So no further munging required:
+                          */
++                        if (!va)
++                           continue; /* Keep every slot of a null descriptor zero. */
+                         va += offset;
+                      } else {
+                         uint32_t desc_offset = pkt_field_get(
+diff --git a/src/freedreno/vulkan/tu_common.h b/src/freedreno/vulkan/tu_common.h
+index dfa46d8b359a1785e27f4e259e390ce8e87b71d0..053ea265b2e884482d21c03e8b3b320e9402566c 100644
+--- a/src/freedreno/vulkan/tu_common.h
++++ b/src/freedreno/vulkan/tu_common.h
+@@ -89,7 +89,7 @@
+ #define MAX_DYNAMIC_UNIFORM_BUFFERS 16
+ #define MAX_DYNAMIC_STORAGE_BUFFERS 8
+ #define MAX_DYNAMIC_BUFFERS_SIZE                                             \
+-   (MAX_DYNAMIC_UNIFORM_BUFFERS + 2 * MAX_DYNAMIC_STORAGE_BUFFERS) *         \
++   (MAX_DYNAMIC_UNIFORM_BUFFERS + 5 * MAX_DYNAMIC_STORAGE_BUFFERS) *         \
+    FDL6_TEX_CONST_DWORDS
+
+ #define TU_MAX_VIS_STREAMS 4
+diff --git a/src/freedreno/vulkan/tu_descriptor_set.cc b/src/freedreno/vulkan/tu_descriptor_set.cc
+index 18b9299a3c9bfb154634b511e343a816e186af94..5698e393df54db32a8c05f66b1eaf57c4d259175 100644
+--- a/src/freedreno/vulkan/tu_descriptor_set.cc
++++ b/src/freedreno/vulkan/tu_descriptor_set.cc
+@@ -63,10 +63,8 @@ descriptor_size(struct tu_device *dev,
+        * 32-bit loads. If not available but 16-bit storage is still supported,
+        * two separate descriptors are required.
+        */
+-      return FDL6_TEX_CONST_DWORDS * 4 * (1 +
+-         COND(dev->physical_device->info->props.storage_16bit &&
+-              !dev->physical_device->info->props.has_isam_v, 1) +
+-         COND(dev->physical_device->info->props.storage_8bit, 1));
++      return FDL6_TEX_CONST_DWORDS * 4 *
++         tu_storage_buffer_descriptor_count(dev->physical_device->info);
+    case VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK:
+       return binding->descriptorCount;
+    case VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR:
+@@ -786,7 +784,8 @@ tu_CreateDescriptorPool(VkDevice _device,
+                   pool_size->descriptorCount;
+          } else {
+             /* Allocate the maximum size possible. */
+-            bo_size += 2 * FDL6_TEX_CONST_DWORDS * 4 *
++            bo_size += MAX2(2 * FDL6_TEX_CONST_DWORDS * 4,
++               descriptor_size(device, NULL, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, false)) *
+                   pool_size->descriptorCount;
+          }
+          break;
+@@ -1143,9 +1142,7 @@ write_buffer_descriptor_addr(const struct tu_device *device,
+    assert(!info->props.storage_8bit || (info->props.storage_16bit &&
+                                        info->props.has_isam_v));
+
+-   unsigned num_descriptors = 1 +
+-      COND(info->props.storage_16bit && !info->props.has_isam_v, 1) +
+-      COND(info->props.storage_8bit, 1);
++   unsigned num_descriptors = tu_storage_buffer_descriptor_count(info);
+    memset(dst, 0, num_descriptors * FDL6_TEX_CONST_DWORDS * sizeof(uint32_t));
+
+    if (!buffer_info || buffer_info->address == 0)
+@@ -1175,6 +1172,17 @@ write_buffer_descriptor_addr(const struct tu_device *device,
+       fdl6_buffer_view_init<CHIP>(dst, PIPE_FORMAT_R8_UINT, tu_swiz(X, Y, Z, W), va, range, 1, ssbo_emulation_mode);
+       dst += FDL6_TEX_CONST_DWORDS;
+    }
++
++   if (ir3_has_typed_ssbo(info)) {
++      /* Keep the original R16/R8 slots and their untyped size encoding. */
++      const pipe_format formats[] = { PIPE_FORMAT_R32_UINT,
++         PIPE_FORMAT_R32G32_UINT, PIPE_FORMAT_R32G32B32A32_UINT };
++      for (pipe_format format : formats) {
++         fdl6_buffer_view_init<CHIP>(dst, format, tu_swiz(X, Y, Z, W),
++                                    va, range, 1, ssbo_emulation_mode);
++         dst += FDL6_TEX_CONST_DWORDS;
++      }
++   }
+ }
+
+ template <chip CHIP>
+diff --git a/src/freedreno/vulkan/tu_descriptor_set.h b/src/freedreno/vulkan/tu_descriptor_set.h
+index 74b36ec193bd42aa34e35892d58810bf27b1849a..d4bd626fabecab45a946d8991045d08dd8cd11d5 100644
+--- a/src/freedreno/vulkan/tu_descriptor_set.h
++++ b/src/freedreno/vulkan/tu_descriptor_set.h
+@@ -28,6 +28,12 @@
+  */
+ #define MAX_SET_SIZE ((1 << 28) * 4)
+
++static inline unsigned
++tu_storage_buffer_descriptor_count(const struct fd_dev_info *info)
++{
++   return ir3_ssbo_base_descriptors(info) + (ir3_has_typed_ssbo(info) ? 3 : 0);
++}
++
+ /* The vma heap reserves 0 to mean NULL; we have to offset by some amount to
+  * ensure we can allocate the entire BO without hitting zero. The actual
+  * amount doesn't matter.
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+index 28198219675afec157f9e69c5a67326f219922cb..9e8cc01863b1720029078a7269926d40f0486702 100644
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -996,10 +996,9 @@ tu_get_physical_device_properties_1_1(struct tu_physical_device *pdevice,
+    p->maxMultiviewViewCount = MAX_VIEWS;
+    p->maxMultiviewInstanceIndex = INT_MAX;
+    p->protectedNoFault = false;
+-   /* Our largest descriptors are 2 texture descriptors, or a texture and
+-    * sampler descriptor.
+-    */
+-   p->maxPerSetDescriptors = MAX_SET_SIZE / (2 * FDL6_TEX_CONST_DWORDS * 4);
++   unsigned max_descriptor_slots = MAX2(2, tu_storage_buffer_descriptor_count(pdevice->info));
++   p->maxPerSetDescriptors = MAX_SET_SIZE /
++      (max_descriptor_slots * FDL6_TEX_CONST_DWORDS * 4);
+    /* Our buffer size fields allow only this much */
+    p->maxMemoryAllocationSize = 0xFFFFFFFFull;
+
+@@ -1007,6 +1006,14 @@ tu_get_physical_device_properties_1_1(struct tu_physical_device *pdevice,
+
+
+ static const size_t max_descriptor_set_size = MAX_SET_SIZE / (4 * FDL6_TEX_CONST_DWORDS);
++
++static uint32_t
++max_storage_buffers(const struct fd_dev_info *info)
++{
++   if (ir3_has_typed_ssbo(info))
++      return max_descriptor_set_size / tu_storage_buffer_descriptor_count(info);
++   return max_descriptor_set_size;
++}
+ static const VkSampleCountFlags sample_counts =
+    VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_2_BIT | VK_SAMPLE_COUNT_4_BIT;
+ static const VkSampleCountFlags sample_location_counts =
+@@ -1076,7 +1083,7 @@ tu_get_physical_device_properties_1_2(struct tu_physical_device *pdevice,
+    p->maxUpdateAfterBindDescriptorsInAllPools            = max_descriptor_set_size;
+    p->maxPerStageDescriptorUpdateAfterBindSamplers       = max_descriptor_set_size;
+    p->maxPerStageDescriptorUpdateAfterBindUniformBuffers = max_descriptor_set_size;
+-   p->maxPerStageDescriptorUpdateAfterBindStorageBuffers = max_descriptor_set_size;
++   p->maxPerStageDescriptorUpdateAfterBindStorageBuffers = max_storage_buffers(pdevice->info);
+    p->maxPerStageDescriptorUpdateAfterBindSampledImages  = max_descriptor_set_size;
+    p->maxPerStageDescriptorUpdateAfterBindStorageImages  = max_descriptor_set_size;
+    p->maxPerStageDescriptorUpdateAfterBindInputAttachments = MAX_RTS;
+@@ -1084,7 +1091,7 @@ tu_get_physical_device_properties_1_2(struct tu_physical_device *pdevice,
+    p->maxDescriptorSetUpdateAfterBindSamplers            = max_descriptor_set_size;
+    p->maxDescriptorSetUpdateAfterBindUniformBuffers      = max_descriptor_set_size;
+    p->maxDescriptorSetUpdateAfterBindUniformBuffersDynamic = MAX_DYNAMIC_UNIFORM_BUFFERS;
+-   p->maxDescriptorSetUpdateAfterBindStorageBuffers      = max_descriptor_set_size;
++   p->maxDescriptorSetUpdateAfterBindStorageBuffers      = max_storage_buffers(pdevice->info);
+    p->maxDescriptorSetUpdateAfterBindStorageBuffersDynamic = MAX_DYNAMIC_STORAGE_BUFFERS;
+    p->maxDescriptorSetUpdateAfterBindSampledImages       = max_descriptor_set_size;
+    p->maxDescriptorSetUpdateAfterBindStorageImages       = max_descriptor_set_size;
+@@ -1210,7 +1217,7 @@ tu_get_properties(struct tu_physical_device *pdevice,
+    props->maxBoundDescriptorSets = pdevice->usable_sets;
+    props->maxPerStageDescriptorSamplers = max_descriptor_set_size;
+    props->maxPerStageDescriptorUniformBuffers = max_descriptor_set_size;
+-   props->maxPerStageDescriptorStorageBuffers = max_descriptor_set_size;
++   props->maxPerStageDescriptorStorageBuffers = max_storage_buffers(pdevice->info);
+    props->maxPerStageDescriptorSampledImages = max_descriptor_set_size;
+    props->maxPerStageDescriptorStorageImages = max_descriptor_set_size;
+    props->maxPerStageDescriptorInputAttachments = MAX_RTS;
+@@ -1218,7 +1225,7 @@ tu_get_properties(struct tu_physical_device *pdevice,
+    props->maxDescriptorSetSamplers = max_descriptor_set_size;
+    props->maxDescriptorSetUniformBuffers = max_descriptor_set_size;
+    props->maxDescriptorSetUniformBuffersDynamic = MAX_DYNAMIC_UNIFORM_BUFFERS;
+-   props->maxDescriptorSetStorageBuffers = max_descriptor_set_size;
++   props->maxDescriptorSetStorageBuffers = max_storage_buffers(pdevice->info);
+    props->maxDescriptorSetStorageBuffersDynamic = MAX_DYNAMIC_STORAGE_BUFFERS;
+    props->maxDescriptorSetSampledImages = max_descriptor_set_size;
+    props->maxDescriptorSetStorageImages = max_descriptor_set_size;
+@@ -1488,9 +1495,8 @@ tu_get_properties(struct tu_physical_device *pdevice,
+    props->robustStorageTexelBufferDescriptorSize = FDL6_TEX_CONST_DWORDS * 4;
+    props->uniformBufferDescriptorSize = FDL6_TEX_CONST_DWORDS * 4;
+    props->robustUniformBufferDescriptorSize = FDL6_TEX_CONST_DWORDS * 4;
+-   props->storageBufferDescriptorSize = FDL6_TEX_CONST_DWORDS * 4 * (1 +
+-      COND(pdevice->info->props.storage_16bit && !pdevice->info->props.has_isam_v, 1) +
+-      COND(pdevice->info->props.storage_8bit, 1));
++   props->storageBufferDescriptorSize = FDL6_TEX_CONST_DWORDS * 4 *
++      tu_storage_buffer_descriptor_count(pdevice->info);
+    props->robustStorageBufferDescriptorSize =
+       props->storageBufferDescriptorSize;
+    props->accelerationStructureDescriptorSize = 4 * FDL6_TEX_CONST_DWORDS;
+@@ -3019,6 +3025,7 @@ tu_CreateDevice(VkPhysicalDevice physicalDevice,
+          .bindless_fb_read_slot = -1,
+          .storage_16bit = physical_device->info->props.storage_16bit,
+          .storage_8bit = physical_device->info->props.storage_8bit,
++         .typed_isam_ssbo = ir3_has_typed_ssbo(physical_device->info),
+          .shared_push_consts = !TU_DEBUG(PUSH_CONSTS_PER_STAGE),
+          .uche_trap_base = physical_device->uche_trap_base,
+       };
+diff --git a/src/freedreno/vulkan/tu_shader.cc b/src/freedreno/vulkan/tu_shader.cc
+index 48c9bdf35cd8cd76e9cede4aa3f12a8834bf2e31..aacd0d3236afcdb7afd7453fa8fc7a20448d6ea9 100644
+--- a/src/freedreno/vulkan/tu_shader.cc
++++ b/src/freedreno/vulkan/tu_shader.cc
+@@ -19,6 +19,7 @@
+
+ #include "ir3/ir3_compiler.h"
+ #include "ir3/ir3_nir.h"
++#include "ir3/ir3_ssbo.h"
+ #include "tu_descriptor_set.h"
+ #include "tu_device.h"
+ #include "tu_lrz.h"
+@@ -392,13 +393,12 @@ lower_vulkan_resource_index(struct tu_device *dev, nir_builder *b,
+       base = nir_imm_int(b, binding_layout->offset / (4 * FDL6_TEX_CONST_DWORDS));
+
+    unsigned stride = binding_layout->size / (4 * FDL6_TEX_CONST_DWORDS);
+-   assert(util_is_power_of_two_nonzero(stride));
+-   nir_def *shift = nir_imm_int(b, util_logbase2(stride));
++   nir_def *stride_def = nir_imm_int(b, stride);
+
+    nir_def *def = nir_vec3(b, nir_imm_int(b, set),
+                                nir_iadd(b, base,
+-                                        nir_ishl(b, vulkan_idx, shift)),
+-                               shift);
++                                        nir_imul(b, vulkan_idx, stride_def)),
++                               stride_def);
+
+    nir_def_replace(&instr->def, def);
+ }
+@@ -408,13 +408,13 @@ lower_vulkan_resource_reindex(nir_builder *b, nir_intrinsic_instr *instr)
+ {
+    nir_def *old_index = instr->src[0].ssa;
+    nir_def *delta = instr->src[1].ssa;
+-   nir_def *shift = nir_channel(b, old_index, 2);
++   nir_def *stride = nir_channel(b, old_index, 2);
+
+    nir_def *new_index =
+       nir_vec3(b, nir_channel(b, old_index, 0),
+                nir_iadd(b, nir_channel(b, old_index, 1),
+-                        nir_ishl(b, delta, shift)),
+-               shift);
++                        nir_imul(b, delta, stride)),
++               stride);
+
+    nir_def_replace(&instr->def, new_index);
+ }
+@@ -424,7 +424,7 @@ lower_load_vulkan_descriptor(nir_builder *b, nir_intrinsic_instr *intrin)
+ {
+    nir_def *old_index = intrin->src[0].ssa;
+    /* Loading the descriptor happens as part of the load/store instruction so
+-    * this is a no-op. We just need to turn the shift into an offset of 0.
++    * this is a no-op. We just need to turn the stride into an offset of 0.
+     */
+    nir_def *new_index =
+       nir_vec3(b, nir_channel(b, old_index, 0),
+@@ -1474,6 +1474,7 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+             const struct tu_pipeline_layout *layout,
+             uint32_t read_only_input_attachments,
+             bool dynamic_renderpass,
++            bool guard_typed_ssbo,
+             struct ir3_const_allocations *const_allocs)
+ {
+    /* Allocate driver params as early as possible as a workaround for the
+@@ -1615,7 +1616,7 @@ tu_lower_io(nir_shader *shader, struct tu_device *dev,
+
+    ir3_const_alloc(const_allocs, IR3_CONST_ALLOC_INLINE_UNIFORM_ADDRS, ldgk_consts, 1);
+
+-   if (dev->physical_device->compiler_options.enable_ssbo_emulation) {
++   if (dev->physical_device->compiler_options.enable_ssbo_emulation || guard_typed_ssbo) {
+       const_state->num_bindless_base_addresses = layout->num_sets;
+       const_state->bindless_base_const_offset_vec4 = const_allocs->max_const_offset_vec4;
+
+@@ -1886,11 +1887,12 @@ get_ssbo_bindless(nir_intrinsic_instr *intr)
+ }
+
+ static nir_def *
+-build_ssbo_global_addr(nir_builder *b,
+-                       nir_intrinsic_instr *bindless,
+-                       struct tu_shader *shader,
+-                       bool load_shader_consts_via_preamble,
+-                       const struct ir3_const_allocations *const_allocs)
++load_ssbo_descriptor_words(nir_builder *b, nir_intrinsic_instr *bindless,
++                           struct tu_shader *shader,
++                           bool load_shader_consts_via_preamble,
++                           const struct ir3_const_allocations *const_allocs,
++                           unsigned first_word, unsigned num_words,
++                           gl_access_qualifier access)
+ {
+    nir_def *set_base;
+
+@@ -1910,14 +1912,11 @@ build_ssbo_global_addr(nir_builder *b,
+
+    nir_def *descriptor_offset = nir_iadd_imm(
+       b, nir_imul_imm(b, bindless->src[0].ssa, FDL6_TEX_CONST_DWORDS * 4),
+-      11 * 4);
+-   nir_def *descriptor_words = nir_load_global_offset(
+-      b, 2, 32, nir_pack_64_2x32(b, set_base), descriptor_offset,
+-      .access = static_cast<enum gl_access_qualifier>(
+-         ACCESS_NON_WRITEABLE | ACCESS_CAN_REORDER | ACCESS_CAN_SPECULATE),
++      first_word * 4);
++   return nir_load_global_offset(
++      b, num_words, 32, nir_pack_64_2x32(b, set_base), descriptor_offset,
++      .access = access,
+       .align_mul = 4, .align_offset = 0);
+-
+-   return nir_pack_64_2x32(b, descriptor_words);
+ }
+
+ struct lower_ssbo_address_size_state {
+@@ -1926,6 +1925,58 @@ struct lower_ssbo_address_size_state {
+    bool load_shader_consts_via_preamble;
+ };
+
++/* NIR alignment is relative to the SSBO base.  Vulkan permits a 4-byte
++ * base even for an 8/16-byte vector.  The typed hardware path rounds that base
++ * down to its format size, so select it only when the real base is aligned. */
++static bool
++lower_wide_ssbo_alignment(nir_builder *b, nir_intrinsic_instr *intr, void *data)
++{
++   if (intr->intrinsic != nir_intrinsic_load_ssbo ||
++       intr->def.bit_size != 32 || intr->def.num_components < 2 ||
++       nir_intrinsic_align_mul(intr) < 4 || nir_intrinsic_align_offset(intr) % 4 != 0 ||
++       !(nir_intrinsic_access(intr) & ACCESS_CAN_REORDER))
++      return false;
++   unsigned alignment = ir3_ssbo_typed_alignment(intr);
++   if (alignment == 4)
++      return false;
++
++   auto state = static_cast<const lower_ssbo_address_size_state *>(data);
++   b->cursor = nir_before_instr(&intr->instr);
++   /* The A8XX guard reads the byte address in descriptor dword zero. Keep
++    * the read in the original access path for partially bound bindings. */
++   nir_def *base_low = load_ssbo_descriptor_words(
++      b, get_ssbo_bindless(intr), state->shader,
++      state->load_shader_consts_via_preamble, state->const_allocs, 0, 1,
++      static_cast<gl_access_qualifier>(ACCESS_NON_WRITEABLE | ACCESS_CAN_REORDER));
++   ir3_nir_guard_typed_ssbo_load(b, intr, base_low, alignment);
++   return true;
++}
++
++static bool
++tu_nir_lower_wide_alignment(nir_shader *shader, void *state)
++{
++   bool progress = false;
++   nir_foreach_function_impl(impl, shader) {
++      struct util_dynarray originals;
++      util_dynarray_init(&originals, NULL);
++      nir_foreach_block(block, impl) {
++         nir_foreach_instr(instr, block) {
++            if (instr->type == nir_instr_type_intrinsic)
++               util_dynarray_append(&originals, nir_instr_as_intrinsic(instr));
++         }
++      }
++      nir_builder b = nir_builder_create(impl);
++      bool changed = false;
++      util_dynarray_foreach(&originals, nir_intrinsic_instr *, intr)
++         changed |= lower_wide_ssbo_alignment(&b, *intr, state);
++      util_dynarray_fini(&originals);
++      if (changed)
++         nir_progress(true, impl, nir_metadata_none);
++      progress |= changed;
++   }
++   return progress;
++}
++
+ static bool
+ lower_ssbo_address_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+ {
+@@ -1941,9 +1992,12 @@ lower_ssbo_address_size(nir_builder *b, nir_intrinsic_instr *intr, void *data)
+    b->cursor = nir_before_instr(&intr->instr);
+
+    if (intr->intrinsic == nir_intrinsic_load_ssbo_address) {
+-      nir_def *base = build_ssbo_global_addr(
++      nir_def *words = load_ssbo_descriptor_words(
+          b, get_ssbo_bindless(intr), state->shader,
+-         state->load_shader_consts_via_preamble, state->const_allocs);
++         state->load_shader_consts_via_preamble, state->const_allocs, 11, 2,
++         static_cast<gl_access_qualifier>(
++            ACCESS_NON_WRITEABLE | ACCESS_CAN_REORDER | ACCESS_CAN_SPECULATE));
++      nir_def *base = nir_pack_64_2x32(b, words);
+       nir_def *offset = intr->src[1].ssa;
+
+       nir_foreach_use_safe (use, &intr->def) {
+@@ -3701,9 +3755,11 @@ tu_shader_create(struct tu_device *dev,
+    }
+
+    struct ir3_const_allocations const_allocs = {};
++   bool guard_typed_ssbo = dev->compiler->options.typed_isam_ssbo &&
++      nir->info.stage == MESA_SHADER_COMPUTE && !key->robust_storage_access2;
+    NIR_PASS(_, nir, tu_lower_io, dev, shader, ir3_key, layout,
+             key->read_only_input_attachments, key->dynamic_renderpass,
+-            &const_allocs);
++            guard_typed_ssbo, &const_allocs);
+
+    nir_shader_gather_info(nir, nir_shader_get_entrypoint(nir));
+
+@@ -3717,6 +3773,15 @@ tu_shader_create(struct tu_device *dev,
+     */
+    NIR_PASS(_, nir, tu_nir_lower_ssbo_descriptor, dev);
+
++   if (guard_typed_ssbo) {
++      struct lower_ssbo_address_size_state state = {
++         .shader = shader, .const_allocs = &const_allocs,
++         .load_shader_consts_via_preamble =
++            dev->compiler->info->props.load_shader_consts_via_preamble,
++      };
++      NIR_PASS(_, nir, tu_nir_lower_wide_alignment, &state);
++   }
++
+    if (dev->physical_device->compiler_options.enable_ssbo_emulation) {
+       nir_lower_ssbo_options options = {
+          .native_offset = true,
