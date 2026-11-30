@@ -5,8 +5,9 @@ pkgdesc='VA-API driver for the Qualcomm Iris video decoder'
 arch=('aarch64')
 url='https://github.com/phxinyang/qualcomm-iris-vaapi'
 license=('MIT' 'LGPL-2.1-only')
+options=(!debug)
 depends=('libva' 'libdrm' 'libglvnd' 'mesa' 'glibc' 'gcc-libs')
-makedepends=('gcc' 'meson' 'ninja' 'pkgconf' 'python')
+makedepends=('gcc' 'meson' 'ninja' 'pkgconf' 'python' 'patch')
 
 _commit=f587b14e6b22955c7250a45ff5f43588bbce2114
 source=(
