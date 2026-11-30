@@ -47,6 +47,11 @@ _package_kernel() {
   install -d "$pkgdir/usr/lib/modules" "$store"
   cp -a -- "$kernel/lib/modules/$_release" "$pkgdir/usr/lib/modules/"
   install -m644 "$kernel/Image" "$kernel/sm8750-erhai.dtb" "$kernel/kernelrelease" "$kernel/config" "$store/"
+  (
+    cd "$kernel/lib/modules/$_release"
+    find kernel -type f -name '*.ko*' -print0 | LC_ALL=C sort -z | xargs -0r sha256sum
+  ) > "$store/modules.sha256"
+  test -s "$store/modules.sha256"
 }
 
 _package_headers() {

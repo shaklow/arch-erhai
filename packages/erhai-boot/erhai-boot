@@ -109,6 +109,16 @@ def installed_kernel(root, release):
             raise ValueError(f"invalid module index for {release}")
         if not (modules / module).is_file():
             raise ValueError(f"missing {release} module: {name}")
+    checksums = (kernel / "modules.sha256").read_text().splitlines()
+    if not checksums:
+        raise ValueError(f"missing module checksums for {release}")
+    for entry in checksums:
+        checksum, separator, name = entry.partition("  ")
+        module = Path(name)
+        if not separator or module.parts[:1] != ("kernel",) or ".." in module.parts:
+            raise ValueError(f"invalid module checksum path for {release}")
+        if digest(modules / module) != checksum:
+            raise ValueError(f"checksum mismatch for {release} module: {name}")
     if (kernel / "kernelrelease").read_text().strip() != release:
         raise ValueError(f"installed kernel metadata does not match {release}")
     return kernel

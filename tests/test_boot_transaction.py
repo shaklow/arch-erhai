@@ -1,4 +1,5 @@
 import errno
+import hashlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -36,6 +37,8 @@ class BootTransactionTest(unittest.TestCase):
             (modules / "modules.dep").write_text("kernel/example.ko:\n")
             (modules / "modules.dep.bin").write_bytes(b"module index")
             (modules / "kernel/example.ko").write_bytes(b"module")
+            checksum = hashlib.sha256(b"module").hexdigest()
+            (kernel / "modules.sha256").write_text(f"{checksum}  kernel/example.ko\n")
         self.fallback = self.boot / boot_tool.image_name(self.old)
         self.fallback.write_bytes(b"existing UKI")
         self.incoming = self.root / "new.efi"
@@ -82,6 +85,12 @@ class BootTransactionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing .* module"):
             boot_tool.rollback(self.root, self.boot, self.new, self.old)
         self.assertTrue(self.destination.is_file())
+
+    def test_damaged_module_prevents_publishing(self):
+        (self.root / "usr/lib/modules" / self.new / "kernel/example.ko").write_bytes(b"damaged")
+        with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+            boot_tool.publish(self.root, self.boot, self.new, self.incoming)
+        self.assertFalse(self.destination.exists())
 
     def test_live_boot_must_be_on_the_configured_root_partition(self):
         mounted = {"target": "/boot", "fstype": "ext4", "partuuid": "01234567-89ab-cdef-0123-456789abcdef"}

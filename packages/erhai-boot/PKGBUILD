@@ -13,7 +13,7 @@ source=(
   'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'LICENSE'
 )
 sha256sums=(
-  '224756178b36c8e3f170687778c8bd65b5a9a6673d49e96e1a8cc4367433d62f'
+  '2e70306d728d1df6cff8c17408daa46ce7f2e318e8d7899185971fb98366686e'
   '23649aefa8b3b92c86a71afea4dfbaf984d111de8e5ebefbe758eddcaf0c0683'
   '56d9dc7bd93cd06fa54c06e3fcbff63a87e414e0c509f165bafa6eebc2d200f0'
   'cebdd6b390c50ce2a6b236c405e7a6852e832a976d9dc68e511a96419e962dbf'
