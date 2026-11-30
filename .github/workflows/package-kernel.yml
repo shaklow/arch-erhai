@@ -1,0 +1,83 @@
+name: Package the verified Erhai kernel
+
+on:
+  push:
+    branches: [arch-erhai]
+    paths:
+      - .github/workflows/package-kernel.yml
+      - scripts/fetch-alarm-bootstrap.sh
+      - scripts/build-packages.sh
+      - packages/linux-erhai/**
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the official ARM64 bootstrap
+        run: scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
+      - name: Download the latest kernel build for the locked source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-kernel.yml/runs" \
+            -X GET -f "branch=$GITHUB_REF_NAME" -F per_page=1 --jq '.workflow_runs[0]')
+          run_id=$(jq -er .id <<< "$run_json")
+          revision=$(jq -er .head_sha <<< "$run_json")
+          git fetch --depth=1 origin "$revision"
+          expected=$(jq -er .ubuntu_kernel.commit sources.lock)
+          actual=$(git show "$revision:sources.lock" | jq -er .ubuntu_kernel.commit)
+          test "$expected" = "$actual"
+          git diff --exit-code "$revision" HEAD -- scripts/build-kernel.sh
+          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" -n ubuntu-erhai-kernel-arm64 -D build/kernel-input
+          (cd build/kernel-input && sha256sum --check --strict SHA256SUMS)
+      - name: Build and inspect the release-specific pacman packages
+        run: |
+          bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
+          mkdir -p dist
+          sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xzf "$RUNNER_TEMP/alarm.tar.gz" -C "$bootstrap"
+          sudo unshare --mount --propagation private bash -eu -c '
+            root=$1
+            work=$2
+            mount --bind "$root" "$root"
+            mount -t proc proc "$root/proc"
+            mount --rbind /dev "$root/dev"
+            mount --rbind /sys "$root/sys"
+            mount -t tmpfs tmpfs "$root/run"
+            resolver=/etc/resolv.conf
+            if [[ -s /run/systemd/resolve/resolv.conf ]]; then
+              resolver=/run/systemd/resolve/resolv.conf
+            fi
+            cp --remove-destination -L "$resolver" "$root/etc/resolv.conf"
+            mkdir -p "$root/work"
+            mount --bind "$work" "$root/work"
+            printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
+            chroot "$root" /usr/bin/pacman-key --init
+            chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
+            sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot
+            chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
+            chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
+            chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
+              ERHAI_KERNEL_DIST=/work/build/kernel-input \
+              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/kernel-packages linux-erhai
+          ' bash "$bootstrap" "$PWD"
+          sudo chown -R "$(id -u):$(id -g)" dist/kernel-packages
+          shopt -s nullglob
+          packages=(dist/kernel-packages/*.pkg.tar.*)
+          test "${#packages[@]}" -eq 4
+          for package in "${packages[@]}"; do
+            tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: erhai-kernel-pacman-packages
+          path: dist/kernel-packages/*.pkg.tar.*
+          if-no-files-found: error

@@ -5,6 +5,7 @@ on:
     branches: [arch-erhai]
     paths:
       - .github/workflows/build-rootfs.yml
+      - scripts/fetch-alarm-bootstrap.sh
       - scripts/build-rootfs.sh
       - scripts/verify-rootfs.py
       - scripts/export-rootfs-packages.py
@@ -28,23 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Verify the official ARM64 bootstrap
-        run: |
-          url=$(jq -r .alarm_bootstrap.url sources.lock)
-          sha=$(jq -r .alarm_bootstrap.sha256 sources.lock)
-          signer=$(jq -r .alarm_bootstrap.signer sources.lock)
-          key_repository=$(jq -r .alarm_bootstrap.keyring_repository sources.lock)
-          key_commit=$(jq -r .alarm_bootstrap.keyring_commit sources.lock)
-          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/alarm.tar.gz"
-          curl -fsSL --retry 3 "$url.sig" -o "$RUNNER_TEMP/alarm.tar.gz.sig"
-          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/alarm.tar.gz" | sha256sum --check
-          git init "$RUNNER_TEMP/keyring"
-          git -C "$RUNNER_TEMP/keyring" fetch --depth=1 "$key_repository" "$key_commit"
-          git -C "$RUNNER_TEMP/keyring" show FETCH_HEAD:packager/builder.asc > "$RUNNER_TEMP/builder.asc"
-          mkdir -m 0700 "$RUNNER_TEMP/gpg"
-          gpg --homedir "$RUNNER_TEMP/gpg" --import "$RUNNER_TEMP/builder.asc"
-          gpg --homedir "$RUNNER_TEMP/gpg" --status-fd 1 --verify \
-            "$RUNNER_TEMP/alarm.tar.gz.sig" "$RUNNER_TEMP/alarm.tar.gz" > "$RUNNER_TEMP/gpg-status"
-          grep -F "[GNUPG:] VALIDSIG $signer " "$RUNNER_TEMP/gpg-status"
+        run: scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
       - name: Build and verify the minimal userspace
         run: |
           bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
