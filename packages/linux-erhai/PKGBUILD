@@ -1,0 +1,63 @@
+pkgbase=linux-erhai
+pkgver=7.2.15
+pkgrel=1
+_release=7.2.15-erhai-dev-arch-erhai
+pkgname=(linux-erhai linux-erhai-headers "linux-erhai-$_release" "linux-erhai-headers-$_release")
+pkgdesc='Ubuntu Erhai candidate kernel for Arch Linux ARM'
+arch=('aarch64')
+url='https://github.com/shaklow/linux-erhai'
+license=('GPL-2.0-only')
+makedepends=('zstd')
+options=(!strip !debug)
+
+prepare() {
+  local archive
+  : "${ERHAI_KERNEL_DIST:?Point ERHAI_KERNEL_DIST to a verified kernel build artifact directory}"
+  mkdir -p kernel headers
+  for archive in ubuntu-kernel-arm64.tar.zst ubuntu-kernel-headers-arm64.tar.zst; do
+    awk -v name="$archive" '$2 == name { print }' "$ERHAI_KERNEL_DIST/SHA256SUMS" |
+      (cd -- "$ERHAI_KERNEL_DIST" && sha256sum --check --strict)
+  done
+  tar --zstd --same-permissions -xf "$ERHAI_KERNEL_DIST/ubuntu-kernel-arm64.tar.zst" -C kernel
+  tar --zstd --same-permissions -xf "$ERHAI_KERNEL_DIST/ubuntu-kernel-headers-arm64.tar.zst" -C headers
+  if [[ $(<kernel/kernelrelease) != "$_release" || $(<headers/kernelrelease) != "$_release" ||
+        $(<headers/include/config/kernel.release) != "$_release" ||
+        ! -s kernel/lib/modules/$_release/modules.dep || ! -s headers/Module.symvers ||
+        ! -x headers/scripts/mod/modpost ]]; then
+    printf 'Image, modules and headers must match kernel release %s.\n' "$_release" >&2
+    return 1
+  fi
+}
+
+package_linux-erhai() {
+  pkgdesc='Select the current Erhai kernel'
+  depends=("linux-erhai-$_release=$pkgver-$pkgrel")
+}
+
+package_linux-erhai-headers() {
+  pkgdesc='Select headers for the current Erhai kernel'
+  depends=("linux-erhai-headers-$_release=$pkgver-$pkgrel")
+}
+
+_package_kernel() {
+  pkgdesc="Erhai kernel and modules for $_release"
+  depends=('kmod')
+  local kernel="$srcdir/kernel"
+  local store="$pkgdir/usr/lib/erhai/kernels/$_release"
+  install -d "$pkgdir/usr/lib/modules" "$store"
+  cp -a -- "$kernel/lib/modules/$_release" "$pkgdir/usr/lib/modules/"
+  install -m644 "$kernel/Image" "$kernel/sm8750-erhai.dtb" "$kernel/kernelrelease" "$kernel/config" "$store/"
+}
+
+_package_headers() {
+  pkgdesc="External module build tree for Erhai kernel $_release"
+  depends=("linux-erhai-$_release=$pkgver-$pkgrel" 'gcc' 'make')
+  local build="$pkgdir/usr/lib/modules/$_release/build"
+  install -d "$build" "$pkgdir/usr/src"
+  cp -a -- "$srcdir/headers/." "$build/"
+  ln -s "../lib/modules/$_release/build" "$pkgdir/usr/src/linux-erhai-$_release"
+}
+
+# The package names derive solely from the recipe's fixed kernel release.
+eval "package_linux-erhai-$_release() { _package_kernel; }"
+eval "package_linux-erhai-headers-$_release() { _package_headers; }"
