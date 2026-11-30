@@ -16,6 +16,9 @@ trap 'rm -rf -- "$work"' EXIT
 for recipe in "$project"/packages/*/PKGBUILD; do
     source_dir=$(dirname -- "$recipe")
     package=$(basename -- "$source_dir")
+    if [[ $package == erhai-firmware-local && -z ${ERHAI_FIRMWARE_PACKAGING:-} ]]; then
+        continue
+    fi
     cp -a -- "$source_dir" "$work/$package"
     (
         cd -- "$work/$package"

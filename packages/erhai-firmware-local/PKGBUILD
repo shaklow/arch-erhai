@@ -1,0 +1,22 @@
+pkgname=erhai-firmware-local
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='OnePlus Pad 2 Pro firmware sourced from a local Ubuntu Erhai snapshot'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('custom:vendor-firmware')
+options=(!strip !debug)
+makedepends=('python')
+provides=('erhai-firmware')
+conflicts=('erhai-firmware')
+source=('stage-firmware.py')
+sha256sums=('1e91da9e9b2b146e84aae024e2986666f96cddf84fed87d00891a64c4b529453')
+
+package() {
+  : "${ERHAI_FIRMWARE_PACKAGING:?Set ERHAI_FIRMWARE_PACKAGING to the local v0.7.0 packaging directory}"
+  python3 "$srcdir/stage-firmware.py" "$ERHAI_FIRMWARE_PACKAGING" "$pkgdir/usr/lib/firmware"
+  install -Dm644 "$ERHAI_FIRMWARE_PACKAGING/firmware-manifest.json" \
+    "$pkgdir/usr/share/erhai-firmware/firmware-manifest.json"
+  install -Dm644 "$ERHAI_FIRMWARE_PACKAGING/firmware/README.md" \
+    "$pkgdir/usr/share/licenses/$pkgname/README.md"
+}
