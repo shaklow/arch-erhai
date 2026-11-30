@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""Manage rEFInd-discoverable UKIs and keep their kernel modules available."""
+
+import argparse
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import uuid
+
+
+KERNELS = "usr/lib/erhai/kernels"
+TOOLS = Path("/usr/lib/erhai/uki")
+CONFIG = "etc/erhai/kernel.cmdline"
+
+
+def kernel_release(value):
+    if re.fullmatch(r"[0-9][a-zA-Z0-9._+-]{0,62}", value) is None:
+        raise ValueError(f"invalid kernel release: {value}")
+    return value
+
+
+def digest(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def read_cmdline(root):
+    line = (root / CONFIG).read_text().strip()
+    if "\n" in line or "\r" in line:
+        raise ValueError("the kernel command line must be a single line")
+    tokens = line.split()
+    devices = [part.removeprefix("root=PARTUUID=") for part in tokens if part.startswith("root=")]
+    filesystems = [part.removeprefix("rootfstype=") for part in tokens if part.startswith("rootfstype=")]
+    if len(devices) != 1 or len(filesystems) != 1 or filesystems[0] not in {"ext4", "btrfs"}:
+        raise ValueError("configure one root=PARTUUID and one ext4 or btrfs rootfstype")
+    partuuid = uuid.UUID(devices[0])
+    if str(partuuid) != devices[0].lower() or not partuuid.int:
+        raise ValueError("configure a canonical nonzero root PARTUUID")
+    return line, str(partuuid), filesystems[0]
+
+
+def boot_directory(root):
+    boot = root / "boot"
+    if not boot.is_dir() or boot.resolve() != boot:
+        raise ValueError(f"expected a real boot directory at {boot}")
+    return boot
+
+
+def mount_at(path):
+    result = subprocess.check_output(
+        ["findmnt", "--target", path, "--json", "--output", "TARGET,FSTYPE,PARTUUID"], text=True
+    )
+    return json.loads(result)["filesystems"][0]
+
+
+def verify_live_mount(root, boot):
+    if root != Path("/"):
+        return
+    _, partuuid, filesystem = read_cmdline(root)
+    mounted = mount_at(boot)
+    if (mounted["target"], mounted["fstype"], (mounted.get("partuuid") or "").lower()) != (
+        "/", filesystem, partuuid
+    ):
+        raise ValueError("/boot must be on the configured Erhai root filesystem")
+
+
+@contextmanager
+def boot_lock(boot):
+    descriptor = os.open(boot / ".arch-erhai.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "r+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def sync_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def image_name(release):
+    return f"arch-erhai-{kernel_release(release)}.efi"
+
+
+def installed_kernel(root, release):
+    kernel = root / KERNELS / kernel_release(release)
+    modules = root / "usr/lib/modules" / release
+    for path in (kernel / "Image", kernel / "sm8750-erhai.dtb", modules / "modules.dep.bin"):
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"incomplete installed kernel: {path}")
+    entries = (modules / "modules.dep").read_text().splitlines()
+    if not entries:
+        raise ValueError(f"no installed modules for {release}")
+    for entry in entries:
+        name, separator, _ = entry.partition(":")
+        module = Path(name)
+        if not separator or not name or module.is_absolute() or ".." in module.parts:
+            raise ValueError(f"invalid module index for {release}")
+        if not (modules / module).is_file():
+            raise ValueError(f"missing {release} module: {name}")
+    if (kernel / "kernelrelease").read_text().strip() != release:
+        raise ValueError(f"installed kernel metadata does not match {release}")
+    return kernel
+
+
+def verify_uki(path, kernel, release, cmdline):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"expected a regular UKI at {path}")
+    with path.open("rb") as file:
+        header = file.read(64)
+        if len(header) != 64 or header[:2] != b"MZ":
+            raise ValueError("missing PE executable header")
+        file.seek(struct.unpack_from("<I", header, 0x3C)[0])
+        if file.read(6) != b"PE\0\0\x64\xaa":
+            raise ValueError("expected an ARM64 PE executable")
+    metadata = json.loads(subprocess.check_output(["ukify", "inspect", path, "--json=short"], text=True))
+    if metadata.get(".uname", {}).get("text", "").strip() != release:
+        raise ValueError("UKI release does not match its modules")
+    if metadata.get(".cmdline", {}).get("text", "").strip() != cmdline:
+        raise ValueError("UKI command line does not match the configured root")
+    for section, source in ((".linux", "Image"), (".dtb", "sm8750-erhai.dtb")):
+        if metadata.get(section, {}).get("sha256") != digest(kernel / source):
+            raise ValueError(f"UKI {section} does not match the installed kernel")
+    if not metadata.get(".initrd", {}).get("size"):
+        raise ValueError("UKI has no initramfs")
+
+
+def publish(root, boot, release, incoming):
+    kernel = installed_kernel(root, release)
+    cmdline, _, _ = read_cmdline(root)
+    destination = boot / image_name(release)
+    if os.path.lexists(destination.with_suffix(".disabled")):
+        raise ValueError("this UKI was rolled back. Use restore to enable it again")
+    if destination.exists() or destination.is_symlink():
+        verify_uki(destination, kernel, release, cmdline)
+        if digest(incoming) != digest(destination):
+            raise ValueError("a different UKI already exists for this kernel release")
+        return
+    if shutil.disk_usage(boot).free < incoming.stat().st_size:
+        raise ValueError("insufficient space to stage the UKI")
+    with tempfile.TemporaryDirectory(prefix=".arch-erhai-", dir=boot) as temp:
+        staged = Path(temp) / "candidate"
+        shutil.copyfile(incoming, staged)
+        verify_uki(staged, kernel, release, cmdline)
+        os.chmod(staged, 0o644)
+        with staged.open("rb") as image:
+            os.fsync(image.fileno())
+        os.link(staged, destination)
+        sync_directory(boot)
+    print(f"Published {destination}")
+
+
+def install(root, boot, release):
+    kernel = installed_kernel(root, release)
+    cmdline, _, _ = read_cmdline(root)
+    destination = boot / image_name(release)
+    if os.path.lexists(destination.with_suffix(".disabled")):
+        raise ValueError("this UKI was rolled back. Use restore to enable it again")
+    if destination.exists() or destination.is_symlink():
+        verify_uki(destination, kernel, release, cmdline)
+        return
+    with tempfile.TemporaryDirectory(prefix="arch-erhai-uki-") as temp:
+        work = Path(temp)
+        initrd = work / "initramfs.img"
+        uki = work / image_name(release)
+        subprocess.run(
+            [TOOLS / "build-initramfs.sh", kernel, initrd, "--with-firmware"], check=True,
+            env={**os.environ, "ERHAI_MODULE_ROOT": "/"},
+        )
+        subprocess.run([
+            TOOLS / "build-uki.sh", "/usr/lib/systemd/boot/efi/linuxaa64.efi.stub",
+            kernel / "Image", kernel / "sm8750-erhai.dtb", initrd, root / CONFIG, uki,
+        ], check=True)
+        publish(root, boot, release, uki)
+
+
+def rollback(root, boot, release, fallback):
+    if release == fallback:
+        raise ValueError("choose a different fallback release")
+    cmdline, _, _ = read_cmdline(root)
+    verify_uki(boot / image_name(fallback), installed_kernel(root, fallback), fallback, cmdline)
+    current = boot / image_name(release)
+    disabled = current.with_suffix(".disabled")
+    if not os.path.lexists(current) and disabled.is_file() and not disabled.is_symlink():
+        return
+    if disabled.exists() or disabled.is_symlink() or not current.is_file() or current.is_symlink():
+        raise ValueError("expected one active UKI for the release being rolled back")
+    current.rename(disabled)
+    sync_directory(boot)
+    print(f"Disabled {current.name}. Use {image_name(fallback)} in rEFInd.")
+
+
+def restore(root, boot, release):
+    cmdline, _, _ = read_cmdline(root)
+    kernel = installed_kernel(root, release)
+    entry = boot / image_name(release)
+    disabled = entry.with_suffix(".disabled")
+    if not os.path.lexists(disabled) and entry.is_file():
+        verify_uki(entry, kernel, release, cmdline)
+        return
+    if os.path.lexists(entry):
+        raise ValueError("another UKI already uses this release")
+    verify_uki(disabled, kernel, release, cmdline)
+    disabled.rename(entry)
+    sync_directory(boot)
+    print(f"Restored {entry.name}")
+
+
+def targets(lines):
+    for value in dict.fromkeys(lines):
+        parts = Path(value.strip()).parts
+        if len(parts) != 6 or parts[:4] != tuple(Path(KERNELS).parts) or parts[-1] != "Image":
+            raise ValueError(f"unexpected pacman hook path: {value.rstrip()}")
+        yield kernel_release(parts[-2])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("/"), help="root directory for staged images")
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("status")
+    actions.add_parser("install").add_argument("release")
+    actions.add_parser("restore").add_argument("release")
+    actions.add_parser("install-targets")
+    actions.add_parser("guard-targets")
+    publish_parser = actions.add_parser("publish", help="publish a verified prebuilt UKI")
+    publish_parser.add_argument("release")
+    publish_parser.add_argument("uki", type=Path)
+    rollback_parser = actions.add_parser("rollback")
+    rollback_parser.add_argument("release")
+    rollback_parser.add_argument("fallback")
+    args = parser.parse_args()
+
+    try:
+        root = args.root.resolve(strict=True)
+        if args.action == "install-targets" and not (root / CONFIG).exists():
+            return
+        boot = boot_directory(root)
+        if args.action == "status":
+            entries = [*boot.glob("arch-erhai-*.efi"), *boot.glob("arch-erhai-*.disabled")]
+            for entry in sorted(entries):
+                release = entry.stem.removeprefix("arch-erhai-")
+                try:
+                    installed_kernel(root, release)
+                except (OSError, ValueError):
+                    print(f"{release}\tmissing kernel or modules")
+                else:
+                    print(f"{release}\t{'disabled' if entry.suffix == '.disabled' else 'available'}")
+            return
+        if args.action == "guard-targets":
+            with boot_lock(boot):
+                for release in targets(sys.stdin):
+                    entry = boot / image_name(release)
+                    if os.path.lexists(entry) or (root == Path("/") and os.uname().release == release):
+                        raise ValueError(f"kernel {release} has a visible UKI or is running")
+            return
+        verify_live_mount(root, boot)
+        with boot_lock(boot):
+            if args.action != "install-targets" and (root / "var/lib/pacman/db.lck").exists():
+                raise ValueError("wait for the pacman transaction before changing UKIs")
+            if args.action == "publish":
+                publish(root, boot, args.release, args.uki)
+            elif args.action == "rollback":
+                rollback(root, boot, args.release, args.fallback)
+            elif args.action == "restore":
+                restore(root, boot, args.release)
+            elif root != Path("/"):
+                raise ValueError("use publish to stage a prebuilt UKI in a test root")
+            elif args.action == "install":
+                install(root, boot, args.release)
+            else:
+                for release in targets(sys.stdin):
+                    install(root, boot, release)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"erhai-boot: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

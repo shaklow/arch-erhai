@@ -19,4 +19,5 @@ jobs:
           python3 -m json.tool sources.lock >/dev/null
           python3 -m py_compile scripts/*.py installer/erhai-plan
           find scripts boot packages \( -name '*.sh' -o -name PKGBUILD \) -print0 | xargs -0 -n1 bash -n
+          python3 -m unittest discover -s tests
           git diff-tree --root --check HEAD

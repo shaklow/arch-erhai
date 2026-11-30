@@ -1,0 +1,12 @@
+[Trigger]
+Type = Path
+Operation = Upgrade
+Operation = Remove
+Target = usr/lib/erhai/kernels/*/Image
+
+[Action]
+Description = Retaining Erhai kernels referenced by boot entries...
+When = PreTransaction
+Exec = /usr/bin/erhai-boot guard-targets
+NeedsTargets
+AbortOnFail

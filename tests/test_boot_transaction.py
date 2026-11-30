@@ -1,0 +1,100 @@
+import errno
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+BOOT_TOOL = Path(__file__).resolve().parents[1] / "packages/erhai-boot/erhai-boot"
+spec = spec_from_loader("erhai_boot", SourceFileLoader("erhai_boot", str(BOOT_TOOL)))
+boot_tool = module_from_spec(spec)
+spec.loader.exec_module(boot_tool)
+
+
+class BootTransactionTest(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.boot = self.root / "boot"
+        self.boot.mkdir()
+        cmdline = self.root / boot_tool.CONFIG
+        cmdline.parent.mkdir(parents=True)
+        cmdline.write_text("root=PARTUUID=01234567-89ab-cdef-0123-456789abcdef rootfstype=ext4\n")
+        self.old, self.new = "7.2.15-erhai-old", "7.2.15-erhai-new"
+        for release in (self.old, self.new):
+            kernel = self.root / boot_tool.KERNELS / release
+            kernel.mkdir(parents=True)
+            (kernel / "kernelrelease").write_text(release)
+            (kernel / "Image").write_bytes(b"kernel")
+            (kernel / "sm8750-erhai.dtb").write_bytes(b"device tree")
+            modules = self.root / "usr/lib/modules" / release
+            (modules / "kernel").mkdir(parents=True)
+            (modules / "modules.dep").write_text("kernel/example.ko:\n")
+            (modules / "modules.dep.bin").write_bytes(b"module index")
+            (modules / "kernel/example.ko").write_bytes(b"module")
+        self.fallback = self.boot / boot_tool.image_name(self.old)
+        self.fallback.write_bytes(b"existing UKI")
+        self.incoming = self.root / "new.efi"
+        self.incoming.write_bytes(b"new UKI")
+        self.destination = self.boot / boot_tool.image_name(self.new)
+
+    def test_publish_rollback_and_restore_can_be_retried(self):
+        with patch.object(boot_tool, "verify_uki"):
+            for _ in range(2):
+                boot_tool.publish(self.root, self.boot, self.new, self.incoming)
+            self.assertEqual(self.destination.read_bytes(), self.incoming.read_bytes())
+            for _ in range(2):
+                boot_tool.rollback(self.root, self.boot, self.new, self.old)
+            self.assertFalse(self.destination.exists())
+            self.assertTrue(self.destination.with_suffix(".disabled").exists())
+            for _ in range(2):
+                boot_tool.restore(self.root, self.boot, self.new)
+        self.assertEqual(self.destination.read_bytes(), self.incoming.read_bytes())
+        self.assertEqual(self.fallback.read_bytes(), b"existing UKI")
+
+    def test_no_space_leaves_the_fallback_intact(self):
+        with patch.object(boot_tool.shutil, "disk_usage", return_value=SimpleNamespace(free=0)):
+            with self.assertRaisesRegex(ValueError, "insufficient space"):
+                boot_tool.publish(self.root, self.boot, self.new, self.incoming)
+        self.assertFalse(self.destination.exists())
+        self.assertEqual(self.fallback.read_bytes(), b"existing UKI")
+
+    def test_failed_commit_does_not_leave_a_discoverable_uki(self):
+        with patch.object(boot_tool, "verify_uki"), patch.object(
+            boot_tool.os, "link", side_effect=OSError(errno.ENOSPC, "no space left")
+        ):
+            with self.assertRaises(OSError):
+                boot_tool.publish(self.root, self.boot, self.new, self.incoming)
+        self.assertEqual(list(self.boot.iterdir()), [self.fallback])
+
+    def test_invalid_input_leaves_the_fallback_intact(self):
+        with self.assertRaisesRegex(ValueError, "missing PE"):
+            boot_tool.publish(self.root, self.boot, self.new, self.incoming)
+        self.assertEqual(list(self.boot.iterdir()), [self.fallback])
+
+    def test_incomplete_modules_cannot_be_used_for_update_or_fallback(self):
+        (self.root / "usr/lib/modules" / self.old / "kernel/example.ko").unlink()
+        self.destination.write_bytes(b"new UKI")
+        with self.assertRaisesRegex(ValueError, "missing .* module"):
+            boot_tool.rollback(self.root, self.boot, self.new, self.old)
+        self.assertTrue(self.destination.is_file())
+
+    def test_live_boot_must_be_on_the_configured_root_partition(self):
+        mounted = {"target": "/boot", "fstype": "ext4", "partuuid": "01234567-89ab-cdef-0123-456789abcdef"}
+        with patch.object(boot_tool, "read_cmdline", return_value=("", mounted["partuuid"], "ext4")):
+            with patch.object(boot_tool, "mount_at", return_value=mounted):
+                with self.assertRaisesRegex(ValueError, "configured Erhai root filesystem"):
+                    boot_tool.verify_live_mount(Path("/"), Path("/boot"))
+
+    def test_pacman_hook_rejects_unexpected_paths(self):
+        self.assertEqual(list(boot_tool.targets([f"{boot_tool.KERNELS}/{self.new}/Image\n"])), [self.new])
+        with self.assertRaises(ValueError):
+            list(boot_tool.targets(["usr/lib/modules/unrelated\n"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

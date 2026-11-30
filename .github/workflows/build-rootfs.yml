@@ -12,6 +12,8 @@ on:
       - scripts/verify-image.sh
       - scripts/build-packages.sh
       - packages/**
+      - boot/uki/**
+      - tests/test_boot_transaction.py
       - profiles/minimal/**
       - sources.lock
   workflow_dispatch:
@@ -87,6 +89,13 @@ jobs:
           cat dist/arch-erhai-minimal-aarch64.sha256 >> "$GITHUB_STEP_SUMMARY"
           sudo scripts/build-image.sh dist/arch-erhai-minimal-aarch64.tar.zst \
             "$RUNNER_TEMP/arch-erhai-test.ext4" 2G
+          mounted=$(mktemp -d "$RUNNER_TEMP/erhai-ext4.XXXXXXXX")
+          sudo unshare --mount --propagation private bash -euc '
+            mount -o loop "$1" "$2"
+            trap '\''umount "$2"'\'' EXIT
+            TMPDIR="$2" PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+          ' bash "$RUNNER_TEMP/arch-erhai-test.ext4" "$mounted"
+          sudo scripts/verify-image.sh "$RUNNER_TEMP/arch-erhai-test.ext4"
           tar -C dist/package-bundle -cf - . | zstd -T0 -q -o dist/arch-erhai-minimal-signed-packages.tar.zst
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

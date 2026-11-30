@@ -1,0 +1,11 @@
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/erhai/kernels/*/Image
+
+[Action]
+Description = Publishing a versioned Erhai UKI...
+When = PostTransaction
+Exec = /usr/bin/erhai-boot install-targets
+NeedsTargets
