@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,8 +9,10 @@
 #define VK(expr) do { VkResult result = (expr); if (result != VK_SUCCESS) { \
   fprintf(stderr, "%s returned %d\n", #expr, result); return 1; } } while (0)
 
-int main(void)
+int main(int argc, char **argv)
 {
+    bool robust2 = argc == 2 && strcmp(argv[1], "--robust2") == 0;
+    CHECK(argc == 1 || robust2);
     VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_2};
     VkInstanceCreateInfo instance_create = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app};
     VkInstance instance;
@@ -44,17 +47,25 @@ int main(void)
         .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = family,
         .queueCount = 1, .pQueuePriorities = &priority,
     };
+    VkPhysicalDeviceRobustness2FeaturesKHR robustness_features = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_KHR,
+        .robustBufferAccess2 = VK_TRUE,
+    };
     VkPhysicalDeviceDescriptorBufferFeaturesEXT descriptor_features = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT, .descriptorBuffer = VK_TRUE,
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT,
+        .pNext = robust2 ? &robustness_features : NULL,
+        .descriptorBuffer = VK_TRUE,
     };
     VkPhysicalDeviceVulkan12Features vulkan_features = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &descriptor_features,
         .bufferDeviceAddress = VK_TRUE,
     };
-    const char *ext[] = {VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME};
+    VkPhysicalDeviceFeatures features = {.robustBufferAccess = robust2};
+    const char *ext[] = {VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME, VK_KHR_ROBUSTNESS_2_EXTENSION_NAME};
     VkDeviceCreateInfo device_create = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &vulkan_features, .queueCreateInfoCount = 1,
-        .pQueueCreateInfos = &queue_create, .enabledExtensionCount = 1, .ppEnabledExtensionNames = ext,
+        .pQueueCreateInfos = &queue_create, .enabledExtensionCount = robust2 ? 2 : 1,
+        .ppEnabledExtensionNames = ext, .pEnabledFeatures = &features,
     };
     VkDevice device;
     VK(vkCreateDevice(gpu, &device_create, NULL, &device));
@@ -150,7 +161,7 @@ int main(void)
     };
     VkPipeline pipeline;
     VK(vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &pipeline_create, NULL, &pipeline));
-    puts("Turnip compiled the indexed vec3 SSBO compute pipeline");
+    printf("Turnip compiled the indexed vec3 SSBO compute pipeline%s\n", robust2 ? " with robustness2" : "");
     vkDestroyPipeline(device, pipeline, NULL);
     vkDestroyPipelineLayout(device, pipeline_layout, NULL);
     vkDestroyShaderModule(device, module, NULL);

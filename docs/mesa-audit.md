@@ -48,7 +48,7 @@ The ARM64 build ran the same 37 focused tests with NIR assertions enabled. It th
 
 Stage `1:26.3.1-3.3` with `scripts/stage-mesa.sh --a8xx-typed-ssbo build/mesa-ssbo`. This recipe adds the exact-width SSBO port to the `3.2` runtime-unroll candidate. On A8xx with `isam.v`, Turnip appends R32, RG32 and RGBA32 aliases and uses their shared slot count throughout descriptor packing, layout sizes, indexing and the reported storage-buffer limits. The shader lowering keeps the reserved descriptor set in bindless constant allocation. It reads the actual base address from the first descriptor word without marking that read speculative. Non-aligned bases use the untyped load path, and robustness2 keeps its existing bounds-checked path. Dynamic rebasing preserves zeroed descriptors.
 
-The local x86-64 NIR build passed 42 focused tests and all 6,208 enabled tests in `nir_tests`. The new tests check `vec3` decomposition, actual base alignment and the untyped fallback. The A830 DRM shim verified 320-byte storage descriptors with five slots, preserved aligned and misaligned addresses, the descriptor array stride and compilation of the indexed `uvec3` shader. The disassembly showed the indexed descriptor address read, two-component and one-component typed reads, and a three-component untyped fallback. Shim validation ends at pipeline creation. Adreno execution, robustness and performance remain device tests. [Vulkan smoke test](../tests/mesa/ssbo-smoke.c) · [Hardware acceptance](hardware-matrix.md)
+The local x86-64 NIR build passed 42 focused tests and all 6,208 enabled tests in `nir_tests`. The new tests check `vec3` decomposition, actual base alignment and the untyped fallback. The A830 DRM shim verified 320-byte storage descriptors with five slots, preserved aligned and misaligned addresses, the descriptor array stride and compilation of the indexed `uvec3` shader. The disassembly showed the indexed descriptor address read, two-component and one-component typed reads, and a three-component untyped fallback. Enabling robustness2 kept the original `isam.v` form for the `uvec3` read. Shim validation ends at pipeline creation. Adreno execution, robustness and performance remain device tests. [Vulkan smoke test](../tests/mesa/ssbo-smoke.c) · [Hardware acceptance](hardware-matrix.md)
 
 To repeat the shim test on an x86-64 build host, point `mesa_source` at the patched candidate source. Use Meson, Ninja, a C compiler, `glslangValidator`, `jq` and the Vulkan loader.
 
@@ -68,6 +68,13 @@ jq --arg path "$build_dir/$driver" '.ICD.library_path = $path' \
 glslangValidator -V tests/mesa/ssbo-smoke.comp -o "$build_dir/ssbo-smoke.spv"
 cc -std=c11 -Wall -Wextra -Werror -I "$mesa_source/include" \
   tests/mesa/ssbo-smoke.c -Wl,-l:libvulkan.so.1 -o "$build_dir/ssbo-smoke"
-(cd "$build_dir" && env FD_GPU_ID=830 VK_DRIVER_FILES="$build_dir/ssbo-smoke-icd.json" \
-  LD_PRELOAD="$build_dir/$shim" MESA_SHADER_CACHE_DISABLE=true IR3_SHADER_DEBUG=disasm ./ssbo-smoke)
+(
+  cd "$build_dir"
+  export FD_GPU_ID=830 VK_DRIVER_FILES="$build_dir/ssbo-smoke-icd.json"
+  export LD_PRELOAD="$build_dir/$shim" MESA_SHADER_CACHE_DISABLE=true IR3_SHADER_DEBUG=disasm
+  ./ssbo-smoke > ssbo-disassembly.log 2>&1
+  ./ssbo-smoke --robust2 > ssbo-robust2-disassembly.log 2>&1
+)
+grep -E 'isam\.base0|ldib\.b\.untyped' "$build_dir/ssbo-disassembly.log"
+grep -F 'isam.v.base0 (u32)(xyz)' "$build_dir/ssbo-robust2-disassembly.log"
 ```
