@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+
+build() {
+    local paths path
+    paths=$(python3 /usr/lib/erhai/firmware/verify.py --installed-paths \
+        /usr/share/erhai-firmware/firmware-manifest.json) || return 1
+    while IFS= read -r path; do
+        add_file "$path" || return 1
+    done <<< "$paths"
+}
+
+help() {
+    cat <<'HELP'
+Include the locally packaged OPD2413 firmware needed before the root
+filesystem is mounted, after verifying the installed files against the
+pinned manifest.
+HELP
+}

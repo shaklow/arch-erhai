@@ -10,11 +10,11 @@ import sys
 MANIFEST_SHA256 = "55ee0ff126b6b51bbe81450e151f700142f7c34bc6ace5ded40e0c253d9d12ea"
 
 
-def stage(packaging, destination):
-    manifest = (packaging / "firmware-manifest.json").read_bytes()
+def checked_files(manifest_path, firmware):
+    manifest = manifest_path.read_bytes()
     if hashlib.sha256(manifest).hexdigest() != MANIFEST_SHA256:
         raise ValueError("use the firmware manifest from Ubuntu Erhai v0.7.0")
-    firmware = (packaging / "firmware").resolve(strict=True)
+    firmware = firmware.resolve(strict=True)
     files = []
     for entry in json.loads(manifest)["files"]:
         install = Path(entry["install"])
@@ -27,9 +27,14 @@ def stage(packaging, destination):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if source.stat().st_size != entry["size"] or digest != entry["sha256"]:
             raise ValueError(f"firmware does not match the manifest: {install}")
-        files.append((source, destination / install))
+        files.append((source, install))
+    return files
 
-    for source, target in files:
+
+def stage(packaging, destination):
+    files = checked_files(packaging / "firmware-manifest.json", packaging / "firmware")
+    for source, install in files:
+        target = destination / install
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         target.chmod(0o644)
@@ -40,6 +45,11 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(f"Usage: {sys.argv[0]} UBUNTU_PACKAGING_DIRECTORY FIRMWARE_DESTINATION")
     try:
-        stage(Path(sys.argv[1]), Path(sys.argv[2]))
+        if sys.argv[1] == "--installed-paths":
+            firmware = Path("/usr/lib/firmware")
+            for _, install in checked_files(Path(sys.argv[2]), firmware):
+                print(firmware / install)
+        else:
+            stage(Path(sys.argv[1]), Path(sys.argv[2]))
     except (OSError, ValueError) as error:
         sys.exit(str(error))
