@@ -4,7 +4,9 @@ Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch 
 
 ## CI artifacts
 
-The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds the five device configuration packages. The rootfs and package set are downloadable from the [verified workflow run](https://github.com/shaklow/arch-erhai/actions/runs/46361198129).
+The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds eight device packages, including AudioReach and Iris VA-API. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46395013131)
+
+The kernel workflow exports the Image, device tree, modules and matching external-module headers. The packaging workflow builds the release-specific pacman packages and verifies that pacman protects the kernel while its UKI is visible. [Kernel and headers](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) · [Kernel packages](https://github.com/shaklow/arch-erhai/actions/runs/46395287504)
 
 ## Build the minimal root filesystem
 

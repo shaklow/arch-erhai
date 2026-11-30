@@ -13,15 +13,15 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 ## Build and test
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
-- The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [full ARM64 CI run](https://github.com/shaklow/arch-erhai/actions/runs/46361198129) also rebuilt from the signed package closure, checked the ext4 image and built the five initial configuration packages.
+- The initial 160-package rootfs was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [latest verified ARM64 rootfs run](https://github.com/shaklow/arch-erhai/actions/runs/46395013131) rebuilt from the signed package closure, checked a file-backed ext4 image and built eight device packages, including AudioReach and Iris VA-API.
 - Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
-- The [Ubuntu candidate build](https://github.com/shaklow/arch-erhai/actions/runs/46357411604) completed with release `7.2.15-erhai-dev-arch-erhai`. The downloaded archive contains the ARM64 Image, the OPD2413 DTB and 1,256 modules. Build it with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
+- The [native Ubuntu candidate build](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) exported the ARM64 Image, OPD2413 DTB, modules and external-module headers for `7.2.15-erhai-dev-arch-erhai`. It compiled an external module and checked its vermagic. The [package run](https://github.com/shaklow/arch-erhai/actions/runs/46395287504) assembled four pacman packages and verified that pacman refuses to remove a release with a visible UKI. See [UKI integration notes](docs/uki.md).
 - Record the exact command and outcome for each claimed verification. Distinguish source inspection, compilation, package assembly and physical-device results. Report the runner failure when a check is blocked.
 
 ## Handoff
 
 1. Use the verified Ubuntu and Omarchy UKI assembly steps in the UKI guide. For physical A/B testing, use the same rootfs and keep each DTB matched to its own kernel. Use the verified early-boot firmware hook from the local package.
 2. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
-3. Continue Mesa, sensors and video packaging. The standalone UKI deployment transaction is ready for later device testing. Leave Denial image assembly paused.
+3. Continue the Mesa and sensor ports. Iris VA-API, AudioReach and the standalone UKI deployment transaction have offline build or transaction results. Their hardware checks remain open. Leave Denial image assembly paused.
 4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.

@@ -1,6 +1,6 @@
 # Device package migration
 
-The device PKGBUILDs include `erhai-boot`, `erhai-audio`, `erhai-device`, `erhai-cover`, `erhai-zram`, `erhai-tuned` and `erhai-sddm`. Build them as an unprivileged user on Arch with `scripts/build-packages.sh dist/packages`. Enable device services only in a provisioned Erhai test system.
+The device PKGBUILDs include `erhai-boot`, `erhai-audio`, `erhai-device`, `erhai-cover`, `erhai-iris-vaapi`, `erhai-zram`, `erhai-tuned` and `erhai-sddm`. Build them as an unprivileged user on Arch with `scripts/build-packages.sh dist/packages`. Enable device services only in a provisioned Erhai test system.
 
 This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0/packaging) and Omarchy 4.5.0's packaged file list. Each port should keep a separate PKGBUILD and license notices. For scripts, check the interpreter, absolute paths, dependencies and unit ordering before running them. Arch systemd and udev vendor files belong under `/usr/lib`.
 
