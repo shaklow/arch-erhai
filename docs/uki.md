@@ -19,7 +19,7 @@ ukify inspect build/uki/arch-erhai-ubuntu.efi
 
 Confirm the kernel, DTB, initrd and command-line sections in the AA64 PE. Use a small separate test ESP directory for packaging and inspect the files before any device work. The standalone UKI builder creates a new file only and leaves firmware and ESP writes to a separate device workflow. Keep the Omarchy baseline’s direct-boot behavior. Its package notes report slower boot and panel trouble in an earlier initrd trial. If both candidates need an initrd or an ext4 root filesystem differs from the upstream Btrfs setup, record that variation in the A/B results. The Omarchy 4.5.0 ESP contains rEFInd 0.14.2, AndroidBootPkg and the filesystem drivers. Its configuration scans root volumes for UKIs in `/boot`. Keep that layout for the initial comparison and verify that the Chinese firmware exposes both volumes to rEFInd. The 300 MiB ESP in the reference image uses 4 KiB sectors. Its size was chosen to satisfy FAT32 cluster-count requirements. Plan ESP capacity separately if UKIs are ever moved there.
 
-For a device test, include early probe firmware in the initramfs from the locally verified firmware package. The pinned Ubuntu build explicitly includes the Novatek touch firmware, Adreno firmware, WCN7860 files, ADSP PIL segments and SoCCP firmware. The generic initramfs build can be inspected without those vendor binaries.
+Build and install the local `erhai-firmware-local` package in the test root, then pass `--with-firmware` to `build-initramfs.sh`. The hook checks the pinned SHA-256 for each file and the build rejects incomplete firmware archives. The pinned Ubuntu build explicitly includes the Novatek touch firmware, Adreno firmware, WCN7860 files, ADSP PIL segments and SoCCP firmware. The generic initramfs build can be inspected without those vendor binaries.
 
 Compare each DTS's reserved-memory regions and chosen node, and check whether UEFI publishes a device tree. systemd-stub can install the embedded DTB in the UEFI configuration table. On target, check which DTB Linux actually uses, how reserved memory is reported, and whether its firmware files match. The two upstream DTBs must remain paired with their own kernels.
 
@@ -27,7 +27,28 @@ Compare each DTS's reserved-memory regions and chosen node, and check whether UE
 
 The [Ubuntu kernel CI build](https://github.com/shaklow/arch-erhai/actions/runs/46357411604) produced an ARM64 Image, OPD2413 DTB and 1,256 modules for `7.2.15-erhai-dev-arch-erhai`. Local testing used native ARM64 mkinitcpio under QEMU user emulation and an AA64 systemd stub extracted from the verified Arch rootfs. The resulting UKI was checked as PE32+ AA64, and its kernel, DTB and initramfs sections matched the original files byte for byte. The Omarchy 7.3.4 reference was also assembled and checked offline.
 
-The locally built UKIs use a fixture PARTUUID and generic initramfs. Device firmware, the actual root PARTUUID and the firmware/DTB handoff still need device-specific acceptance.
+The local UKIs use a fixture PARTUUID. A separate Ubuntu candidate initramfs was built with the firmware hook and checked for all 78 verified files. The actual root PARTUUID and the firmware and DTB handoff still need device acceptance.
+
+## Kernel packages and rollback
+
+The kernel workflow emits the Image, DTB and modules archive and an external-module headers archive with a shared checksum file. Extract the workflow ZIP and give its directory to the Arch build host.
+
+```sh
+ERHAI_KERNEL_DIST=/absolute/path/to/kernel-artifact \
+  scripts/build-packages.sh dist/kernel-packages linux-erhai
+```
+
+Install the two meta packages to select the current release. Each release needs a distinct kernel release string so the pacman package name and module directory stay distinct. The boot package guards upgrades and removals of releases that have a visible managed UKI or are running.
+
+On the provisioned test root, set its actual PARTUUID and filesystem in `/etc/erhai/kernel.cmdline`. The post-transaction hook uses the local firmware package and checks that `/boot` is on that root filesystem. If the command line is configured after the initial package install, or a hook fails, `erhai-boot install RELEASE` retries the versioned UKI. A failed publication leaves the previous entry in place. The updater uses the Linux root's `/boot` directory and lets rEFInd discover the entries.
+
+```sh
+erhai-boot status
+erhai-boot rollback FAILED_RELEASE FALLBACK_RELEASE
+erhai-boot restore RELEASE
+```
+
+Rollback verifies the selected fallback UKI, DTB and modules before hiding the failed entry. Select the fallback in rEFInd. Restore rechecks the disabled UKI before making it visible again. The transaction tests cover missing or corrupt modules, invalid PE input, an incorrectly mounted boot path and failed writes. Actual Omarchy and Ubuntu UKIs were also checked through publish and rollback on a staged filesystem.
 
 ## Provision test login
 

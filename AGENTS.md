@@ -7,7 +7,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 - Put integration changes on `shaklow/arch-erhai:arch-erhai`. The fork's default branch contains the upstream Omarchy tree.
 - The kernel candidate is `shaklow/linux-erhai:erhai/arch-7.2.15`. Keep upstream histories distinct. Start with the exact commits and stable bases in `sources.lock`.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
-- Keep device packages independent of the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
+- Desktop image assembly is deferred by the user. Continue kernel, boot, installer and standalone device integration. Keep device packages independent of the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
 - Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Keep experimental UKIs in build output. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
 
 ## Build and test
@@ -21,7 +21,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Handoff
 
-1. Use the verified Ubuntu and Omarchy UKI assembly steps in the UKI guide. For physical A/B testing, use the same rootfs and keep each DTB matched to its own kernel. Include the early-boot firmware from the local package.
+1. Use the verified Ubuntu and Omarchy UKI assembly steps in the UKI guide. For physical A/B testing, use the same rootfs and keep each DTB matched to its own kernel. Use the verified early-boot firmware hook from the local package.
 2. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
-3. Complete Mesa packaging, the update/rollback transaction and the complete Denial image profile before advertising an installable build.
+3. Continue Mesa, sensors and video packaging. The standalone UKI deployment transaction is ready for later device testing. Leave Denial image assembly paused.
 4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.

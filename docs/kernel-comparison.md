@@ -20,7 +20,14 @@ Seven matched patches cover WCN7860/ath12k, including initial hardware definitio
 | FastRPC | The Omarchy 7.3.4 tree explicitly uses upstream 7.3.4 PCI/FastRPC code at `39af109cecfa`. Validate API/firmware compatibility before replacing Ubuntu's downstream copies. Do the same for remoteproc, charging and DSP differences. |
 | Boot | Omarchy `81a118864769` changes UKI naming on its newer source line. The 4.5.0 binary package rebuilds a versioned UKI under `/boot` using the Omarchy DTB. The ESP holds rEFInd and filesystem drivers. Use an independent build directory and explicit root PARTUUID for the Ubuntu candidate, and compare both boot paths with their own DTBs. |
 
-The 425 unmatched entries in the two reports remain for manual review. A different patch hash is insufficient evidence that the underlying fix is absent from the other tree or stable Linux.
+The generated reports mark 425 entries for manual review. Comparing the zero-context patches identified two more pairs with identical changed lines and different surrounding context.
+
+| Ubuntu | Omarchy | Result |
+| --- | --- | --- |
+| `8c4a79d49e9a` | `c0b9c521c69a` | The WCN7860 power sequencer adds the same regulator list and initial 50 ms power-up delay. Omarchy later increased its final delay to 100 ms in `8502547d`. Keep the original timing until the boards can be compared. |
+| `d230717a8a2f` | `e786ad46fac5` | The ath12k QDSS download changes are identical across the three affected files. |
+
+These four records leave 421 entries to classify. A different patch hash alone does not establish that a fix is absent.
 
 ## Reproduce
 
