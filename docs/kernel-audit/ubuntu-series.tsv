@@ -1,0 +1,357 @@
+commit	patch_id	status	peer_commits	subject
+d52fc5537200e845700b53f36ab166a1875dcd75	43bede3d5c293b69f520af8ff16466c8a71a642a	review		arm64: configs: add SM8750 RAM diagnostic build fragment
+2d7252675650c27fa67971f72891dcd7b2b747b5	3d2e8176d080c75b085121048392415cb24e8380	review		arm64: dts: qcom: add OnePlus Pad 2 Pro (erhai) initial device tree
+b7b3ed260929cf6299a32c5b735c38a4824e6c35	592d345af84b4e4e5331cd26a6a55d53f7bf628b	review		arm64: configs: enable NCM gadget for unattended RAM evidence
+275e49abef347f731a16dd65fdaeaca129780499	b7f4c7b1d7c4d0f6e8043ec41b44f2d8630c4a03	review		arm64: dts: qcom: sm8750-erhai: drop PMICs not populated on the real board
+cc2963aea3c95574c709968982adf0d5a4c7c676	acaa97ba938a476a728b116f1ed8981595b017d3	review		arm64: configs: enable UFS host for erhai storage evidence
+b4b4bee15907b1566e601581f57681c921254b07	dbcea1bf58344bd9320f40813c22a7ad27803a83	review		drm/panel: add Novatek NT36536 dual-DSI panel driver
+099ab8d128bbc84ba32dd6fe9d479557008d49d9	71cb47d4182abe6e2fad11f0548b95e46bcf4399	review		backlight: ktz8866: add KTZ8868 support
+63278c56cb36a25ce5ce2633707e7fec40956c26	f4c8b3a84954d28ddf19cf969c0a381b76f91d06	review		arm64: dts: qcom: sm8750-erhai: enable display chain
+b549d83a11cdbc79cc937d419f38929e3acf6853	1894cde9daf250878d6379a62ceac8e33c951c62	review		arm64: configs: enable erhai display chain in firstboot config
+3dc0818b669bcd20576f8f2ce8cf98c3b323580a	927d55e7b4ea2d7d95373279bd452ef896efd34f	review		soc: qcom: ubwc_config: match the vendor sun/sunp SoC names
+86f9e91834994283b76de5b19bad3dceca44f612	b89fa1b8aa7b9cebd3dfca2a86d6f6dabbca7d51	review		arm64: dts: qcom: sm8750-erhai: enable qupv3 parents of the backlight i2c buses
+066e89635fa69d42a1fef5fbcfad8feb81f456b8	c62ae133941b8c9a88f338bd78e483ce9890b38f	review		backlight: ktz8866: allow per-instance names via the DT label
+5bb88c704bee6bc86b43cb8b1fba53532320da6a	8b9f176d12246ae37d3c7d87d294f3c5b88ea608	review		clk: qcom: dispcc-sm8750: add 862.5MHz MDP rate for wide panels
+548762c92e960e3a21698ec78c5260234a2fe4f3	5a52ddef36fabe8445b845a527bc6786f6d9637c	review		drm/msm/dpu: cap core clock validation by clock capability
+15feecd95508df825ee5d1ccd32ed6e26c8fcd53	ecce6a496bc85455c0e15f548153ad7d288b0a9d	review		Input: add Novatek NT36536 noflash SPI touchscreen driver
+b28049baef56ec8083ac47072afc28fa653723c4	cc662768c4d6e2adc746bd3df1d2886b9b344375	review		arm64: dts: qcom: sm8750-erhai: enable NT36536 touch on spi4
+38d92b677bcdc8594c31393d510d00c36d037c43	0da39503b18380361f6727eba13dafa0639e023e	review		arm64: configs: enable erhai touch chain in firstboot config
+ed3500ae336f57195b67df26ccfd3554bf490d9d	1ae82fa111b8dee58f70505f683a9a5cc06d15dd	review		arm64: dts: qcom: sm8750-erhai: enable gpi_dma1 for spi4
+4353649c5c9017de897a96af47d1d1dd9dd1f057	e1dfb783a96dc7fbb217a050bbcbeb8173e4a11f	review		arm64: configs: build QCOM_GPI_DMA in for geni SPI probe
+7829d765251eb7bf53561b552854aaf10ace9f7d	571d200bfa9f0baaccef1ea9df8eb8b9812b2851	review		Input: nt36536: add vendor phase III recovery to firmware download
+67d39eabab5756af06f8b4d3e3aa19dac5013306	281f08ffaedbecab18ed2a05001abc136acdbebf	review		Input: nt36536: settle TDDI 500ms before download, fix GCM crc flag decode
+ec6c6e64e622c526eee769e09f1e374932c305d1	3bd99c89217175804e2a38a97f3e0dc60c47367b	review		Input: nt36536: fix cascade 2nd header partition and align with vendor source
+71a5018cb2025507c9428ce5ec46efab2366f8b3	87bf3043271d509941577a8101007c426f2e4f8b	review		arm64: dts: qcom: sm8750-erhai: enable the ADSP remoteproc
+8a20b5694a64193b01a644cb22a7cb417fdf4fa9	5efd5fd7c07d2ddde2cba60bef35f379472c8c1b	review		arm64: configs: build the PAS remoteproc chain in for erhai
+44838125fa4079cc0a9e335379eaee2ac481fa76	318b9861dd8dca556335a495dc7adfd437d9c349	review		arm64: dts: qcom: sm8750-erhai: list the ADSP DTB firmware
+97cfddac5e730466986f3dfa8dbd9ce299aaeeb7	553e48db119c92ba15227027d19fc84aa7babaac	review		arm64: configs: build QRTR in for the erhai ADSP sysmon
+ad9fa6799f0a68a4c86a60e41220ebd968d228b4	84fb23d8d2dc016c7d31bff626bce0f63345426d	review		arm64: dts: qcom: sm8750-erhai: widen adspslpi to the stock 80.5M
+6ab0d6cd20c55a04b6c1a0d50c9709251922be38	5929565a0a60cd1760d6431b124be2d5995bfbef	review		arm64: erhai: wire up pmic-glink for Type-C role switching
+7581c311ad79a0b9ca7d45049e0eb3e44e3d35ce	3632e22dc2c87dbd6330dd7a634ff5ae5c974a57	review		arm64: configs: build the UCSI glink chain in for erhai
+4577416070ebbda79524e953c9ba1b15461730ab	1c669b074d0b07b89e3563dbae4896e39dcab929	review		arm64: configs: build the in-kernel PD mapper in for erhai
+f8d8e9ddf6b13a33791bd8ce92b360e6034f99f7	e2fa9d8a63f014c41c036b412a197dfe4912322f	review		arm64: configs: build the QRTR rpmsg transport in for erhai
+1c1fb4054c589d4aef4fc249049ced78b3242df0	25d14cb3fe55657b55e4563fd989706d89052033	review		soc: qcom: pd_mapper: map SM8750/Sun to the SM8550 domain set
+b3de1b22b07761a86a20a1f65a34dee82f1ef45f	c1826acbfee9929c5ff4ac523a78daae938cb996	review		Input: nt36536: mark the ESD workqueue unbound
+7eb976a1471dca4e8ebad1842e3d5b76abc2f4c2	e330d41ae7147fe411d6c29b1e7a438260503c64	review		Input: nt36536: drop the post-download RESET_STATE_REK wait in resume
+431a7b0450d050ed73272b1525942887ddf7f54f	4cf8c94a239bdca9540a30527032780f2bcdf4cc	review		arm64: configs: build squashfs-zstd and overlayfs in for erhai
+2cd4fadcfadd7b879c33b21248bdd6348d57c6ca	9e0141634b6f89f9135e8e8cc8864ad8c1cf2bd3	review		arm64: dts: qcom: sm8750-erhai: enable the ktz8868 LCD bias
+6000769b3b23a03cc78468d53a5f30e5af0ea804	4fd77d3155fc823e923a8fa1e5070c4ba4185512	review		drm/panel: nt36536: drop the DCS PPS/compression-mode packets
+fab62a68e55069a1868053b02eed57e0cfdac42e	0544ec0261f77e071338b150a0518cac012d86c2	review		TEMP: drm/panel: nt36536: debugfs DCS readback probe
+696e6dd151d83cb5f71538def20e367c295fc688	286b3e5f162cc6cd28554512966e736fae44c02a	review		drm/msm/a8xx: Add support for Adreno 830 GPU
+bdf383c86ed270a297d41e159f06ef26240d2bb5	d791156b626f84dc0b2adc6916e02101b0a970c2	review		arm64: dts: qcom: sm8750: Add GPU cooling
+bf8097a3fc2fdab68d710ec12fbff9430e213ba8	601d054cbbb1d08a38912d9ff812f36ac15e5bb0	review		arm64: dts: qcom: sm8750: add gpucc/gxclkctl/adreno-smmu nodes
+8c7f018a7e8a5de033a523e8eb0ce8b4ddd2c89c	0777f6a71103ff51beb66910b8abb790ca163b65	review		dt-bindings: display/msm: Document Adreno 830 GPU/GMU
+2112ee5f8313394e6afa9e1b4e700a54668d8ccd	92c9c1376b7539304c5461d148b6017cd52acfa9	review		arm64: dts: qcom: sm8750: add GPU and GMU nodes
+b6ea80cc65bc7b306eb4617745beaf7fba515066	70d6310959bdc1e86b1c73cdcf71d1a5977bb47c	review		arm64: dts: qcom: sm8750-erhai: enable the Adreno 830 GPU
+bd4f02e3f76e97abb7c015fefaa71ef6cb1b340e	902a29c39e6b1a2224ddd74eafbf23123c1bc211	review		arm64: configs: build the SM8750 GPU clock controller in for erhai
+ac759bc55867f19d3aae7f9e1cb98ead69d6c0ac	de23faed6298fcba4502982b62200b170c92b907	review		arm64: dts: qcom: sm8750-erhai: try the no-zap GPU path
+99ee84f5e52f2c54705a5f2198eb52f5e10132ca	8ac5ca13e1d7e12fbd25106d57dfad8dd9139899	shared	b3cc3d2c3ce3b6152808767d3b53bf0bf00f13a3	wifi: ath12k: add initial hardware definition for WCN7860
+d230717a8a2fd7894d8b72396459a36634a26716	5e4661f5c4028ab0cbbbdf6734d074d78e2f98e9	review		wifi: ath12k: send QDSS config when CNSS_QDSS_CFG_MISS_V01 is disabled
+2a14b6992a3e579c7824844cc80dc674ccd102a9	6d62c0d12ffe9970650d45ad23a4de50c585cd8c	shared	c9a0e078381e1ba05f25bd66bd01212914272d18	wifi: ath12k: disable CNSS_QDSS_CFG_MISS_V01 for the WCN7860
+b7c95a723a1eaf0f9b84e5cb24306de745372979	bb483280fe9f630ccabf8c8d2232ca3ba5cdb799	shared	64a1c075021e0fb6984898b9ce9591af03145675	PCI/pwrctrl: pwrseq: add support for WCN7860
+8c4a79d49e9afbe490fd65d9f968e8493f5c3647	f063497e511a87963967e02ef2697085607b6f93	review		power: sequencing: qcom-wcn: add support for WCN7860
+442b6e5a23ef58bbcc5116fc29931c85065cf096	497af296b131a4c46599936ddaa7086e752b981d	review		clk: qcom: gcc-sm8750: Do not turn off PCIe GDSCs during gdsc_disable()
+ebc6a17201921e5b6f3ec4d6ce6640f158d373d1	a53b7b6711e4dd4776e130966d4018b6ba7686db	review		Bluetooth: qca: add WCN7860 support (rebased onto 7.1)
+83e672a7360cc32d6254225160cf7790f7ce1f0a	1758c87e79a1a221d45eefcaf4754f51cf36f99c	review		arm64: configs: build in the WCN7860 WLAN chain for erhai
+a740edfc36fe04eb11b87b96c7c8705c74eab799	b24873ec8487dc802eb916d0b5c41e0688ac0382	review		arm64: dts: qcom: sm8750-erhai: enable WCN7860 WLAN on pcie0
+fc7d69c098599d987d2361093d3e36c3225ce6d5	04fdc900ddd841880b8a7cbf2e3f09fbf521448e	review		arm64: configs: pull cfg80211/mac80211 in for the built-in ath12k
+3b0e6712c6dd2bb315616058d4f9396b52dae221	6a9d186df1703e294980a758566525513727e350	review		arm64: configs: RFKILL=y so cfg80211/ath12k can be built in
+889af930a50b18e25845fafdabfea1abc4caee36	73f33c99141e41590188f84dab0f478af064ca32	review		arm64: configs: build the QMP PCIe PHY in for erhai
+2db8b37984bea5a1fbafabe4c6f6ed97d666bd17	346905af2dfe73bac76e6ea4fa69550ef19857ee	review		arm64: configs: build qcom-pon in for erhai
+12936c252047baeaa913a9726e8eed1a18bb8e70	5d4ad3b5d8753de08f5f83f741433fb5b286b52c	review		drm/msm/dsi: support DSC slice_per_pkt and use 2 for the nt36536 panel
+7b65116de3431caaffef0bbb6747af2859a3696c	d0326642337dff6433a6d5390727a47d040d9f8b	review		arm64: dts: qcom: sm8750-erhai: pre-set the MDP core to 862.5MHz at probe
+7a4535e1aed7a5050a638dd584b846993bf33859	3656ba9be78a5a6600101451c794b125256b9e22	review		arm64: dts: qcom: sm8750-erhai: revert the inert MDP assigned-clock-rates
+a4a13bef483217b68f66c167d30f312498efc46b	de3c0709fea8b4340aae567561fd47102e416447	review		TEMP: drm/msm/dpu: probe-time core-rate set for M64 root-cause bisect
+6adcdf0ae17ad658122362df22c96a10b014193b	fcd448eaebb34e88c24883a0b8f01e09c404d381	review		TEMP: drm/msm/dpu: hold the probe-time core rate against clk_disable_unused
+3a8c71b8f0323c1a2e6cfcfab905f3fd2fdb785b	845092d83cab30c702a8aa8a11513d69ba43b402	review		TEMP: drm/msm/dpu: read back the core rate right after the probe-time set
+0e27bbb428c02bde69c72b5a48842f499c4de494	199abed01d70f0e8b79b24ba28bad86b8f415321	review		TEMP: drm/msm/dsi: debugfs trigger for the bonded-DSI test pattern
+1dce666db557a051410615a9f9ca51b27f2a9041	62878632a4f6f6876a10bfd38ca1f0604b3a65dd	review		arm64: dts: qcom: sm8750-erhai: wire the panel TE pin (gpio86/mdp_vsync)
+6e3e96e2a60e66cdeac0885a1105861868b01742	7bdc775ddaf62d29f8dc1c1e21b5f1c69c8ef261	review		TEMP: drm/msm/dsi: log dsc attachment at video timing setup
+e1f1b0cc55c10e139a2c3f6735f3e658d620f66d	efe1de267b64ff5e682bf19d3d110662f4d0c940	review		arm64+config: enable WCN7860 Bluetooth on uart14 (hci_qca serdev)
+5482e6b928c6e29f5666b5f0c0b7eb608cbfc27b	2c4cda5126aed06faf11f561def037ad9edb4bac	review		arm64: dts: qcom: sm8750-erhai: wire the pogo keyboard UART (qup2_se0)
+1d531454c4b55849f649bd183f52027209139bae	ee0bd761cc23b1a7cb6fe782b2361d126ff18eba	review		arm64: dts: qcom: sm8750-erhai: fix the pogo power gpio-hog
+150933a6a84edffb42181237015e0d00594d9018	e80fb7485771b74f880ca01c56670d5feaba36ee	review		arm64: dts: qcom: sm8750-erhai: power the pogo dock via regulator-fixed
+b72d64caaf12a44075e94541d26b898daf10cc95	5ac51d07b88f63620e95ff56636210c46f651b1f	review		backlight: ktz8866: apply the erhai vendor ktz8868 register config
+80c9ac382f94bd7737cd920d63e50781ebedc4ab	a93b2047051fc64855fe54e8ac9cd8e92fd71288	review		TEMP: drm/msm/dsi: dump link CTRL/STATUS0 at host-enable
+bf9cf1b4ecf5b76def14f7a9395c7a336cce328a	7d43cae5cdfec8d590c3de653f2674072879a242	review		input: keyboard: add OnePlus pogo-pin keyboard/touchpad driver (WIP)
+cd03050cab50250000f9071b3c25463071f98593	77c4957fc1743b9a6c4e2d82a4fc8c81726a14ce	review		drm/panel: nt36536: use continuous DSI clock lane (drop NON_CONTINUOUS)
+0926751a6db4ca92150a71e0f91e3cfd795f6512	02b8a778b7f1bd655ee486e2506650b61853d1bf	review		input: keyboard: oneplus-pogo: fix serdev ops registration
+7ca3aefc9f76cc18914cf998d159eaf5eb8a8737	4706c279ce43dde10640177a928aa6311e099add	review		TEMP: backlight: ktz8866: readback dump of id/bl_en/bias/flag after vendor config
+219633036c972adf9a927befc70d04c5392d8876	4723be5afba9809948b4f2f82c1b61d58fcec10e	review		TEMP: drm/msm/dsi: dump live link status0/fifo/lane/dsc_ctrl at timing setup
+b7a0af97036ab11f0208429d25e18cfe51f6a620	7ab3ca4848189493290885ded2fe244e0e8ac136	review		arm64: dts: qcom: sm8750: add MDP 862.5MHz OPP
+2cbf135988cd31a49ddc3d0d4dbaf0ba1f9803d9	a12936b5a9d855b359f69fcfe9001f4c94bd5ce2	review		arm64: dts: qcom: erhai: pin panel vddio to 1.8V
+0a01bc29ced1db50757885526d9f6151535d0138	7c0e4c7718110385aafc329e6ef2d54ede381b76	review		TEMP: dsi phy 7nm: dump phy status + lane ctrl at enable
+ccda8b5d1d19201dcc0ae086c4abcfa5f3f56a81	521f251f92aa09b586d0c32974c12e9834c9f6ca	review		Revert "arm64: dts: qcom: sm8750: add MDP 862.5MHz OPP"
+3d1ed055f46585dbc974ce7f84fc26d74186570a	e4311f36c949035fe34d653cb7b09caedcc45c95	review		backlight: ktz8866: drive the KTZ8868 with its own enable sequence
+5767fd7d6ace5cb36c87669259e81fe76513d2b5	fdc0657eb7fed1769c8f5d4d897557631e190d39	review		arm64: dts: qcom: sm8750-erhai: match the stock ktz8868 wiring and panel vddio
+6168178e3017ab5aa7aa132821dccfa9c711dbbb	29c972401eed4c91616f1eba92e8e0eec0425070	review		TEMP: backlight: ktz8866: readback after the KTZ8868 on-sequence
+e83cd77193d55b2afe89007568186f8769fb1c7c	c0bf302621e7929f8d7fd4398bab9ef7a01a1f1d	review		arm64: dts: qcom: sm8750-erhai: keep panel vddio on ahead of the LCD bias
+3735d59b905a95a6cdd6f148f3b33871b497259f	b169d098ceafa55e6794e0529b1011b3ab33d2ab	review		drm/msm/dsi: use the DSC 1.2 RC parameters for DSC 1.2 panels
+683814fbf64415716b61c07475f30141ea4775c8	58dc8ee808c506438871df600942cda3e31cae53	review		drm/msm/dpu: round the compressed video INTF width up to match the DSI host
+cd70298c22c1da0aab066cf15e2b03e8e7deda7a	5735e52f2457086f5b852fd4074abbefa5744259	review		drm/msm/dpu: derive DSC initial_lines for the 1.2 core the way its RTL needs
+356dbb14d84f504e656d7914751f93be63d1b9c3	fdd69b3ff3d75399cdbd7b3c90c5ebcfc50bf4c3	review		arm64: dts: qcom: sm8750-erhai: vddio constraint must sit on the nldo515 8mV grid
+e4461d02f5368a6b97c0e715964ea9bff0049870	01544f7d41603074c61c8d8d21e2cb9afed69dca	review		drm/msm/dpu: clear the DSC 1.2 4HS-merge state when configuring the block
+a2e8105dcc3bcf234f196e5c03754c5fa95fe44e	1f1f562fcdaa3bc8b74a5a54c0213f7be518b422	review		TEMP: drm/msm: runtime DSC knobs (first_line, pre_scr table, initial_lines) for A/B
+3e9e787702d847aae6e2d62e6c6bc764bfa9f063	9cb86a07f2f19899f8f7f009169be0185d4e58ee	review		drm/msm/dsi: use the stepped DSC 1.2 first_line_bpg_offset (13 for 20-line slices)
+c8785918e96cfe53bf4b9506d84fa6b97c582c33	2dd053915ec6fabdab6e5eca2ee8db8f2dfcf4a5	review		input: touchscreen: nt36536: honour the generic touchscreen orientation properties
+1e5ffcd71a14872486fa8ccbdde62886b1a1e86d	ee55911a284a1ddb641ee62c81c6b1e00ed41dd8	review		input: touchscreen: nt36536: parent the input device to the SPI device
+8c4727f0cb0c22ea651e59145762a2456c53084a	bd2811f694cf06662f128b75037734716b6297e2	review		arm64: dts: qcom: sm8750-erhai: touch orientation is swap + inverted X
+c001302a52eb467b5ebbea1a2330e3602e9dbf86	f0c7569a5e10d68fdaa1ac700256570f84a275b3	review		TEMP: drm/msm/dpu: trace vblank toggling, crtc assignment and IRQ (un)registration (D16)
+3c7aeb8f7922e9a7b18ad8693da5fd443175b4e3	c33cf19dd88d3ba45b0d7f0e93217e51c1f7508c	review		drm/msm/dpu: force the CTL reset through the override when the soft reset hangs, keep vsync registered
+afc1e7e594ac7d6def4850bb4b584f60f9776088	06dc2b0e0215ca70c4d357ac54877cb9ecbfa1cb	review		drm/msm/dpu: hold the CTL reset override before releasing it (TEMP-traced)
+71abfa30a91e25c32d6590fc7e1e3e88e3d475cc	21e30e4fab8c2310ae8aa6a178ac70e9b472e408	review		arm64: configs: erhai: build in the rest of squashfs (xz, lzo, xattr)
+2bf30683be05d18c5c59f88b9bef0375e2954805	e1d301ff495285c3a563e4c520d3f87f4bc38ae1	review		arm64: configs: erhai: enable BOOT_CONFIG for the GKI boot path
+c4bab0772c889a0f056945157e372d069cb70f06	6b3f29262d21604453c3bd92c8ecad39a9501791	review		arm64: configs: erhai: build in the nvmem reboot mode driver
+31a79407cf604a8818877f5a6dc25ad537295e27	0303a7240fa2cc3bf765ba894fc7bebcfa0787e3	review		arm64: configs: erhai: build in the SDAM the reboot mode is stored in
+e6454083df9bce273bea1a95fbb8de89500e63c2	60e583550af0b0401219159b0c3bc3db91693138	review		arm64: configs: erhai: build in the PMIC RTC driver
+efe984cb9f180291f9e2329225fe49f5f8ef41c1	43a172093876874479fa253def522d9640053272	review		arm64: dts: qcom: sm8750-erhai: keep the RTC offset in a PMIC SDAM cell
+249a8a7e26095bc9ec258c7443151f90163190d1	8c922b912c2e0ee257bf9329df022b826e7ba665	review		arm64: dts: qcom: sm8750-erhai: BT_EN is on pm8550ve_f, not pm8550ve
+b653e660e4317dc601d1e835752a7cc0164d0555	4a31716b250cc1aa9b4330a0dc67d3f1c9ed1090	review		dt-bindings: net: bluetooth: qcom: document the WCN7860
+a37189921be3f539b9ad1e3293d809ba7d84b18a	456f9b01a754f4807f5f610eb6cde876f1aa3123	review		arm64: configs: erhai: build in the pmic-glink battery manager
+c56a2513b2e3a025fb21b215f0ca7206713e16e5	b75d3ebc18c747d5d101cbbd43440d43d248a8b5	review		arm64: configs: erhai: build in uinput
+58c9d3176187b51abd431adc2ffb6d33d34f2aee	768ee888c9df00ab050d6b04041a6ed35954cbe4	review		TEMP: drm/msm/dsi: link register dump and transfer knobs
+017be36e608f206f5f64cbb884c22219e63f2b3d	a180aa4884e3cad9337052dd6dc3f0b22243ed21	review		TEMP: dsi phy 7nm: dump the whole common block at enable
+f33b07a108217eac7b4212d3c0c3ccdbe5a22bac	a57482da03d872817bbfd2c60906a500545e1e6a	review		TEMP: arm64: configs: erhai: PM debug for the suspend bring-up
+548aaf4f61f7126b15b8796f5c0c9eeaf4e6b5b8	a380d061d6c0e2a3943b52d25124bbdf41b14d61	review		TEMP: drm/msm/dsi: dump the whole control block and add DMA knobs
+98b29020545de066cc7b082494785045ab0b2a59	bbb9b4050e2ee5ea4a85a1e8540e8870a4646d89	review		TEMP: drm/msm/dsi: dump the whole PHY and the peer link
+ce82ed56f24b4a10b6a9e1a09a52fce56f072770	c1df007fd34b1f12f55bcaa0d2ceec2943ccb83f	review		TEMP: drm/panel: nt36536: knob to skip re-initialisation
+6938e6d1803c28764598373061970e30e540c9f9	74af29f1d1bfde18a7d7dcb7ab71cb2ec58b72a1	review		Revert "TEMP: drm/panel: nt36536: knob to skip re-initialisation"
+d70d3512390c1bd0e72845251be12bb1f60c6cad	165022e2b88e7a28abc16d045fdedc3edf7b2a00	review		drm/panel: nt36536: keep the panel initialised across a blank
+e0b3c632817d77ad1bcedb52ccb2553a7f3e9193	345920a174d871e8ca9b6489e46747d673913ea6	review		drm/msm/dpu: force a stuck hardware-initiated CTL reset too
+ed748b51d8c671314fbb3a7eeb5b92a91cd87e50	6f040d475c43f3253b8fe3cb36b4fc5873090da3	review		TEMP: drm/msm/dsi: leave the register dumps off by default
+ce4511338fae95c6f55d6bda1c9cea6cca82f21c	6c81d17ebfed3d1ffcefd5df6ac13a2440b9edeb	review		arm64: configs: erhai: keep PM debug now that suspend works
+d40d440dd93fc0edb0b5f613da79a669676b544e	a946d27efedb6b910a9aadbcbcc2ff2673c1e30f	review		input: nt36536: retain follower firmware for the powered-panel workaround
+c0309839502f2d80a7bec6db313d9412bbd199b6	a6b5b4e8bfb006a5983a16354c0d71f89f426466	review		drm/msm/dsi: add an opt-in retained bonded-link diagnostic
+0558747ab9d9d4e03a303e2c21dec43c231dce9f	538f47fde28124ff27d01fa971b067c4caf9d4d9	review		Revert the unverified display and touch retention diagnostics
+0edddfa8b8a5e0d52d3f48024278955da7c729b3	a978930af96ef3fb1947889e5a95641b0a66e75a	review		power: supply: qcom_battmgr: fix CHARGE_FULL* on SM8350-class firmware
+223c803d41286cfd1d3428400854a378ae4da164	5255ea48c4d413137850504415b40cf037751cc3	review		arm64: dts: qcom: erhai: describe board ADC temperature channels
+d28f659e85bdb88f3e7c9365e03531c8342603fc	b109f90b2b15f26bc819727146b03d20d09377fc	review		ASoC: dt-bindings: qcom,q6apm-lpass-dais: Document DAI subnode
+a6e52dc4988c3a0f375a00f807fb5f02562b2ebd	0d98ecad8948e88ec69c8b26c50eeb15db585b5f	review		ASoC: qcom: q6apm-lpass-dais: Add MI2S clock control
+f547a347e5ddc7f066280aff12855ce50b4bcd74	cd54c3066ab4e93c10fb2ca6b147f898d7f5a979	review		ASoC: qcom: sc8280xp: enhance machine driver for board-specific config
+66eed8f9eb3692fb6b47d4118653638538698035	43c155f342ac1b53ccf52533fead14a8f10846e2	review		ASoC: qcom: qdsp6: add topology-driven Audio IF support
+9e49549aa88f578e41b820f3d82384d01b4a94e3	be8cea6caf44d8dfbd28bbf55e7d168a75ede538	review		ASoC: qcom: q6apm-lpass-dais: add TDM DAI operations
+7c9dd6e9b2bb8883092daef971e9dfaa726ed800	f812ea02455bb6d58145598bf5f0512bef8e60b9	review		dt-bindings: sound: qcom,q6dsp-lpass-ports: add Audio IF clocks
+c5240a0e9e20fdbff7b0d56c98574ef00d74ceb3	a1008f1e8b1b78e5abee4b2e92cd55ddca003475	review		ASoC: qcom: q6prm: add Audio IF clock IDs
+e799f85989a387e983723094faf79cd36f3a2d65	5d9f6ea23977aaf28656d207134070a2d5cd4567	review		dt-bindings: sound: qcom,sm8250: allow TDM slot properties
+338bf3beb48f90644c926ac4cb69308299ccfc42	4584d602895cf8b4a8f60a3b45ca22e746e2a337	review		ASoC: qcom: common: add DAI-node TDM slot helpers
+8d95c05bc205302cb34406f693d4072c9336cc14	59a96da172ea66476333eaffea4f2a344f8151c9	review		ASoC: qcom: sc8280xp: add TDM hw_params support
+02dbea58a0ebe1b14caed52e0d1086b65792cde3	9bd98ddc6e19c5af9442d1c25bf43b6edc6b9575	review		arm64: dts: qcom: erhai: enable amplifier control buses
+6347a0acd6c268a18bf9e55261528afe41a2bc7e	cb2538abcde8e4c0f06870449336f8f9fe9c9485	review		ASoC: qcom: sc8280xp: align backported TDM private data access
+f3a9924caa38d4555eef9489eb5937be5726484d	61ed74f73cf0ab26929e2294b1ec98b05d9b890d	review		arm64: dts: qcom: erhai: group amplifier bus overrides
+9deeb36a61d39c7a52dda66fb0006f711f6abfe6	346ea0a549813cb5e3edca24e533f84807931da8	review		arm64: dts: qcom: erhai: enable WCD939x control and SoundWire buses
+c4c752cba31a2593f8eec8fe414f43943ae7d852	8f9f8c985cdee6c28a9c062f4adcb48c6e2a0300	review		arm64: configs: erhai: provide ALSA sequencer for desktop module loading
+eb50c33fedd864b840d5a9f5b50f624c86d866ad	c7ceda32f832e99fa335732db89efbf5c7baeae8	review		arm64: dts: qcom: erhai: describe the internal microphone capture link
+63d6d0dac693ed45d11e43ed6ccf101ef04a98f9	92f1750955c434f466346445301d05bd8141e0b7	review		ASoC: codecs: lpass-tx-macro: track every enabled capture channel
+4b39c25486812e3cc08799bd8881f3f0dcff84a9	afe6330e2288740249673daa01f7d35badea2fd6	review		ASoC: codecs: wcd939x: keep SoundWire switch state per channel
+c6e260ba6f6417b2c84811346f3e7466fad05eb3	247c396fa10e782257de53134add8558692fcf7f	review		ASoC: qcom: audioreach: configure legacy TDM endpoints
+c8c898857591472b1482554f6810c3f73d0c4220	7502b71d6137a10599f4aff37233476e302d5974	review		ASoC: codecs: aw88261: configure mono TDM slots without stale state
+448ff952d6c95845d006fbd980aafd6bbf2e0c45	b31a0ab84845b0a4735c44766f4f3a78eb2ba6f0	review		dt-bindings: sound: qcom,sm8250: describe separate codec endpoints
+80bdbc2295b3f723d1e95c7fa8f9b76d6f444faa	f92d6975cee7acb5ef36ad0de2ba3cca887491c3	review		ASoC: qcom: configure TDM slots independently for each codec
+cc006903a4c3a777f244ab1fe6f5b503503a6b7d	04780e055ae5cbac8ab74af27ba494073ff4b400	review		ASoC: qcom: qdsp6: Zero-initialize AudioReach module config
+12b4909297567b2fb4ca793f65c65af08f71a6ef	06f14b9b6d9087fc2f1f604baf3ec19c83bbe0c2	review		dt-bindings: sound: qcom,sm8250: describe backend stream and serial formats
+d1f84c6f9f713776642d060433936ec9cd8893d7	0470dfa4b2a37a3fcd195d73b310a0d4dbe51824	review		ASoC: qcom: honor explicit backend stream and DAI formats
+dc4801b5d99e4425ca1d1d0617eddde7e5b430a9	2861edd861697435c617a412cd3005515a811dcc	review		ASoC: qcom: audioreach: provide valid multichannel maps
+88ae39b4a55dbfdcc997b31ecdae587e833d8372	824fce29732edbc44cc877b6252eabd56ac201dc	review		backlight: ktz8866: drop the KTZ8868 bring-up readback
+2990ba27c7bddc0df5b066ef9a2f84fd1b3a1371	d505cb0b4b75c89796111715054fac8d11efd37f	review		dt-bindings: leds: backlight: kinetic,ktz8866: add KTZ8868 LED child
+c2c7dc23d8c215136023ee24a40ffbf3e928ea1d	ce2f8cd50b6076f12d82291b67c8596f02f4f899	review		backlight: ktz8866: expose a KTZ8868 LED string as an LED class device
+fe8f09cf474c946e2f177a4a933a38199c0e72b6	0879a35862e53e439616b44b72cd412a34d77ee4	review		arm64: configs: erhai: build the LED backlight driver in
+261878b501386c323646c60f244e0ad6a1410227	67de594d74e05cafbf68e0b5de21a9a5ef6408c0	review		arm64: dts: qcom: erhai: drive both KTZ8868 chips as one backlight
+654f1faec36e6f2d14361af1d59ab26b6238542a	6cd853fea9e0544866ff9a9ef317e66b8cedef73	review		backlight: ktz8866: drop the DT label backlight name
+cb7549e7d5244f8b3368425170459f2d29537ff2	7e5df63b6f77d948b9f6974d2c546d5fe31b2c1c	review		dt-bindings: sound: qcom,sm8250: use the backend DAI in the TDM example
+873825026061225e6797def4f1253f6cf76049d3	7a269c3433284e44a7c30da79e07fd3c29203f6c	review		arm64: dts: qcom: erhai: describe the six AW88261 speaker amplifiers
+be12861f45a039b41137705614b947696e859da3	ff6a52db6c618bff6b83cf633c339e4dd2a43b6f	review		arm64: dts: qcom: erhai: add the secondary TDM speaker playback link
+62bf478a00ae7f5f24f39e2f5a698bec66f139a5	c13ad9cca08d7b2fb3af0a2f351c1dd7a5bede81	review		ASoC: qcom: sc8280xp: vote the MI2S/TDM bit clock on SM8750
+448289fe64c6b355dd53b777cb5fc9d68266934a	74c6b6e670eff916164d72268d2fd0038f9fa8d3	review		Revert "input: keyboard: add OnePlus pogo-pin keyboard/touchpad driver (WIP)"
+7db9f1aaea8737bea03dc89472124671b4d1d77e	2ca4c28ec07c9021cd601aa636451125bb7e9981	review		dt-bindings: input: add the OnePlus Pad 2 Pro pogo pin keyboard
+06ccca7f14b3182c533b51a768d88ed3d3d16b42	3dfeb7e5e5cba238a3e6f4b1d025fb32a72ddcd8	review		Input: add the OnePlus Pad 2 Pro pogo pin keyboard driver
+3cb14086a394a56462ddefa9940abdcec1af56ce	86503961389190ff311fe8bbc8ff474f17bad78b	review		dt-bindings: serial: allow a keyboard as the serial-attached device
+c49cdf7a8cbfd0f6efb08ca682ad0e4768034b04	578b82475506e1f2607489185880bcd10f5460a0	review		arm64: dts: qcom: sm8750-erhai: describe the pogo pin keyboard
+19cbcd862757e2da0d577fa057ee68c406f06d03	c4f3fdc11236e0b5039dfdf928020a9ebe45d552	review		arm64: configs: erhai: build the pogo pin keyboard driver
+b79445808b2a614264422d4d940965aa86e19c4c	81f3ca2da96a6228ab929feb6d746762aed04dc1	review		drm/msm/dpu: drop the temporary vblank and IRQ registration prints
+de646ec49411acac5d6c98cd2229a406711dc795	6b0e7ace736328d19359f74aaf2ee28a401f59bc	review		arm64: configs: erhai: build the Gunyah watchdog driver
+2b5465e2059439fa7449f6e257778f88937f50a7	b93b647ef2b9e4d3aba83003105fbd70cf1d2b48	review		drm/panel: nt36536: correct what the re-initialisation workaround says it works around
+e5493a9107c16b53c58f477b7619ed511d4fe68e	14205ee8e6c91f2c1861e445bb53a9ea843fe210	review		TEMP: drm/panel: nt36536: parameter to re-initialise the panel on every prepare
+7bbdee3c1a6cf37b02bab4e44cb608b724f75327	501e08e1e592b2134d7e26bc986530a0c5fb3875	review		remoteproc: qcom: q6v5: Make handover IRQ one-shot
+21aef7a4646e0b229b2b45d8dc8d3d6215865942	a11759e2d93f71e1512222baf904ced88a7b5262	review		iio: adc: qcom-spmi-adc5-gen3: Remove an unnecessary print
+eb9cf4cd1a1e4aa1e020233eb2c9c92aaba9535a	3170107e11602d8c212f8a554db85860383b1e52	review		iio: adc: qcom-spmi-adc5-gen3: Share SDAM0 IRQ with ADC_TM auxiliary driver
+fac873a313f6f08144083ef01b53a04817702df5	8f6de18705d35ce5dc20fcb0dd687a4d6771b27b	review		thermal/drivers/qcom: add support for PMIC5 Gen3 ADC thermal monitoring
+a0347fa9f0a73104d07f3c72649a8ec88ad3fca5	dc03bbe42216fb45c2ce1cb975594bad084c3e86	review		thermal/drivers/qcom: Fix missing spmi adc tm5 gen3 file
+290383269a9d90cd7cbbf6ebaeb96312e00f5517	5946e8b2a5d06d5a4ddba33929714f0f3d8ca38e	review		arm64: configs: erhai: build the ADC5 Gen3 thermal monitor
+06411ecb6150ad0ce932087508e97575f6feeaeb	764930d7e3591092db6bd7329f94ff05ae2088ba	review		arm64: dts: qcom: erhai: register the board thermistors as thermal zones
+2d18e4ec3a4d1dc4a698acbf72c6c2e7aa324c0e	7898f23ed11f61c4fcb8b7930a64d3937718183d	review		arm64: dts: qcom: erhai: throttle at the stock XO thermistor limits
+7039b49794fc7ca308954309c465a780cd7df253	bc6c3f6053522cfde5f206fe176ce1fe043f4811	review		arm64: dts: qcom: erhai: read the PM8550 die temperature through the ADC
+3d61f59fbd2a09e4c37e91ab250f145e28474c8e	9f638cd1c797fe6eb9f3080a0c73e597873e8291	review		TEMP: drm/msm/mdss: parameter to keep the clocks and bus votes over runtime suspend
+fadd7b6fb8fa729dee06623816cc4e15b1fdb0e7	135765ff5e0e2c1d348bed3edfa5914ec5f26020	review		TEMP: clk: qcom: dispcc-sm8750: parameter to collapse the MDSS GDSC without retention
+db1ccb2cd4c17d317a2bb4cc499bf665db4bb816	5085d543d4f32907dffc72c64cec43915f45cb92	review		TEMP: drm/msm: parameter to reset MDSS on runtime resume and recheck the DPU
+1414be16ac1ab048e7e0d01e244a712ef5ab8b92	88b3125ce76a500ebf690d46465bc7f5bae10b13	review		TEMP: drm/msm/dpu: parameter to halt the VBIF AXI port before runtime suspend
+4b421f5d4c91301b799379b4ee400e2fcf959258	96558f8dc8fdb20fc84f6efc5defc23a3fc8c733	review		ASoC: qcom: audioreach: fix the size of topology module configuration
+9d3f8ef205b5cb34a1a861d52e36ec27ddbce60b	3cdb65756741e191f10f899c39206f4ca8a5bd7f	review		ASoC: qcom: audioreach: apply topology configuration to MFC modules
+113da4787082717c3eb94a05d427ae0c6e3f019b	468099ebc2d96cef06823149a3dcaba2c7248b95	review		Revert "TEMP: drm/msm/dpu: parameter to halt the VBIF AXI port before runtime suspend"
+ddd5fcb8495ec7a4d270a08413226599c4f0cce9	e9d490d82441d0bcd23f8b79ef4381cb1593193f	review		Revert "TEMP: drm/msm: parameter to reset MDSS on runtime resume and recheck the DPU"
+f6ab0aaadd9a92ca8e24948c207d90375a29d9b0	7fc567f1127ccdb3e4274d56c1077538ee725aaf	review		Revert "TEMP: clk: qcom: dispcc-sm8750: parameter to collapse the MDSS GDSC without retention"
+ef2ab234e5d3e5336955a6ef37c781be95f05484	64fa281fe8d6aa360caf122155b9063a15ce3a33	review		Revert "TEMP: drm/msm/mdss: parameter to keep the clocks and bus votes over runtime suspend"
+d7d4c5483add2d35588deae0e7e4bf5dbccac084	9c85af6d421f8a77e27ed4a75e33b192c708de57	review		Revert "TEMP: drm/panel: nt36536: parameter to re-initialise the panel on every prepare"
+0008b33f59a6c5d414a2c4cd662a31be6de49aa4	3ffb811ff9d5f6be9d4be25ba3aeaa5635166751	review		drm/msm/dpu: add VBIF AXI port halt operations
+c343837c783a7e026bb7358460c880026e6aa5d2	5919550f89689113ff94826f40adf36e160f393a	review		drm/msm/dpu: halt the VBIF AXI ports before runtime suspend
+2bb3a45c45d9b63ce653ef1b3092a8f1bea9553c	2852abe33402e3108c6862ffaf985789b3be7a82	review		drm/msm/dpu: halt the VBIF AXI ports on SM8750
+568c948da3d71b31869e2f96915f8bfa409b4902	45d0228768f42abc6f5e128bb1f7035d4121983d	review		drm/panel: nt36536: initialise the panel again on every prepare
+7bbc8e47672cb6ba348377b8731039158489c766	c56a37b3d33a0608dd855b2df2a2de662c438c37	review		dt-bindings: leds: backlight: kinetic,ktz8866: describe the KTZ8868 bias outputs as regulators
+275afd60d5175f41aca427632845b21e063c8715	24e1f78bbd5e392ae28d0568518c70f2b5476fa7	review		backlight: ktz8866: register the KTZ8868 LCD bias outputs as regulators
+ff44ee92443d6e4ff2499cc53a79188913e3523a	d6e0cdf276ba6d6834b7d48784895f0bb4b5e1e7	review		dt-bindings: display: panel: novatek,nt36536: add the LCD bias supplies
+3867f7a311c1c305a83afa7087236f0f1f0020d4	17f1f75fa9330b1761c3f6f65ab617dd8f8671f0	review		drm/panel: nt36536: sequence the LCD bias supplies
+9ef6c6c3baffd03cc4e3657dc84e41ed9ac51ec3	5ec51c53d73d2f84f0fc0ddce1093a9917c49801	review		arm64: dts: qcom: sm8750-erhai: let the panel sequence its supplies
+2b1312469116fa6995696806d22b37db1288031d	b3f7803aab0f67ed6c68bc58c0a9167151ed4b40	review		ASoC: codecs: aw88261: only check PLL and clock state at power-up
+822bf5d2d4e990052858631eda924a9d16ef6e60	fb5a40005271b9f357b60a0ad685b2d9ce6906a0	review		ASoC: qcom: q6prm: add TDM bit clock IDs
+c2f3741cf65b0206c8293937bab61b18a6ece53b	531dd9f050da4b105bf6ff161fb0d93152d7fdce	review		arm64: dts: qcom: sm8750-erhai: use the TDM bit clock for the speakers
+fd7bba5bcb8aa7169fbff6be2f7ff6d86ba6abc1	8919047b36e1419622ce17c80cfcc9f4e3812731	review		Input: nt36536: identify a panel follower's chip on the first prepare
+1309cdcc9a44bceeca71d3ed4aa39c56211a4888	6ac568886b955487ee61f99cf4a60e4f8983b4c1	review		ASoC: codecs: aw88261: start the amplifier on unmute at trigger time
+70c30a1c664c3971255499441772b7584b2b3952	657532dc31f1b307c961f94fbf41a764efa13f48	review		arm64: configs: erhai: panic on a device stuck in suspend or resume
+4f4c4db808a45a9a6379d8d9599200aa0fdac76c	04a3b809650d16b80f0e9ea8bc1640bf4b5b60c2	review		dt-bindings: soc: qcom: pmic-glink: add the OnePlus Pad 2 Pro
+49cb361051f75d04e4f5bb455afea2e7f07b6143	95dc29b2a2384b2e7e39842f25f0f0bc637bf637	review		power: supply: qcom_battmgr: handle the OnePlus Pad 2 Pro battery readings
+362b32140cee58fa4ebb57bdf61e71ea9917b7c2	adfab4054767aab3dbb6c30f5b0dce91b0213d39	review		arm64: dts: qcom: sm8750-erhai: use the device pmic-glink compatible
+159f5bd53a33f21278ffbe786065732d9bef71d3	da024a882a70eb0b652dc3aaf5fb7070744992ea	review		TEMP: mailbox: qcom-ipcc: parameter to trace the signals around system suspend
+bb26f59010d21c4502c25d7aee45ad1199074b57	a1829c817622ffc93dafb74dd6d1e9fc4b767000	review		TEMP: rpmsg: glink: parameter to log the first message after system resume
+e0877fdaa6d94a505e4e56263ed5c6fb086e4bea	039ebfdd215cf1d2600f3acf5cc7c257346c09ec	review		arm64: configs: erhai: build netconsole with runtime targets
+035b7bc671f2288a9c253dba8ba14c767c494977	d397b840bdea5deabde0e39d53bf5af397b9b79e	review		dt-bindings: sound: qcom,sm8250: allow bit clock inversion on codec DAIs
+c52274a1f0ddcf9f8107a62db5ba32a0fc819ba9	7c5ee3276ec770d03ad899c24b9cd75a89342c72	review		ASoC: qcom: invert the bit clock of marked TDM codecs only
+cce2f571c01150b60790712016ff877b70dcd873	40452ff841b18244b3b074affc9459ade8bc1372	review		arm64: dts: qcom: sm8750-erhai: invert the speaker amplifier bit clock
+1ab294a0e89e9ce0c0c8ff5854c27ed707482044	12707df4c647e894fa3289a5b9ee7bf13795efae	review		ASoC: codecs: aw88261: fix the sign of the VSN calibration trim
+04aced27408dda803ea8178a71ef84d1c8e5925a	2f03843b5585064aad6ec172b7d43926adc44c1c	review		drm/msm/dpu: drop the probe-time core clock set and hold
+469b349443a378ecda4a7005722745510036e3cf	a059ae815b2b817841f7a1ae90065e962b1b2522	review		drm/msm/dpu: cap the core clock request at the highest OPP
+3a56ea9421bb21d00a3247ed12b74c2f1fd74b10	7a452df1d042b95344020b85dd92f462cb4fafc1	review		drm/msm/dpu: restore the core clock OPP vote before enabling clocks on resume
+05db8408c188cbd1383bdd3f0b6412e4de7b8350	d5c0acbf5eabf1beb7ae0c9d98831e45804234b1	review		TEMP: arm64: configs: erhai: enable event tracing for the unblank hang
+c7a046f31862a412b41639bd1734c6a5ecd3951e	66702dfd3535f1b285eb6f311ab97d6f8f4e0585	review		Revert "TEMP: arm64: configs: erhai: enable event tracing for the unblank hang"
+ddf7963c2372dc99ed9d4c348ab18c46f7f3aadb	3d783c609d74dd66a9fb0ec0f22eaa29cc693a3b	review		drm/msm/dsi: drop the D19 register dumps and command transfer knobs
+e361eb683d1f3e4642b7b462c87982f336eeb642	e170b41863a22144a2ccfb72c83b8f305b84de50	review		Revert "TEMP: drm/msm: runtime DSC knobs (first_line, pre_scr table, initial_lines) for A/B"
+ac63bf9c64560a8c5b60d40a09e790bd6e782855	a5b890bab86d446dc4ffd1e448b787b793764e71	review		drm/msm/dsi: drop the link state prints at host enable and timing setup
+0e35b1cce052e7c94167b0b7523f446f81f15449	da5bd263585c184415687385cf02711fd6722e3a	review		Revert "TEMP: drm/msm/dsi: debugfs trigger for the bonded-DSI test pattern"
+3240597a9c64e15b7497c1812e0faa0e1a3be070	7adeee33694cccd63c5a85195b6a04f91cc0a85f	review		Revert "TEMP: drm/panel: nt36536: debugfs DCS readback probe"
+8e079d511273931e8085e6a8803e14328894a1e7	d0597cdfe0b39c3bb17c11d87c327d676ff47044	review		Input: nt36536: drop the raw SPI sysfs diagnostics
+1dbc53aa263c1b2fb9e0fa0d501569e4fc17afac	1f93a61f0fb753c0bc01dd4f27d8b8786cc8ddc4	review		Input: nt36536: drop the unused debug firmware switch
+cd3ae29ca9227c1e7b077368325447a751f77d91	376ad4289e38a9dcae674db77059ce42ac88a93b	review		Input: nt36536: add the panel follower before the input devices
+c11327d80c6a083652b68c310ae4bc1fcdb3a497	146d57566c6d0cfba78e49f301171c330976bb7e	review		Input: nt36536: drop the vendor-only device tree properties
+a02ac33d2b081e7f79742f655ac3d2771dc8c9e1	2bc72f70ccac27d2f6d83d29e1d78a4406e4d39f	review		dt-bindings: input: touchscreen: add Novatek NT36536
+69165f1db0349065c5d8a0ee89d9ea5663a57985	4d863f0bbc7101d834abc904b9586789ddea8352	review		Input: nt36536: match the touchscreen compatible
+8343140eb66d8ac6811950f5f8217c7fd2a64f7b	bef44525e8f6425681cc702c4ef17b377db39ff7	review		Input: nt36536: depend on SPI
+0b45f0c4de5682fe6bd549a86a15c7072873227e	488c7095fd4fb805edc286e2f1c93b2588055774	review		arm64: dts: qcom: sm8750-erhai: use the NT36536 touchscreen compatible
+1125baa2ce23c2ad49f5a666436db43fd56784d6	a4827910a7fece8b03610b8826811eb951903745	review		arm64: dts: qcom: sm8750-erhai: fix the touchscreen pin states
+03c70ab1f58bc2dc8074a7bb4013de791b331cf4	bfa5963336665f78aab954526270319eff741c1e	review		Input: nt36536: drop commented-out debug prints
+83ba49d90820ffda1fc5e76bdb7ec748f2ee1f0f	192b0682402d1ca1fceddcc487389578791cac42	review		arm64: dts: qcom: sm8750-erhai: enable the Iris video codec
+eb313ec7784a79d979dd82b25b8bde3cca727f25	0c123d7445fd6fc626ffed97805089cc448250a8	review		arm64: configs: erhai: enable the Bluetooth profiles the desktop uses
+7ddba1a6950b442ff6447c0eb39534738112e899	df72a6181d70412b86db2c28676d85d3b13c7e83	review		dt-bindings: soc: qcom: pmic-glink: note the OnePlus Pad 2 Pro charge control
+68d5b3b6242b0715941fec4949eba115ef16820f	1ad2b8dc2f07fe8ce1d78ff93f243e728bae26b1	review		power: supply: qcom_battmgr: no charge control on the OnePlus Pad 2 Pro
+c4cb502db12db5af13be3a49e462519b93909e03	2ce47e1924e924a5d12cf6639b821697cd218123	review		arm64: dts: qcom: sm8750-erhai: load the OnePlus-signed GPU zap shader
+8275985406a68f230d9aad841563957728295efc	82e142b3d904e746db0e288fb7ea6812661c3537	review		clk: qcom: gdsc: Add custom disable callback for GX GDSC
+bcf7130de7a9821329dbbf77f800971b5f63fb8f	d141a83ef741d26b03d931cf120b8b541ec51b9c	review		clk: qcom: gxclkctl: Use custom disable callback for gx_gdsc
+6fa9dbae27416724e5fe0675c5af0159766ecd2d	5bdaf78fd75be779d4aa73b85a185a10d8458366	review		clk: qcom: common: ensure runtime PM suspend completes on probe
+ac364564426b15918f1a9cb7a4f88e21dc53c1f4	b61b16d3e32a7f76945d9575957dca37e0615db9	review		clk: qcom: gxclkctl: Remove GX/GMxC rail votes to align with IFPC
+1dd1438049b90a3d77d48ff0cc9b04ec6e91076b	562a9c5c248619422c6922103e05dc5ed05b63e5	review		dt-bindings: input: touchscreen: novatek,nt36536-ts: add pen support
+2d36d712a8456e3c7bbfad5f51d239bfda116bb5	cb68a11d6639454e31f9d555efe5b236c46a0fd9	review		Input: nt36536: report the pen in the touchscreen frame
+6ff65377736775c3a782aca17a7570d89319d630	928e0f10d5a4aa3c7e9bfbea6f0922f950842ee9	review		Input: nt36536: let userspace turn pen scanning on
+58b985330043b10bc93c7c9d9b1ece64751385da	8fec3917c9e01e1d1be4349c70f5fbdb3c99c227	review		arm64: dts: qcom: sm8750-erhai: describe the touchscreen pen
+254ad1b42a6b7feef4d46c455329ae2ef1c37cb1	6d5f1b7c9876d8b529c7c51c615d97283843fbde	review		TEMP: power: supply: qcom_battmgr: debugfs request for a 9 V PD contract
+489e6aa01d3bc0a112f270806f726c6f354982b4	f803fbe34d304018da98941849070b854ea5cf9f	review		arm64: configs: erhai: build the WCD939x USB-C switch in
+32f4676667428f86e40174fc5d2919e55ba5c7fa	5ba088c7162fd23975cf592247acb121b5ceab7c	review		arm64: dts: qcom: sm8750-erhai: link the USB-C connector back
+797fbf8d72677a7c33bba332395b07994b2c72a5	c27edadd632ffe8cbf8843c1ee1f06a266eff71b	review		arm64: dts: qcom: sm8750-erhai: describe the USB-C SBU switch
+833e1c8679c036cb50f42d74a4079a1afdfda7b4	099880abb75d105d8c74bb7ecbbe4c71d63b6b5c	review		arm64: dts: qcom: sm8750-erhai: enable DisplayPort over USB-C
+4689fabd90aeff1aa059d431070e529d478e10b7	f40de7c72e9d5e2b4f5c2f8c4f77e5f0d55b1741	review		drm/panel: novatek-nt36536: add the 60 Hz and 30 Hz porch modes
+972767e75253f46587cb98cd2da454cc092056db	7f1acd1e5eef91b175c05d63eb9779dc9bc86767	review		arm64: configs: erhai: enable common removable storage modules
+d089b74c86687ed054a65d22d918cb3f8aa390eb	a3df7bcecea42d4008b906a92c47851bb5a79d5e	review		arm64: dts: qcom: sm8750-erhai: connect DisplayPort audio
+4739a12a355673e186bf7bac8e0cf2f8e502d220	20edcaa51dfc1248d23ddd02effb467d32b3d959	review		ASoC: qcom: audioreach: preserve the PCM sample container width
+4eaa76822e9291128a7e429c57f3625c5784066d	9722abe38875a22d47ef7219506402fd6862a306	review		power: supply: qcom_battmgr: retire the experimental PD debugfs request
+03ae7d85857d58fb31df3dc0a6d0f9d3bfe2b740	fe05330fd77a077221af48c84eaf126780f17508	review		arm64: configs: erhai: enable peripheral batteries and USB tethering
+72df80a4a9cca581f5ab36ece4602d80803fcd24	6e0fc89a4c44e530f50bf3382acd396bafa80421	review		TEMP: driver core: observe glue directories during USB gadget reattach
+cd18e69351f2d11c4bbe772ca95a7f62a24a63d9	205c02c5d01bf12734e42f685d552daa3870e6e0	review		driver core: remove the USB glue-directory observation
+4c61c4707ad4093f4dfa49e506ead73ab1b5d53b	736cd4a5223389efd407e0c2d9ef6803f0de659b	review		driver core: release the old glue directory after a successful move
+c66d8fd6743ea4972b29dacd3f8c844f506944e5	cf7670c65b5036043ade3051fc2c70e53dcf7111	review		arm64: configs: erhai: use UTF-8 for default filesystem names
+722ae37dfae0cc7d5b2a5ce57fe7c276bc3df041	6d6698306dbcc21fb05502a548c348564f50a390	review		arm64: configs: erhai: enable CH341 USB serial adapters
+958a2b4654196bb52dfa0217a0f65ffeaa919f81	53252a38bdcbac6352731158d79f7b265db53dd3	review		soc: qcom: remove temporary suspend wake diagnostics
+0ea94c0c7744c733a76e4543dfc1fbb8776e2cba	e71d14a4c242b8fc9cb82ea6a520aa01b354495a	review		arm64: dts: qcom: sm8750-erhai: enable the PON resin key as volume up
+b7aae8a9db746d0f224474a8df55b811c10d2ef7	98a316a83ec3d0fe963f4a6e0995fe44244907e7	review		arm64: configs: erhai: let user space set the Wi-Fi regulatory country
+7a81d184e3098624d4342d8f4eff5e23674bcc9f	284063c881303c5c5694a97abcc03d32863da7be	shared	48cff70e5911d07f2a8b4db4a00757e7e07de431	FROMLIST: wifi: ath12k: fix frequency range for single-pdev devices
+2789b23f27dfdb10f4cec7d1b4530f4f2edd3dc3	f9f70a7829e559ff558014f3ab4c6c808fd7bf9f	review		drm/msm/dp: return 0 from audio_prepare when cable is disconnected
+08265828b137f6bfb46a3c84feda6818e9897232	0946de8ac756628bf235bdb36f9a4dc5a8db54af	review		iris: add decode-order output support (V4L2 display-delay controls + HFI_PROP_DECODE_ORDER_OUTPUT)
+4a21b3e90f231f0f2c53166248212eff06601a99	d1d313a8774120477b26fd42d1a609016aa36565	review		iris: fix HFI_PROP_DECODE_ORDER_OUTPUT id (0x0300015b, from OnePlus sm8750 video-driver hfi_property.h)
+1d2371e4c9e073454aa18859b2a7c965f4261802	2f7470934606a4f76eba3ba480204ca52597ed7f	review		iris: allow clients to preconfigure 10-bit CAPTURE before stream parse
+13d2a0c8fa067798c982eb42261cc3b8ce8a3116	7be462a2df95fc18ebaedab8a3501b8f1e555d49	review		arm64: dts: qcom: sm8750-erhai: add passive trips to the CPU zones
+cc6e10632c9276eb29562f2fddca7fbe899496d4	2853e31aaea1d456433775fdd676eda3a75c55f5	review		drm/msm/dp: retry reading the sink capabilities after an AUX failure
+1b3a899fbae76ba991f6087c7a43032bda96f51e	66109b3973e29d46b6b4d66136cfd2f72d5fc9c8	review		Input: oneplus-pogo-keyboard - add an Fn layer for the top row
+5fbc7cbd11e2f989c4037e3a8e6ba38c6661983a	b6190e1e8da4906c6bdb2d9b598a3914da512e32	review		FROMLIST: Bluetooth: hci_qca: Reset the in-band sleep state on power off
+bc29c081e2b828868ffb54b08b9213ef0b89fa18	acab1c74b234e27c5e4e36e111027cf51d8cec3f	review		ASoC: codecs: lpass-tx-macro: add HPF cut-off controls for the decimators
+fbf6a1130c661b3fb8a5175d4d2aa534198296fc	a816bb3621335d6cf16c98e681527f04d21f33f2	review		power: supply: qcom_battmgr: charge thresholds on the OnePlus Pad 2 Pro
+d9383c7269f626e3fa752d2396fd0d1716103826	bf660b7053e5511ceaaef4209e4d434355b9b09d	review		power: supply: qcom_battmgr: USB VBUS for sinks on the OnePlus Pad 2 Pro
+678c9ea8f5d39db4dfc788a7694be0d881b57f59	cd264c5fd6032fc24f838334cf140c017bc6326a	review		power: supply: qcom_battmgr: PPS charging on the OnePlus Pad 2 Pro
+40d39f576ef156b53895b478e5f39cb4b0e00c95	527700174f4a0825c9f81d308677e5ebecc6f21e	review		power: supply: qcom_battmgr: ignore OPLUS UFCS and reverse charging events
+709ffce187214de30576b617713e10dd6a2146ff	a5575206b3fc913c25640b37fe7b4625f7900ffc	review		arm64: configs: erhai: detect hung tasks and soft lockups
+ee6193f38fb9d51d50181c4bbcc17c4cd3261ff9	6e9032c1068ba72ccc316572db5719be0717783f	review		dt-bindings: update the maintainer address of the erhai bindings
+145c17392d4c1a2364326895bc70565ad0dc5087	42145e42663b15b9273c8adc1edef97782be0dac	review		arm64: dts: qcom: sm8750-erhai: update the copyright holder
+085b395a1930ba2ab2e7ad0e6f878fd1fd29cbb9	fd75121c350fa9509d362445f5418ad6964dd9ec	review		drm/panel: novatek-nt36536: update the author identity
+91dc226fa28727b55246d77053c74541dc97df9e	9cb8394c63bcc8a2bc6ffd2a2609a3f71d96bdc5	review		media: iris: allow larger capture buffer pools on HFI gen2
+f720b1ceeaf1212c38c6ca5335653f5128fa301a	0a938776aa06ea893c298a3cdae5de041cc187c0	review		arm64: dts: qcom: sm8750: Enable MCQ support for UFS controller
+35087abeb63bc5235e5144358a18240d4893b376	38bf4da4848a39c24918c54edd3d868b3dbcf5bf	review		arm64: dts: qcom: sm8750: Limit the UFS MCQ window to its register space
+0ccae66657fb4cfa137b1ceacea956c21de94998	af599aad0c94e5e8583112d7966cd43d0a878df3	review		rpmsg: glink: hold messages that arrive before the endpoint can take them
+60299143d845884b1e0a3fa5200d28de0533b6de	87b541e2154176e42ac0daab82feb259fd236b6c	review		drm/msm/a6xx: Fix stale rpmh votes after suspend
+39919af08644b62f6bd457c297cfc1a0fc8cc4cf	c357e5c469a60a8b545c874a49d1ac6956e1becf	review		drm/msm/a6xx: Fix RPMH dependency votes
+a13d1441e5aad86ea4fafdb2076118900fb7b27d	83948315c760851f976364bc04cb1b0398eaccb4	review		drm/msm/a6xx+: Increase GMU FW init timeout
+2ae30996e186cdbcefd9b94fb535baac9aa46a22	c41c50adea8a7cd3fe63c4ba98a590d75f5de8f4	review		media: iris: support decode-order output on HFI gen2
+6071007be7fa016c7d3748e93f425676be3c3962	99a360b5aaebd0cafbf4adf618126cb054d7b682	review		phy: qcom: qmp-combo: power up the USB PCS in usb_power_on()
+1ff704fabef70b5019271b8ac02359a2184cf82a	c9a44d2ba0670ca40a2bdaa86b178b3603e566a1	review		Input: nt36536 - synchronize firmware work across system sleep
+74f406bc4b52ac25edcd0c787d36a0db2a4ff64e	1750dce86a665865f7cd6e8fd4a8a9ed94aa58aa	review		Input: oneplus-pogo-keyboard - map Fn with F16 to F4
+fbffcb04265d8fcd67daaa822233a28f2558121e	66283c59e94f4591b9a9583d11e9e0393e4826e4	review		arm64: configs: erhai: use lazy DMA IOMMU invalidation
+1256cbd2b1e70121190e19ae0a24fa5865abe567	c88982500a691ef58465999d3605e38d7fb84c9d	review		media: iris: remove unused input stream-on session ops pointer
+1c98e37d6e72259f237581b39c14aed3c9e4c947	f1564b00c3e31fe864d13d171878ddcbcab9b22c	review		arm64: configs: erhai: enable buddy hardlockup detection
+67cdfbca6c57d1bd2cb82174088d64235d543564	3fb504e2ef39bd41b6bd511e5f91547e2159cc9a	review		Restore driver tails after stable merge conflict resolution
+76ecaed9576c33b19316d13c2a33c276bf5841aa	0d75ab385fb0933602c85c45181dca240319a168	review		arm64: dts: qcom: sm8750: keep the PCIe iommu-map in the format the driver parses
+99ca62029837be1ae935ef1ded511de38b5bd24d	6143a577c6da3e3a0b0071f9980737d79ddfb527	review		Input: oneplus-pogo-keyboard - complete sync and recheck attach when arming IRQ
+8bc4ee3a373d97cd290d507a7733cac7d3174d57	bbcf1f90562d96ffcbd5e60a4009ba366b7e6096	review		Input: oneplus-pogo-keyboard - complete the wake exchange after a missing reply
+bb0b78bd2f32d37a23e12a0a3f606e7c3a9ebaf8	4625919dcff7a89acf0a3f69079eb7708d8c7e5a	review		Input: oneplus-pogo-keyboard - require an echo before repeating wake
+92d939ae17e798cc8f5cf5d793ee8d8aac2e1a0c	0ea9ae97bef739297cffb2f377ddaf754b0243be	review		Revert "Input: oneplus-pogo-keyboard - require an echo before repeating wake"
+12e2323da460313a967f29de7b8223917a7a2b36	b13e0c1eb25d674c624697daf9bff9a57ca50d65	review		arm64: dts: qcom: sm8750-erhai: describe the cover hall switch
+ff993b46220f3f154dd40b5724deec56df3ffcf7	e0c832c826299c5944c1cae091a8e2a38be03917	review		Input: gpio-keys - arm deassertion wakeups only while asserted
+fbf0b4642c50c43d340af43cfa0f6813a92601d2	700810a49c268f563baf2db62932e4d9641ec472	review		arm64: configs: erhai: build the SC8547A charge pump driver
+2693a61eee1622611c8024d095eb7f476df48881	4dd0338bc00d82c50406dc3e2a2ca6a974decda1	review		arm64: configs: erhai: build the camera drivers from the board fragment
+51d5f2dac643224622aad1398b4bd6caa6d8c9c8	64b8a6444c4f6ecc14fe6f4fb70ac9374f48f682	review		media: i2c: run the SmartSens sensors from a 24 MHz clock
+45e0b32e05ad034e206df44a25cdc070a59b060e	70d9e1efac050d7ebc0348d30690db79ee70da18	review		media: i2c: add flip controls to the SmartSens sensors
+b0e24dbafd8d697db4ba05d8f28aaa609c22a778	2a31d598ee37bacd601da05751040f94629321b7	review		arm64: dts: qcom: sm8750-erhai: correct the camera rotation
+92883998db6de9b535e33c2d3e2ce8f3f2b20cb7	bb26f8d9c6aa24c9e8ffc1f9930d43f854a9d330	review		media: i2c: add the 2x2 binning modes of the SmartSens sensors
+7386d7b4340f746adeeca5493836e1c9ac6e1413	90db6954e1a4ca697cb20e37a19fa28845c02431	review		media: qcom: camss: report frame starts on SM8750
+d438d139d24ccc70e207f703fc6d8859ee23f7dc	0e3656ffa3c0d0d77c335d23bcbedfc880519c85	review		arm64: dts: qcom: sm8750-erhai: the cameras are mounted upside down
+812aa5346482f8c9340ddb2c4dcc3e51492d7d42	5f99d5efb932b3caf1fb1865250b7c315601b653	review		drm/msm/a6xx: the HFI IRQ clears only the CM3 fault bit
+320bc5b16ca0aee6650c8051bfe5ffb3fd8dddfc	df03b35d3b4f87c494b48ffcb37ae60427c684ec	review		drm/msm/a6xx: bound the GMU's wait for a fault devcoredump
+2379434f8d3b865bb9e52daafcd0a7b3a0ee270f	73c2527e2b474b5e23079c10341f29b252ecedda	review		drm/msm/a6xx: mask the HFI interrupt before booting the GMU
+1055cf6dc5d19be9eb57d99c5289f5d1de267453	a93ba63684839fe124b532adaac849fd49ad14ac	review		drm/msm/a6xx: drop the boot bus vote once the GMU votes bandwidth
+1424a0dd474cf6c6b4d8277fb038e3ea8e9897aa	84de72938973e04284c3e42520b282371565bfc3	shared	450c305c8a9c37553fb56c33a46b21ce4b4b0064	thermal: qcom: tsens: mask lower threshold interrupts across system suspend
+04854437df76fa922de5a4bf82010e1077061e85	e591f8415d1bf41ff244dfba6a6a74ebdf1d92e3	review		power: supply: qcom_battmgr: don't wake the system on charger updates
+7730179bbb1d22315b562c39375d1fc122b9da95	81a6230389946a5a2625d590b02ae6bfd79b7f1a	review		drm/msm: map submitqueue priority onto HIGH..LOW
+70b572544d504735e2924f6c3f5fe3bd726ef275	b962cdeaa5a848b47afd16575791a72e7058a545	review		arm64: configs: erhai: enable pressure stall information
+5930568b2f15c649d2b342fba2ec614ab63174d2	3643cf3ddcc10a4493a49e39dc7896cf5a3dddad	review		drm/msm/dsi/phy: 7nm: program the PLL muxes on every bias enable
+ee40914f375ed81413ca2d4e324516b85c1215af	feb70c044f75b514759e6134d552c6a82f553373	review		arm64: dts: qcom: erhai: keep the ramoops region inside 12 GB of RAM
+af5949fb9f6fec7f49411e657c50048f419d7014	529a9623e1434cd1031d23d8c749ce71a43cd8d7	review		power: supply: import the Erhai PPS and wireless pen charging drivers
+440c72cd1aa72e6367f361cd2b87b1e4cc56821c	28916c7aa49571e163045fb20ba940be3d149ba3	review		power: supply: serialize Erhai PPS with the battery manager and suspend
+14516496ae7d73c62eafc4f65f3d57b40a9e5fe6	910751ddb5711d9651a7bc0de6b0cb7a1a791f32	review		power: supply: complete PPS handover and pen charger teardown
+b46305b07e799281ec3e31a58085749120d74c9b	a7a7aa4c97b4e8f4c94964197851013032226f66	review		power: supply: erhai_pps: charge fast only between 12 and 44 °C
+27a32cd00bcaddd518d48576a50c178079b9c4c7	6d33a4c70e713399e0f3b5072bb4b4c5efd0a72e	review		media: iris: discard unmatched timestamp metadata
+c39f6225662c7863076fc9a557d727be22d122eb	9b8bfb02cd32ac4bd3a9eb1cd23d4b2bf0bca88e	review		media: iris: finish drains when the final buffer has no valid payload
+797b9711e8bea6f269cfdbac8bf683bef3aeeced	ec21a43cd364e1eab7789afb74cfa1b73e5a9ada	review		media: qcom: iris: Add request key frame support for encoder
+49541b9e5a20cafcf538494d2c66ad008aae38f6	437d68bb557db33dc4a5202a88f3ab37d92dd102	review		drm/msm/dp: don't report link training success after a reinit
+aec156fd70b7183104bee135268213ef124e2473	a243647e29c62d6ff1c8dfbbc85d60d76a5b4b54	review		drm/msm/dp: Serialize HPD state updates
+5062cc9e7603377179cdd81104514fe9939ba160	b4fa5dd5a349c9cbeda44d496230474e6a7d25a5	review		drm/msm/dp: power the phy off before taking it down
+5d1618e02f87176e73e10d57788259ddf778a6d6	2405c28ab086339dae6bab560cb2d932dec6d3d2	review		drm/msm/dp: release only the link resources that were taken
+ec811503775d08116fad8f809cc09927c8537b2e	b68327d8eb8cc3bfdfbe7c09f0468005392dc8e7	shared	71ad29d19f55eebef78a8e87fc508a0fe31b66c7	wifi: ath12k: don't count a vdev restart as a started vdev
+316143457a89a3e3dace7b949096b468e51a603c	e3bed8d19d8ca7e24a45667ead855f405aae309e	shared	b84a9a245c80493dc072460d29e5eb90cbcce89b	FROMLIST: wifi: ath12k: prevent scan during firmware recovery
+522a9444a2883d5c1cd6455d5e3f43bb8007fdd3	bb5fc9cac2f4115a78994364439cb6b2729e11c5	review		usb: typec: ucsi: Set ucsi->connector before enabling notifications
+91d87a2c4cbf93904a8645f60324f6fb193633ac	65bbebcfab0243ddfaad7f0a94a8c3f4d25c64ec	review		usb: typec: ucsi: Skip CAM query when partner has no alt modes
+a1576b15613e457b1e0e9b4e68dbb33ed8535f5b	61e0916b95b14eb364d0b973fdf732dc4dba4897	review		phy: qcom: qmp-combo: Prevent unnecessary PM runtime suspend at boot
+d04ce77c68d79c1baab535e22756971fd84608b3	f6edccc92c3b7ba705f3fa1a9fd6007be843793e	review		phy: qcom: qmp-combo: track whether the cached typec_mux mode was committed to hardware
+aa973a9f5e29443df4b2d1fa2c99d00218140cc6	e5586c240f473e51d91c09cf615954e6f4a155c7	review		soc: qcom: pmic_glink_altmode: encode DP assignments and honor route failures
+e8c5cc534faf0304e647e36bedc66de4daf66c3b	c743599adbeae590b789b0041f7c7d431502fbbd	review		soc: qcom: apr: install the GPR callback before probing the service
+dd59db496b9ccfd5eb6d6e29526d524fe0feba16	2f8a76b180248c675d33bdbcda52694c493eaa9b	review		scsi: ufs: core: Fix a deadlock between clock scaling and device commands
+038b298ee12d78e4c6ddb6cc5ee7d570bd7aff31	3384495df90f0396737254b12aa993fe51868549	review		usb: gadget: f_ncm: restart the TX timer if the TX freelist is empty
+762bd1bc814fa4bf2d7bb23df6e6915ee62f32f6	8697a2871228b3e446b2ab7b6ae46a3e3dc393d7	review		drm/msm/dp: hold one runtime PM reference per plugged state
+97404d463a7643f2b7151e90849d38a50b0f3ed2	963107f3af14be379c7b8f369a94162d3a6fb419	review		drm/msm/dp: reset the link caps on every DPCD read
+b6745e7b9ac59219268638c09f125060102c8a82	22989d9cb997c6673163d7e0f7be7376a09fddc0	review		drm/msm/dp: check the PHY power-on and DPCD link status returns
+2c84484e9aac6bdfe5f31c5f963c33c4442d94be	508295e7ffea40643f3700bb4738c070d1de63ce	review		phy: qcom: qmp-combo: Drop the stale err_disable_pipe_clk teardown
+6d4790f8d8a3ca49d71f63cb6a65788015d1146d	7f6b056f452c3e498924cb8a858da931f70bc46c	shared	df00eefbf5fe80e715410f9eda4e1c9af04ca2cd	wifi: ath12k: replenish the RX buffers reaped without a complete MSDU
+a718eac05fb90cd48a86fcaed773c9544f12368a	2b146d83250aef5e94feb74c3151200be956aef4	review		arm64: erhai: enable zstd compressed RAM swap
+4c3405e7bf34b6f7acf86f3997c4f61349375209	ca6bd44474b12a6758679e8a5946f51abd7d06c8	review		arm64: enable common SM8750 peripheral drivers
+e69430234491e2a02e6898cedbf02c57f296fbd1	8321ba5a1c367734d1dc28b58f47a175117fb14c	review		drm/panel: novatek-nt36536: expose only the verified 120 Hz mode

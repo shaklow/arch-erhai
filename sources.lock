@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "ubuntu_device": {
+    "repository": "https://github.com/yzddmr6/onepluspad-2pro-mainline.git",
+    "ref": "v0.7.0",
+    "commit": "9482a3ddf853f59e39ba28c90ef1144ff3fe0687"
+  },
+  "ubuntu_kernel": {
+    "repository": "https://github.com/yzddmr6/linux-sm8750-erhai.git",
+    "ref": "erhai-v0.7.0",
+    "commit": "e69430234491e2a02e6898cedbf02c57f296fbd1",
+    "maintenance_repository": "https://github.com/shaklow/linux-erhai.git",
+    "maintenance_ref": "erhai/arch-7.2.15",
+    "stable_base": "497791a0a96b866d90add64041c47acdff49cae6",
+    "stable_version": "7.2.15",
+    "patch_series_base": "8d3ae59288f1e7d58d76558a6ee96d533bc5019f",
+    "dtb": "qcom/sm8750-erhai.dtb"
+  },
+  "omarchy_device": {
+    "repository": "https://github.com/TheMojoMan/oneplus-erhai-omarchy.git",
+    "ref": "4.5.0",
+    "commit": "6bf0e621dde827bad7499dc10eb826170c515868",
+    "kernel_package": "oneplus-erhai-linux-7.3-7.3.4-5-aarch64.pkg.tar.zst"
+  },
+  "omarchy_kernel": {
+    "repository": "https://github.com/TheMojoMan/oneplus-erhai-linux.git",
+    "ref": "erhai/7.3.4",
+    "commit": "2ed689f10eecdd5f6c8b4247e113213e75f80053",
+    "stable_base": "7595a62d45ee1a2297eafa5f2ef5d0a45142d84d",
+    "stable_version": "7.3.4",
+    "patch_series_base": "7595a62d45ee1a2297eafa5f2ef5d0a45142d84d",
+    "dtb": "qcom/erhai.dtb"
+  },
+  "arch_sheng": {
+    "repository": "https://github.com/Murkiness4095/arch-sheng.git",
+    "commit": "ef04aa7f809a0716d28b2d9a819dba40cd61fb29"
+  },
+  "mu_silicium": {
+    "bundle_url": "https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/download/4.5.0/erhai-bootpatch.zip",
+    "bundle_sha256": "267e256689a46be4be2c4ae6cd3bcce1cb4f8c0ff668ead6620f203dab3d3bf7",
+    "uefi_file": "ERHAI_UEFI.fd",
+    "uefi_sha256": "08d6e30931e883b53da1da7e009ceb2e1e2fcf7c11ba0ba65fbdc1030120edef",
+    "image_sha256": "2dc145a9f475db6dd2e5fb68fdcd14647c7facdff8de5faaac117c99128e405d",
+    "source_ref": null
+  },
+  "refind": {
+    "version": null,
+    "origin": "Omarchy Erhai 4.5.0 installer ESP"
+  },
+  "mesa": {
+    "version": "26.2.3",
+    "url": "https://archive.mesa3d.org/mesa-26.2.3.tar.xz",
+    "sha256": "1628058a8d2c0615975de5a15ab7bbb9638c50000b5bed9456ff423ea034a81f",
+    "patch_manifest": "packaging/mesa/source.json"
+  },
+  "denial": {
+    "repository": "https://github.com/denialwm/denial.git",
+    "ref": "v0.6.9",
+    "commit": "0418bb0c4060b495b22e5f7e0ed932202589ba51",
+    "flutter_engine_abi": "3.47.5.denial1",
+    "flutter_engine_revision": "af7e796e161ae0bb1ff0758c71a7105418bd9ded",
+    "flutter_source_commit": "1d76c81bb8795a6ae93ab0de20f6beae4e05c724",
+    "manifest": "packaging/arch/flutter-engine/manifest.aarch64.json"
+  },
+  "sddm": {
+    "repository": "https://github.com/sddm/sddm.git",
+    "ref": "v0.21.0",
+    "commit": "63780fcd79f1dbf81a30eef48c28c699ab15aded"
+  },
+  "alarm_bootstrap": {
+    "url": "https://mi.us.mirror.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz",
+    "sha256": "42a4eeaa038994ffd31fa173256ef2f0ef511358eeb41b9ea1f8626391b9b319",
+    "signer": "68B3537F39A313B3E574D06777193F152BDBE6A6",
+    "keyring_repository": "https://github.com/archlinuxarm/archlinuxarm-keyring.git",
+    "keyring_commit": "91e6b11698f8df66042d56aaa56fbe9c9263847d"
+  }
+}

@@ -1,0 +1,86 @@
+commit	patch_id	status	peer_commits	subject
+824c07f0fecdfc61c731a99f883dfd3153bcb303	46b91766941b0dcd2857b00c55c83228c4968aba	review		erhai wifi: import the qcacld-3.0, qca-wifi-host-cmn and fw-api vendor stack
+710206fee363f8ec10905b70444d1c2afc398ad2	5df450dc5ed3b1517066577adf584c0b16b4302f	review		erhai arm64: add the erhai device tree and the SM8750 platform deltas
+ed868e761c9b7d7379e3100a5dfea5df5f3a0a33	3c59dec52e0b49e8937f7b71607c5f4848170171	review		erhai gpu: Adreno 830 / dual-DSI 4-DSC display support for the XN242 panel
+1d0b90058798bdbff7caa754c185324db0cd93c6	e68f1dc3b1c06fce7e460110e5b0193c74d9b9e6	review		erhai audio: AudioReach speakers and the WCD939x / SoundWire capture path
+481e273337a88b287263a799e2ffc6f330a29347	83b5fe30430573dd3050ca6545e17fd9130471b2	review		erhai media: camera (camss) and iris3 video codec support
+1110c2f826f5b3c9aaaca66d6a46a28d31ac6e7d	c38c4a381d49bebcd4f6c415b7e2cf6957585f2b	review		erhai usb: USB-C DisplayPort altmode, OTG host and charging drivers
+7214dd4f7f5bec0db5ecab3134478d0855be9af0	94a6306006570746e3943a6f032eba66797e572f	review		erhai platform: touchscreen, pogo keyboard, remoteproc, phy and bus glue
+b06aab5426a310d04e27826e8741686e8d6201a8	ea0874a9fff6255d3f65fbea57d390d96f28f5a3	review		erhai build: kernel deb packaging and the defconfig fragment
+39af109cecfa938844d05be64470fa4a86040567	952501b8e846f19c9a8f94e6a2d337e906980dd2	review		erhai pci/fastrpc: carry upstream 7.3.4 instead of the old vendor copies
+110b27276c22aaaef362597026926ea9b5086c8e	da31a90ee02442e3e94571c6746c775872648510	review		erhai build: default to the erhai/7.3.4 branch
+81a118864769b5c34927ceb650fea31c3a96a7a4	68a2b68843d798cc1963b2be7f7fb7aa59c13da9	review		erhai: UKI name carries the root partition label (linux2 stays untagged == linux)
+faa3a3353a82c0d1850eaeea0e83b2b696c709df	5e6b5cb4fa561c67ec8c3afc63c5836fa579b58b	review		erhai iris: keep at least 32 capture buffers for AV1/VP9
+63e86475627fe827d30a3a0dd2e522c82343af2e	9251c1606990427748fd2f3c6d1237b6fbd6bbb5	review		erhai iris: keep picture-less capture buffers in the firmware
+be878325dca1dd739541af3ce6a2959575273397	6ea369194e41b3ee0658fc53778de716333173ef	review		erhai iris: do not flag input buffers as errors
+ff859ad5610ef5cf7de96edd8643c465d009dbc6	5d220bf88865e5fe715cff3636e85565da3cd2ea	review		erhai pps: put only the charge-pump symbols that resolved
+d77b5f751b87ac5b5e10ad9a6f8491c7c072be51	d4812563480212f4638195aeef76c696253fdf8a	review		erhai iris: explicit dma-buf surface fences
+3ee6e770f6598de1d561a499a125e99a8126ab59	e1fbe62cab951baab038c542fbb627cda0fee2db	review		erhai iris: do not take core->lock across disable_irq() on deinit
+b3cc3d2c3ce3b6152808767d3b53bf0bf00f13a3	8ac5ca13e1d7e12fbd25106d57dfad8dd9139899	shared	99ee84f5e52f2c54705a5f2198eb52f5e10132ca	wifi: ath12k: add initial hardware definition for WCN7860
+c0b9c521c69af8afc1d49630f9ccc54b05b2d5de	eaa1e58a8635e48c52316e059e048029161df49b	review		power: sequencing: qcom-wcn: add support for WCN7860
+c30c209a6bb655db976db50b32c5ed44ecc8d84f	86c723825c30e975407d9f4e03b0273002ee7b24	review		wifi: ath12k: declare WCN7860 firmware files
+e786ad46fac58bfdea8bbf56da5d7bae0a24b4fc	67f00b574af12d461bdf7cd79d7a6caa2f80fa53	review		wifi: ath12k: send QDSS config when CNSS_QDSS_CFG_MISS_V01 is disabled
+c9a0e078381e1ba05f25bd66bd01212914272d18	6d62c0d12ffe9970650d45ad23a4de50c585cd8c	shared	2a14b6992a3e579c7824844cc80dc674ccd102a9	wifi: ath12k: disable CNSS_QDSS_CFG_MISS_V01 for the WCN7860
+67116da711139f4b20ea3716450724e5cbafcb35	92ea0305661410cf21f7b875e9a58ce240c89945	review		wifi: ath12k: retrieve MAC address from system firmware if needed
+48cff70e5911d07f2a8b4db4a00757e7e07de431	284063c881303c5c5694a97abcc03d32863da7be	shared	7a81d184e3098624d4342d8f4eff5e23674bcc9f	FROMLIST: wifi: ath12k: fix frequency range for single-pdev devices
+7655a52c3887b1ee5066399556fced8bbf2f68c3	061b55e7e46551579027b6013779894a8ac26a7d	review		wifi: ath12k: use a random MAC address if none is available
+b84a9a245c80493dc072460d29e5eb90cbcce89b	e3bed8d19d8ca7e24a45667ead855f405aae309e	shared	316143457a89a3e3dace7b949096b468e51a603c	FROMLIST: wifi: ath12k: prevent scan during firmware recovery
+a17ce3a425d313c4ab42faf93a3bbb106141df99	25703c7d4a8a09a0f1c81ff2fea2ce8cfaff35f2	review		wifi: ath12k: apply the vendor SAR TX power limit on WCN7860
+71ad29d19f55eebef78a8e87fc508a0fe31b66c7	b68327d8eb8cc3bfdfbe7c09f0468005392dc8e7	shared	ec811503775d08116fad8f809cc09927c8537b2e	wifi: ath12k: don't count a vdev restart as a started vdev
+df00eefbf5fe80e715410f9eda4e1c9af04ca2cd	7f6b056f452c3e498924cb8a858da931f70bc46c	shared	6d4790f8d8a3ca49d71f63cb6a65788015d1146d	wifi: ath12k: replenish the RX buffers reaped without a complete MSDU
+35ed0855d09f88f981ac9024ff896b6afe6b09b2	02037f611c0fb17a41679e859f2c5bde2b72f8f2	review		power: sequencing: qcom-wcn: increase WCN7850 power-up delay
+8502547d0452b60561186e905408c160315355bf	2205136ac02cca00572bf9806f913561463be1a5	review		power: sequencing: qcom-wcn: allow WCN7860 more time after power-up
+82575b99859dd80e50dfe4ddfb4d2839515e6aae	162a885a77a355f9ff8f6c2e128499206786d0f7	review		wifi: ath12k: stop touching srngs after the HAL is torn down
+14d17b9cfdfea37b2dcff93476aa1762cf6de784	2dd97e922fbfd634f42067df967012ccdff146d8	review		wifi: ath12k: tolerate a missing hwmon device on thermal cleanup
+e9d3ac2ab894551084433192b0460745d656005e	3cceeb3f56a93c09f10389cf8b6a30ad962bf153	review		wifi: ath12k: guard the link peer table against concurrent teardown
+7a9988b92d7be463d40fd586d6aa15fd07435d42	afc3705a72a66075feb0ff3e2ae66c51e9b7ac59	review		wifi: ath12k: track the firmware generation across recovery
+0018c123698beb1e9a159711e22bd06daae50da1	0ca54be06ff3130aec6bc7dd32b79fa3043d2f76	review		wifi: ath12k: disable and enable the CE interrupts only once
+1748400ebd0ad0b8468fc151741cca40d2e26fc3	7c377647450e7a1479fa1d63654c90d06a97a53b	review		wifi: ath12k: do not wait in resume for a reset that cannot finish there
+6fab89f8006452eed4423ed659d56d23eadebc19	99a4bab1a6bd6024bd7a8f14faf35fff01718cc2	review		wifi: ath12k: unregister the thermal devices of a radio only once
+408b3056815d7b8f159a20d8d903570b96f20505	0ab8f5023e97667fb169ec952114b9a41abd82d1	review		wifi: ath12k: skip the links without a radio when a scan fails
+1998161edddaa6917458cf0534785b57df3865cc	8b0db5da846ede915cb76e05da5e864cfe4d5b9d	review		wifi: ath12k: drop the superseded downstream hwmon cleanup guard
+920cb5944bbf89b474ca21d3bd29651f666e89d1	fd1a3b9825d777eca3c149fb3872fb9d06ee26a4	review		wifi: ath12k: calibrate WCN7860 on Piano before applying its board limit
+0078c372b4f9a59b94a9a246846cb94ee9af9e81	d2c8b65908a4e745ef1bf5061bf80c549329116a	review		wifi: ath12k: send the computed scan priority to the firmware
+8f32c5ac12d401cf127c8b8163f50510a2f5e2fd	6d96acd9376fae5eff5cbdb0bf4d49a4e74aedf2	review		wifi: ath12k: keep the WCN7860 firmware out of asynchronous SBS
+49b2f831662e37ce4b860a3e53079f0518185e19	d17a58195d399e63ac50784a8404776baec7b623	review		erhai: bind the WCN7860 endpoint to mainline ath12k
+64a1c075021e0fb6984898b9ce9591af03145675	bb483280fe9f630ccabf8c8d2232ca3ba5cdb799	shared	b7c95a723a1eaf0f9b84e5cb24306de745372979	PCI/pwrctrl: pwrseq: add support for WCN7860
+f2981b9d43a6371011ade92aa8900d7aa2c02b2f	5e2cfc5878e480ccd65803ddc198acbff6970eba	review		PCI: qcom: retain active controller and QMP PHY wake paths
+423fb9d0b12e581a4bdbce255588dd3d2e562730	e5aaff98b94af6127bff619482f3eee249a027cf	review		clk: qcom: gcc-sm8750: honor active PCIe wake paths during sleep
+93482f0075c5faf6b21c37df1d39eb41082ca278	03724beac9ff904b1728f027550fbfccd8d71ba7	review		PCI: qcom: allow stopped controllers to power down with wakeup enabled
+d68139b5a02ce4729bc95c70044de8b82859bd38	3aeb6fbc69235254686b094759875237707b9335	review		regulator: core: apply regulator-state-mem in s2idle
+a87365a98af8298c216995aa9ed2cd03de2c233e	ea5c242a3fb97c5809685d797274357d6ade88bc	review		regulator: qcom-rpmh: add suspend state support
+38ed3409e255643f8e7a8c750ea42db4d448d0d7	1b0ad9dffe8a06bbe716a7c5568c2bc2219a768f	review		pmdomain: qcom: rpmhpd: floor GMU managed rails pre sync_state
+9504d180964a24aa18415284cc9f4d5cb867bbfe	873d1399a4fb73dd53fdf60bd15fd1ff5d33fa20	review		ASoC: codecs: lpass-macro: force runtime suspend across system sleep
+acdb0576e4e30b5c430a96a24c8a711783ee98b2	80fa010a0333aaa9e9baddd188c301a783651330	review		soundwire: qcom: force runtime suspend across system sleep
+7cf85c37432e487a9bfb10f5c9d492a83db13067	ca65c45641361947bd984d7f46d84d5f1afba793	review		ASoC: qcom: sc8280xp: release the SEC TDM clock across system suspend
+786da07483fcdcd349b136fabfd6a53d96b895de	877f9b0ae59960fa6d2fc6d0e0d70a0a078c0924	review		remoteproc: qcom: pas: manage the SM8750 SoCCP
+93142562da5c4c3688744a3df4e92326783465a2	9542829740006a0bd0f7021eb53de7ca9cc7595a	review		arm64: dts: qcom: sm8750: add the SoCCP
+361f3895988f1a7b06224a4729ce2a51aa183c4b	aa2d85fa9c504c27ec91437449d8cd751ec2d007	review		PCI: qcom: add a diagnostic WCN full-power-off path for s2idle
+faa56ee342901a891d0ea779f1d81bfb238f6e46	d560fc0aae5dbd9c037d68de44d00bf0f895ad8d	review		PCI: qcom: log the diagnostic WCN full-off path
+c734b96719e176d378dfad57ebc263c6b5f28fd2	cc3dac94eae141ad38af16c1c37eee62b8aa61c4	review		PCI: qcom: override the WCN CESTA power control across s2idle
+191c922fca1b7c0ec90679ef7dd5e5156b48b4dd	05158e7d53bd2d0b68358318ff8f3605db4b5b50	review		soc: qcom: hand the SM8750 MDSS to the display sequencer at suspend
+c3f7cc5b1b1d323315d84ace3e4f73b5a5e710f0	5d1449c2072b0dea84da226a1e52303fdec29090	review		arm64: dts: qcom: sm8750: describe the display sequencer handoff
+e023713edf244b579af2e2b4ff91cc6e22dc99aa	ecae9c56e7d5fd71363d012c812b4747b04020d8	review		soc: qcom: sm8750-disp-cesta: log every handoff step behind a knob
+57db6c641efb067813ef211d3e1cc8fc93d8f35e	ca7a1faa47d512c58bc87a1886fdef1f62d7ec9a	review		power: supply: sc8547a: run the attach poller on a freezable workqueue
+1d81aad3cf721691016e78c7b44ad7816c10af24	2df21cb34afe0846ee965c1997ba9457cd2e3470	review		usb: typec: ucsi: glink: Wake up the system on connector changes
+5f9ae78f23e84768aa8b644a5ddb83ae680a5a47	5d1d2ce0de57ce3256e3cbbdcf295e45688f4612	review		power: supply: qcom_battmgr: Allow charger changes to wake up the system
+989d5ed9fb9eb43a1e451f1b2b866d4839edc408	091475e7ed68f0b5eba26f464c6109f8c9820674	review		soc: qcom: pmic_glink: Hold back notifications over system sleep
+c17d069c74305d1d3a2384d0fa87860cbb7effdb	af3c0961797fde026920fe738d514645852ee4a4	review		soc: qcom: pmic_glink: Report wakeup events on behalf of clients
+04368f5506f8bc14900b9684ef264c4e0246d0c2	a7ac451de8ee22745b1de8470bdf4222d890d6b8	review		FROMLIST: usb: dwc3: tell xHCI that it lost its state when the core is powered off
+f599c88292f2c654b6aaf24c53991cdae658fc72	62c14c25609e44edb084d51005cfea9d6b48d5e1	review		cpuidle: psci: start OSI CPU domains power-unknown at their deepest state
+6dc0c703531828ab23b79d2c57488dd89fada6b7	83e2d885d110c43a260ef52f160970ce57642f12	review		PCI: qcom: register the WCN L1SS bus notifier once
+a826c28a5ad30770097d1df2f094c35c1fde728e	792ec09baa4913fb3a3a45efd7cac59c71d01028	review		ASoC: qcom: sc8280xp: wire up system sleep PM
+cd6dc509f0b844db3590b674d4808bf8db5ff722	59ffe44cc810317819435d501fc4a6f1d523e921	review		pinctrl: qcom: sm8650-lpass-lpi: force runtime suspend across system sleep
+1b50a682dc1eafce3ee6869436d32779cfc6a157	d96ce956101918a92ac2f40293a6e9f05e186611	review		soc: qcom: smp2p: reset inbound state only on restart
+db49a6b5ae5db9ffb31b8ad2f428ea93f90ca6d0	a1c508f99e93e2e7b5a59b611b59027576886c2f	review		mailbox: qcom-ipcc: mask the summary IRQ for suspend-to-RAM
+450c305c8a9c37553fb56c33a46b21ce4b4b0064	84de72938973e04284c3e42520b282371565bfc3	shared	1424a0dd474cf6c6b4d8277fb038e3ea8e9897aa	thermal: qcom: tsens: mask lower-threshold IRQs across suspend
+51cb049bab8a0ff137fab4ce698df6182b531aa6	51860497f2caa4946db9d2937ec4c0a06c638988	review		tty: serial: qcom-geni: mask non-console IRQ across system suspend
+ab2cd8fd2b513d0e0dde74ddc1865282d1f33530	11d7c4526fbf98302848191d0d792a3bd345f641	review		scsi: ufs: core: fast-abort unsupported queries, disable rejected timestamps
+94fe09c3ef20c85f5eec084c209776f92a11c971	ce9b0d91c7903c3e4c39b901858f5a804f8f8ce9	review		ASoC: qdsp6: release AudioReach graphs across system suspend
+4a125b98394c0e038072b0bdb9dcefa727cda3ba	dc181c7022710b6acc0f202a0c6662093990ede6	review		arm64: dts: qcom: erhai: idle the codec rails in LPM during system sleep
+ece15c326bf827a9851aef8dea4ca8fdb8529560	309587cf398c803e9fe03bbff074c44a8b2710ba	review		power: supply: qcom_battmgr: expose the charge current limit
+1f58861c10065fb3b0d5b5dc3738c320857d8701	dfc8925a01236384cf21e93483f4185aedcb3ef0	review		usb: dwc3: host: let Qualcomm glue skip HCD PHY management
+ae5b79dfd175f2aac2ce6aeec972bf29a97a0964	eb851395bee7e433021ed28bc1a033c843b2edf3	review		phy: qcom-qmp-combo: drop the COM keep-alive across system sleep
+1bed9cca1339dcc44c882e69a8e91cb0561101ff	4ddab7b70d3eea192a05674aac16723cae7c2468	review		clk: runtime trigger for clk_disable_unused, plus CONFIG_PM_DEBUG
+15255b16413509ab3ca3181ad1110b763a9e7207	d8b4dda9b0d893d7e89edc4be4622c6a988cb6a0	review		clk: make the runtime unused-clock walk skip suspended providers
+2ed689f10eecdd5f6c8b4247e113213e75f80053	16f1910770f33d9ddb09c751d1dbc6e6cee80f08	review		config: do not ship the PM debug options

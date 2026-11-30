@@ -1,0 +1,26 @@
+# Arch Erhai
+
+Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). The target uses Mu-Silicium UEFI, rEFInd and ARM64 UKIs alongside Android, with Denial and SDDM. Use the hardware support from yzddmr6's Ubuntu project and the UEFI reference from TheMojoMan's Omarchy project.
+
+## Repositories and scope
+
+- Put integration changes on `shaklow/arch-erhai:arch-erhai`. The fork's default branch contains the upstream Omarchy tree.
+- The kernel candidate is `shaklow/linux-erhai:erhai/arch-7.2.15`. Keep upstream histories distinct. Start with the exact commits and stable bases in `sources.lock`.
+- The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
+- Keep device packages independent of the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
+- Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Keep experimental UKIs in build output. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
+
+## Build and test
+
+- Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
+- Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
+- Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
+- Build the Ubuntu candidate with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
+- Record the exact command and outcome for each claimed verification. Distinguish source inspection, compilation, package assembly and physical-device results. Report the runner failure when a check is blocked.
+
+## Handoff
+
+1. Build and archive the minimal rootfs and Ubuntu kernel using the CI workflows. Keep a package manifest with each rootfs.
+2. Validate UKI assembly with the Ubuntu kernel and inspect its PE sections. Use the Omarchy package and the same rootfs as the later A/B boot reference. Keep both DTBs separate.
+3. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
+4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.
