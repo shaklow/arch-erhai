@@ -24,11 +24,14 @@ sha256sums=(
 )
 
 prepare() {
-  patch --batch --fuzz=0 -p1 -i "$srcdir/0001-stop-following-a-disconnected-lid-switch.patch"
+  # makepkg stages the downloaded script as a symlink in srcdir.
+  install -m644 "$srcdir/erhai-cover.py" "$srcdir/erhai-cover-arch.py"
+  patch --batch --fuzz=0 "$srcdir/erhai-cover-arch.py" \
+    "$srcdir/0001-stop-following-a-disconnected-lid-switch.patch"
 }
 
 package() {
-  install -Dm755 "$srcdir/erhai-cover.py" "$pkgdir/usr/bin/erhai-cover"
+  install -Dm755 "$srcdir/erhai-cover-arch.py" "$pkgdir/usr/bin/erhai-cover"
   install -Dm644 "$srcdir/erhai-cover.service" "$pkgdir/usr/lib/systemd/system/erhai-cover.service"
   sed -i 's,/usr/sbin/erhai-cover,/usr/bin/erhai-cover,g' \
     "$pkgdir/usr/lib/systemd/system/erhai-cover.service"
