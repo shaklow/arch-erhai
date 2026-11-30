@@ -7,6 +7,8 @@ on:
       - .github/workflows/package-kernel.yml
       - scripts/fetch-alarm-bootstrap.sh
       - scripts/build-packages.sh
+      - boot/uki/**
+      - packages/erhai-boot/**
       - packages/linux-erhai/**
   workflow_dispatch:
 
@@ -62,12 +64,39 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot python
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
               ERHAI_KERNEL_DIST=/work/build/kernel-input \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/kernel-packages linux-erhai
+            chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/build/hook-packages
+            chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/bash \
+              /work/scripts/build-packages.sh /work/build/hook-packages erhai-boot
+            shopt -s nullglob
+            release=$(tar --zstd -xOf "$work/build/kernel-input/ubuntu-kernel-arm64.tar.zst" ./kernelrelease)
+            test -n "$release"
+            kernel_packages=()
+            for archive in "$work"/dist/kernel-packages/*.pkg.tar.*; do
+              kernel_packages+=("/work/dist/kernel-packages/${archive##*/}")
+            done
+            boot_packages=("$work"/build/hook-packages/erhai-boot-*.pkg.tar.*)
+            test "${#boot_packages[@]}" -eq 1
+            chroot "$root" /usr/bin/pacman -U --noconfirm --nodeps \
+              "/work/build/hook-packages/${boot_packages[0]##*/}"
+            chroot "$root" /usr/bin/pacman -U --noconfirm --nodeps "${kernel_packages[@]}"
+            test -s "$root/usr/lib/modules/$release/build/Module.symvers"
+            test -s "$root/usr/lib/erhai/kernels/$release/modules.sha256"
+            touch "$root/boot/arch-erhai-$release.efi"
+            if chroot "$root" /usr/bin/pacman -Rdd --noconfirm "linux-erhai-$release" > "$work/build/retain.log" 2>&1; then
+              echo "pacman removed a kernel with a visible UKI"
+              exit 1
+            fi
+            if ! grep -F "kernel $release has a visible UKI" "$work/build/retain.log"; then
+              cat "$work/build/retain.log"
+              exit 1
+            fi
+            chroot "$root" /usr/bin/pacman -Q "linux-erhai-$release" "linux-erhai-headers-$release"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist/kernel-packages
           shopt -s nullglob
