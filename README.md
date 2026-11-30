@@ -8,7 +8,7 @@ The native ARM64 workflow builds the minimal rootfs, rebuilds it from the export
 
 The kernel workflow exports the Image, device tree, modules and matching external-module headers. The packaging workflow builds the release-specific pacman packages and verifies that pacman protects the kernel while its UKI is visible. [Kernel and headers](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) · [Kernel packages](https://github.com/shaklow/arch-erhai/actions/runs/46395287504)
 
-The ARM64 Mesa test packages at `1:26.3.1-3.1` passed a pacman upgrade and software EGL and Vulkan checks. The artifact contains the four related packages and their SHA-256 checksums. [Mesa packages](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Build details](docs/mesa-audit.md#arm64-test-build)
+The ARM64 Mesa baseline at `1:26.3.1-3.1` and the A8xx runtime-unroll candidate at `1:26.3.1-3.2` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [A8xx candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Build details](docs/mesa-audit.md)
 
 ## Build the minimal root filesystem
 
