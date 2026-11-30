@@ -11,7 +11,7 @@ The Arch Linux ARM mirror listed Mesa and vulkan-freedreno `1:26.3.1-3` for aarc
 | Turnip A8xx runtime loop unrolling | Fails | Fails | The patch needs rework around IR3 NIR lowering and register allocation. |
 | Turnip exact-width read-only SSBO loads | Fails | Fails | The patch needs rework around Vulkan device and shader state. |
 
-The two forward-applying fixes also pass a combined `git apply --check` on the pristine source tree. Compare the installed Arch package's build recipe before choosing patches for a test package. Playback, rendering and suspend acceptance require an OPD2413 baseline with the stock Arch packages.
+The two forward-applying fixes pass a combined `git apply --check` with the Arch Linux ARM Panfrost patch on the pristine source tree. The Arch Linux ARM Build System key `68B3537F39A313B3E574D06777193F152BDBE6A6` verified both aarch64 packages at `1:26.3.1-3`. Their `.BUILDINFO` records share the PKGBUILD hash `aeb336668b0ebe7108590195a51774d557f8d552af9efa5409765bb252941b33`. The public recipe at the corresponding version commit has hash `15eb01a3f0c70e50f2951e26f758f81411ec3ca1c56f861aceae0b3c7112599f` and declares `arch=(x86_64)`. Use it as the starting point for an aarch64 test recipe and account for the build differences before replacing distro packages. Playback, rendering and suspend acceptance require an OPD2413 baseline with the stock Arch packages. [Arch Linux ARM recipe](https://github.com/archlinuxarm/PKGBUILDs/tree/5e261bb0fa365b81951ef8880e9dbf5b1285fcf5/extra/mesa)
 
 ```sh
 cd mesa-26.3.1
