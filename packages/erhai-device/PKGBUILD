@@ -1,0 +1,57 @@
+pkgname=erhai-device
+pkgver=0.7.0
+pkgrel=1
+pkgdesc='OnePlus Pad 2 Pro system and radio integration'
+arch=('any')
+url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
+license=('GPL-2.0-only')
+options=(!strip !debug)
+depends=('bluez' 'networkmanager' 'python' 'systemd')
+
+_pin=9482a3ddf853f59e39ba28c90ef1144ff3fe0687
+_raw="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$_pin"
+_base="$_raw/packaging/erhai-device-support/tree"
+_paths=(
+  'usr/sbin/erhai-bt-address'
+  'usr/sbin/erhai-wifi-address'
+  'usr/lib/systemd/system/erhai-bt-address-generate.service'
+  'usr/lib/systemd/system/erhai-bt-address.service'
+  'usr/lib/systemd/system/erhai-wifi-address-generate.service'
+  'usr/lib/systemd/system/erhai-chassis.service'
+  'usr/lib/udev/rules.d/81-erhai-wifi-address.rules'
+  'usr/lib/NetworkManager/conf.d/90-erhai-wifi-mac.conf'
+)
+source=()
+for _path in "${_paths[@]}"; do
+  source+=("${_path##*/}::$_base/$_path")
+done
+source+=("LICENSE::$_raw/LICENSE" "NOTICE::$_raw/NOTICE")
+sha256sums=(
+  '95915153c14343aa88ad2948dc0fbfafd571d7ea4a7132e51804594b51b6a100'
+  '09c94a4465e0116a379f0ec8ea5958ee570c964d1cf9c10b84f454ddee315680'
+  'e15cc91828449974caefee5fecf54f2474083613c58b3ccf5ca0abf55f7a5e14'
+  '3d34d3639898bc03cfe4034fd68a922631a065fb327d5391ea944c8470c47e70'
+  '410a236f5ae3161f29218c0e44545d66031fec82c8f0212fc87cb7c2e875e9b2'
+  'd2963e1fa394e34639c605c8722c878db832e0578dd42382fc2bfeb6feca0db8'
+  '77f435202c95dee2539c999f74a262c226c2076a38ceb2c19ac0533c3e64b98d'
+  'f0f085ea7c618f403b9974d206a3b4ecbda0ea7a75999ece2a3d136e8a9afa12'
+  '8780e78a1a737e127f25a65f6d95269bffd36158dc261114de7859b490bfc5aa'
+  '7af9983b80f5dcaac7eece1e979e05b509e0420f25413b5efadf699fcfa58a44'
+)
+
+package() {
+  local path target mode
+  for path in "${_paths[@]}"; do
+    target="$pkgdir/${path/#usr\/sbin\//usr/bin/}"
+    case $target in
+      "$pkgdir"/usr/bin/*) mode=0755 ;;
+      *) mode=0644 ;;
+    esac
+    install -Dm "$mode" "$srcdir/${path##*/}" "$target"
+    if [[ $mode == 0644 ]]; then
+      sed -i 's,/usr/sbin/erhai-,/usr/bin/erhai-,g' "$target"
+    fi
+  done
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}
