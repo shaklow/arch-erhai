@@ -8,6 +8,7 @@ on:
       - scripts/fetch-alarm-bootstrap.sh
       - scripts/stage-mesa.sh
       - scripts/verify-mesa.py
+      - patches/mesa/**
       - sources.lock
   workflow_dispatch:
 
@@ -23,7 +24,7 @@ jobs:
       - name: Verify and stage the packages' sources
         run: |
           mkdir -p build dist
-          scripts/stage-mesa.sh build/mesa
+          scripts/stage-mesa.sh --a8xx-runtime-unroll build/mesa
           scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
       - name: Build the ARM64 package set and test a pacman upgrade
         run: |
@@ -91,11 +92,11 @@ jobs:
             cd dist/mesa-packages
             sha256sum -- *.pkg.tar.* > SHA256SUMS
             # Keep pacman's epoch in the filenames inside the downloadable archive.
-            tar -cf ../erhai-mesa-arm64-test-packages.tar -- SHA256SUMS *.pkg.tar.*
+            tar -cf ../erhai-mesa-a8xx-runtime-unroll-test-packages.tar -- SHA256SUMS *.pkg.tar.*
           )
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: erhai-mesa-arm64-test-packages
-          path: dist/erhai-mesa-arm64-test-packages.tar
+          name: erhai-mesa-a8xx-runtime-unroll-test-packages
+          path: dist/erhai-mesa-a8xx-runtime-unroll-test-packages.tar
           compression-level: 0
           if-no-files-found: error

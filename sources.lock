@@ -70,6 +70,11 @@
     "patches": {
       "0002-freedreno-a6xx-thread-safe-tex-seqno-allocator.patch": "20894ab355ed33388b45a3b82ed3677be4bf20b3c63ba4f191defdb85fd3c479",
       "0003-mesa-publish-initialized-shared-context.patch": "97832f831150004baf4ff9035093c3fa3dee069d84cb15e6bf439e9c1f42d5f3"
+    },
+    "a8xx_runtime_unroll": {
+      "test_pkgrel": "3.2",
+      "patch": "0004-turnip-a8xx-runtime-unroll.patch",
+      "sha256": "32b38ab04c54bb36b4125c88adc8b9556f4e701deba9cbb24e3add43a23d0170"
     }
   },
   "denial": {

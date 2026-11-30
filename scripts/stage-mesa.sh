@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+runtime_unroll=0
+if [[ ${1:-} == --a8xx-runtime-unroll ]]; then
+    runtime_unroll=1
+    shift
+fi
 if [[ $# != 1 ]]; then
-    echo "Usage: $0 NEW_RECIPE_DIRECTORY" >&2
+    echo "Usage: $0 [--a8xx-runtime-unroll] NEW_RECIPE_DIRECTORY" >&2
     exit 2
 fi
 
-lock=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/sources.lock
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+lock=$project/sources.lock
 destination=$(realpath -m -- "$1")
 if [[ -e $destination || -L $destination ]]; then
     echo "Choose a new recipe directory." >&2
@@ -20,6 +26,9 @@ archive_hash=$(jq -er .arch_mesa.archive_sha256 "$lock")
 recipe_hash=$(jq -er .arch_mesa.pkgbuild_sha256 "$lock")
 ubuntu_commit=$(jq -er .ubuntu_device.commit "$lock")
 release=$(jq -er .arch_mesa.test_pkgrel "$lock")
+if (( runtime_unroll )); then
+    release=$(jq -er .arch_mesa.a8xx_runtime_unroll.test_pkgrel "$lock")
+fi
 curl -fsSL --retry 3 "https://codeload.github.com/archlinuxarm/PKGBUILDs/tar.gz/$commit" \
     -o "$work/arch-recipes.tar.gz"
 printf '%s  %s\n' "$archive_hash" "$work/arch-recipes.tar.gz" | sha256sum --check --strict
@@ -39,15 +48,40 @@ pkgname=(mesa vulkan-freedreno vulkan-swrast vulkan-mesa-implicit-layers)
 options+=(!debug)
 EOF
 
-patches=$(jq -er '.arch_mesa.patches | to_entries[] | [.key,.value] | @tsv' "$lock")
-while IFS=$'\t' read -r patch hash; do
-    url="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$ubuntu_commit/packaging/mesa/patches/$patch"
-    curl -fsSL --retry 3 "$url" -o "$patch"
+append_patch() {
+    local patch=$1 hash=$2 b2_hash
     printf '%s  %s\n' "$hash" "$patch" | sha256sum --check --strict
     b2_hash=$(b2sum "$patch")
     printf 'source+=(%q)\nsha256sums+=(%q)\nb2sums+=(%q)\n' \
         "$patch" "$hash" "${b2_hash%% *}" >> PKGBUILD
+}
+
+patches=$(jq -er '.arch_mesa.patches | to_entries[] | [.key,.value] | @tsv' "$lock")
+while IFS=$'\t' read -r patch hash; do
+    url="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$ubuntu_commit/packaging/mesa/patches/$patch"
+    curl -fsSL --retry 3 "$url" -o "$patch"
+    append_patch "$patch" "$hash"
 done <<< "$patches"
+
+if (( runtime_unroll )); then
+    patch=$(jq -er .arch_mesa.a8xx_runtime_unroll.patch "$lock")
+    hash=$(jq -er .arch_mesa.a8xx_runtime_unroll.sha256 "$lock")
+    cp -- "$project/patches/mesa/$patch" "$patch"
+    append_patch "$patch" "$hash"
+
+    sed -i '/^build() {$/a\  _test_runtime_unroll' PKGBUILD
+    cat >> PKGBUILD <<'EOF'
+
+_test_runtime_unroll() {
+  arch-meson mesa-$_pkgver build-nir-tests \
+    -Dbuild-tests=true -Db_ndebug=false -Dplatforms=[] \
+    -Dgallium-drivers=softpipe -Dvulkan-drivers=[] \
+    -Dglx=disabled -Degl=disabled -Dllvm=disabled
+  GTEST_FILTER='nir_runtime_unroll_test.*:nir_loop_unroll_test.*' \
+    meson test -C build-nir-tests --print-errorlogs --verbose nir_tests
+}
+EOF
+fi
 bash -n PKGBUILD
 cd "$work"
 mv -T --no-clobber -- mesa "$destination"
