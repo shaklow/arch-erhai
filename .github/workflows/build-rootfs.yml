@@ -46,6 +46,7 @@ jobs:
           sudo unshare --mount --propagation private bash -eu -c '
             root=$1
             work=$2
+            mount --bind "$root" "$root"
             mount -t proc proc "$root/proc"
             mount --rbind /dev "$root/dev"
             mount --rbind /sys "$root/sys"
