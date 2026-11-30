@@ -73,7 +73,7 @@ if (( runtime_unroll )); then
     cat >> PKGBUILD <<'EOF'
 
 _test_runtime_unroll() {
-  arch-meson mesa-$_pkgver build-nir-tests \
+  meson setup build-nir-tests "mesa-$_pkgver" --buildtype=release \
     -Dbuild-tests=true -Db_ndebug=false -Dplatforms=[] \
     -Dgallium-drivers=softpipe -Dvulkan-drivers=[] \
     -Dglx=disabled -Degl=disabled -Dllvm=disabled
