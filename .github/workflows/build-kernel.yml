@@ -14,14 +14,14 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install the cross toolchain
+      - name: Install the native toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex gcc-aarch64-linux-gnu libelf-dev libssl-dev kmod zstd
+          sudo apt-get install -y bc bison flex gcc libelf-dev libssl-dev kmod zstd
       - name: Check out the locked kernel revision
         run: |
           url=$(jq -r .ubuntu_kernel.repository sources.lock)
@@ -29,12 +29,22 @@ jobs:
           git init linux
           git -C linux fetch --depth=1 "$url" "$commit"
           git -C linux checkout --detach "$commit"
-      - name: Build kernel, DTB and modules
-        env:
-          CROSS_COMPILE: aarch64-linux-gnu-
+      - name: Build kernel, DTB, modules and external-module headers
         run: scripts/build-kernel.sh linux build/kernel
+      - name: Build an external module with the packaged headers
+        run: |
+          mkdir -p build/kernel-headers build/module-smoke
+          tar --zstd -xf build/kernel/ubuntu-kernel-headers-arm64.tar.zst -C build/kernel-headers
+          printf 'obj-m := erhai_check.o\n' > build/module-smoke/Makefile
+          printf '#include <linux/module.h>\nMODULE_LICENSE("GPL");\n' > build/module-smoke/erhai_check.c
+          make -C build/kernel-headers ARCH=arm64 M="$PWD/build/module-smoke" modules
+          test "$(modinfo -F vermagic build/module-smoke/erhai_check.ko | cut -d ' ' -f 1)" = \
+            "$(cat build/kernel-headers/kernelrelease)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ubuntu-erhai-kernel-arm64
-          path: build/kernel/ubuntu-kernel-arm64.tar.zst
+          path: |
+            build/kernel/ubuntu-kernel-arm64.tar.zst
+            build/kernel/ubuntu-kernel-headers-arm64.tar.zst
+            build/kernel/SHA256SUMS
           if-no-files-found: error

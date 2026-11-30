@@ -44,11 +44,27 @@ make "${args[@]}" -j"${JOBS:-$(nproc)}" Image qcom/sm8750-erhai.dtb modules
 release=$(make -s "${args[@]}" kernelrelease)
 stage=$(mktemp -d "$out/.artifacts.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-make "${args[@]}" INSTALL_MOD_PATH="$stage" modules_install
-rm -f -- "$stage/lib/modules/$release/build" "$stage/lib/modules/$release/source"
-install -m 0644 "$out/arch/arm64/boot/Image" "$stage/Image"
-install -m 0644 "$out/arch/arm64/boot/dts/qcom/sm8750-erhai.dtb" "$stage/sm8750-erhai.dtb"
-install -m 0644 "$out/.config" "$stage/config"
-printf '%s\n' "$release" > "$stage/kernelrelease"
-tar -C "$stage" -cf - . | zstd -q -T0 -o "$stage.tar.zst"
-mv -- "$stage.tar.zst" "$out/ubuntu-kernel-arm64.tar.zst"
+image=$stage/kernel
+headers=$stage/headers
+mkdir -p -- "$image" "$headers"
+make "${args[@]}" INSTALL_MOD_PATH="$image" modules_install
+rm -f -- "$image/lib/modules/$release/build" "$image/lib/modules/$release/source"
+install -m 0644 "$out/arch/arm64/boot/Image" "$image/Image"
+install -m 0644 "$out/arch/arm64/boot/dts/qcom/sm8750-erhai.dtb" "$image/sm8750-erhai.dtb"
+install -m 0644 "$out/.config" "$image/config"
+printf '%s\n' "$release" > "$image/kernelrelease"
+
+# Use Kbuild's module packaging helper so generated headers, symbols and
+# userspace build tools match this exact kernel configuration.
+ERHAI_HEADERS_DEST=$headers make "${args[@]}" run-command \
+    'KBUILD_RUN_COMMAND="$(srctree)/scripts/package/install-extmod-build" "$$ERHAI_HEADERS_DEST"'
+install -m 0644 "$out/.config" "$out/System.map" "$headers/"
+printf '%s\n' "$release" > "$headers/kernelrelease"
+
+tar -C "$image" -cf - . | zstd -q -T0 -o "$stage/ubuntu-kernel-arm64.tar.zst"
+tar -C "$headers" -cf - . | zstd -q -T0 -o "$stage/ubuntu-kernel-headers-arm64.tar.zst"
+(
+    cd -- "$stage"
+    sha256sum ubuntu-kernel{,-headers}-arm64.tar.zst > SHA256SUMS
+)
+mv -- "$stage"/ubuntu-kernel{,-headers}-arm64.tar.zst "$stage/SHA256SUMS" "$out/"
