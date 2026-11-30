@@ -27,7 +27,7 @@ For an offline ext4 image, run `sudo scripts/build-image.sh dist/arch-erhai-mini
 
 ## Denial desktop
 
-Use `--profile denial` to build the ARM64 desktop rootfs with Denial, SDDM and its touch keyboard. The desktop build can export the signed package set for a local replay and assemble a file-backed ext4 image for later provisioning. [Desktop build and provisioning](docs/desktop.md)
+Use `--profile denial` to build the ARM64 desktop rootfs with Denial, SDDM and its touch keyboard. The native workflow verified SDDM offscreen, replayed the signed package set and checked the file-backed ext4 image. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431542461) · [5 GiB ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431801864) · [Build and provisioning](docs/desktop.md)
 
 ## Development
 

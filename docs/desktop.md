@@ -2,6 +2,12 @@
 
 The `denial` profile adds Denial `0.6.12`, its matching Flutter engine, SDDM and its Qt virtual keyboard to the minimal ARM64 userspace. SDDM uses its Xorg greeter and lists Denial as a Wayland session. The profile also includes PipeWire, WirePlumber, the desktop portals, and Fcitx5 with the Chinese input add-ons. It uses Arch Linux ARM's Mesa, Freedreno and software Vulkan packages. Use this profile for desktop login checks before comparing the experimental Mesa builds. [Mesa candidates](mesa-audit.md)
 
+## Verified ARM64 artifacts
+
+The native run installed Denial `0.6.12-1`, its engine `1:0.6.12-1`, SDDM `0.21.0-7`, `erhai-sddm 0.1.0-2` and Mesa/Freedreno `1:26.3.1-3`. It exported 454 signed archives and replayed them with the same Erhai SDDM package. The two package manifests matched. Both builds verified ARM64 library linkage, Denial session discovery and per-user output state. In offscreen test mode SDDM created its login view and loaded the Qt6 virtual keyboard plugin. The SDDM package installs its vendor override after the distribution's `default.conf`. The 5 GiB ext4 image passed a read-only filesystem check. [ARM64 CI](https://github.com/shaklow/arch-erhai/actions/runs/46530016174)
+
+Unzip each artifact and run `sha256sum --check *.sha256` in the extracted directory. The rootfs artifact also includes the installed package manifest. The build inputs include the signed `package-bundle` and the project-built SDDM package in `local-packages`. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431542461) · [Ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431801864) · [Build inputs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431951503)
+
 ## Build and replay
 
 Use a native aarch64 Arch Linux ARM build host with `arch-install-scripts`, `base-devel`, Python, `jq`, `curl`, `zstd` and `e2fsprogs`. Build the greeter configuration as an unprivileged user, then run the rootfs and image builders as root.
