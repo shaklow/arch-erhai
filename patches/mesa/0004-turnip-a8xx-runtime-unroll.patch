@@ -17,21 +17,26 @@ Adapted to Mesa 26.3.1 for Arch Erhai. Run the compute pass after the
 existing vector shrink and before load/store vectorization. Retain the
 allocator's new hard limit alongside the per-loop occupancy cap.
 
+Derive the evaluation width in the CPU test harness from the unsized
+ALU operand types, as NIR constant folding does. This preserves 32-bit
+comparisons whose result is a 1-bit boolean. Check the explicit load
+addresses at the boundary where the original harness diverged.
+
 Ubuntu source commit: 9482a3ddf853f59e39ba28c90ef1144ff3fe0687
 Original patch SHA-256: 8fc207b72c8c86aeced2d23b9a4a954dfbbd6e52ebe2a37f98124e6e52e098e1
 
 ---
  src/compiler/nir/nir.h                       |   1 +
- src/compiler/nir/nir_opt_loop_unroll.c       | 261 +++++++++++++++++++++++++++
+ src/compiler/nir/nir_opt_loop_unroll.c       | 261 ++++++++++++++++++++++++++
  src/compiler/nir/nir_serialize.c             |   2 +
- src/compiler/nir/tests/loop_unroll_tests.cpp | 245 +++++++++++++++++++++++++
+ src/compiler/nir/tests/loop_unroll_tests.cpp | 265 +++++++++++++++++++++++++++
  src/freedreno/ir3/ir3_compiler_nir.c         |  11 +-
  src/freedreno/ir3/ir3_context.c              |   2 +-
  src/freedreno/ir3/ir3_nir.c                  |  26 +++
  src/freedreno/ir3/ir3_ra.c                   |  25 +++
  src/freedreno/ir3/ir3_rpt.c                  |  16 ++
  src/freedreno/ir3/ir3_sched.c                |  16 +-
- 10 files changed, 602 insertions(+), 3 deletions(-)
+ 10 files changed, 622 insertions(+), 3 deletions(-)
 diff --git a/src/compiler/nir/nir.h b/src/compiler/nir/nir.h
 index 5a908de99a08f2372eb4a1c5389ae42ba90db61e..4c556a2b6bc79adf85531745cde000f55e740412 100644
 --- a/src/compiler/nir/nir.h
@@ -334,10 +339,10 @@ index 2d8ef6c1be1951049fcfbbf987e8ed845c6eaaa2..a6b04247d84de4c51b9841003923511a
     read_cf_list(ctx, &loop->body);
     if (has_continue_construct) {
 diff --git a/src/compiler/nir/tests/loop_unroll_tests.cpp b/src/compiler/nir/tests/loop_unroll_tests.cpp
-index 28d1f333a7eb42cfb0dfce18ab7fdc14fc6ca312..bcd041a88ffcc8add6e312037464e29e9fb5e0bb 100644
+index 28d1f333a7eb42cfb0dfce18ab7fdc14fc6ca312..199e074e4a1647a290db6aca3f570a061b0167d5 100644
 --- a/src/compiler/nir/tests/loop_unroll_tests.cpp
 +++ b/src/compiler/nir/tests/loop_unroll_tests.cpp
-@@ -310,3 +310,248 @@ TEST_F(nir_loop_unroll_test, partial_unroll_oob_load_zero_init)
+@@ -310,3 +310,268 @@ TEST_F(nir_loop_unroll_test, partial_unroll_oob_load_zero_init)
     EXPECT_EQ(4, count_used_instr(nir_op_flt));
     EXPECT_EQ(1, count_unused_instr(nir_op_flt));
  }
@@ -435,13 +440,23 @@ index 28d1f333a7eb42cfb0dfce18ab7fdc14fc6ca312..bcd041a88ffcc8add6e312037464e29e
 +                  values[&lc->def][c] = lc->value[c];
 +            } else if (instr->type == nir_instr_type_alu) {
 +               auto *alu = nir_instr_as_alu(instr);
++               const nir_op_info &op = nir_op_infos[alu->op];
++               // A comparison returns a 1-bit bool, but evaluates its
++               // unsized operands at their actual width.
++               unsigned bit_size = nir_alu_type_get_type_size(op.output_type) ? 0 : alu->def.bit_size;
 +               value args[4] = {};
 +               nir_const_value *ptrs[4] = {args[0].data(), args[1].data(), args[2].data(), args[3].data()};
-+               for (unsigned a = 0; a < nir_op_infos[alu->op].num_inputs; a++)
-+                  for (unsigned c = 0; c < NIR_MAX_VEC_COMPONENTS; c++)
++               for (unsigned a = 0; a < op.num_inputs; a++) {
++                  if (!bit_size && !nir_alu_type_get_type_size(op.input_types[a]))
++                     bit_size = alu->src[a].src.ssa->bit_size;
++                  for (unsigned c = 0; c < nir_ssa_alu_instr_src_components(alu, a); c++)
 +                     args[a][c] = values.at(alu->src[a].src.ssa)[alu->src[a].swizzle[c]];
++               }
++               if (!bit_size)
++                  bit_size = alu->def.bit_size;
 +               nir_eval_const_opcode(alu->op, values[&alu->def].data(), nullptr,
-+                                     alu->def.num_components, alu->def.bit_size, ptrs, 0);
++                                     alu->def.num_components, bit_size, ptrs,
++                                     s->info.float_controls_execution_mode);
 +            } else if (instr->type == nir_instr_type_intrinsic) {
 +               auto *in = nir_instr_as_intrinsic(instr);
 +               if (in->intrinsic == nir_intrinsic_load_ubo) {
@@ -506,13 +521,23 @@ index 28d1f333a7eb42cfb0dfce18ab7fdc14fc6ca312..bcd041a88ffcc8add6e312037464e29e
 +         for (uint32_t count = 0; count <= 12; count++) {
 +            auto a = run(original, start, start + count);
 +            auto b = run(bld.shader, start, start + count);
-+            EXPECT_TRUE(a == b) << "start=" << start << " count=" << count;
++            EXPECT_EQ(a.reads, b.reads) << "start=" << start << " count=" << count;
++            EXPECT_EQ(a.sum, b.sum) << "start=" << start << " count=" << count;
 +         }
 +      EXPECT_TRUE(run(original, 5, 3) == run(bld.shader, 5, 3));
 +      ralloc_free(original);
 +   }
 +};
 +TEST_F(nir_runtime_unroll_test, signed_exclusive) { compare(false, false, false); }
++TEST_F(nir_runtime_unroll_test, signed_comparison_uses_operand_width)
++{
++   build();
++   const uint32_t start = 0x3fffffff, limit = 0x40000001;
++   const std::vector<uint64_t> reads{0xfffffffcu, 0};
++   EXPECT_EQ(run(bld.shader, start, limit).reads, reads);
++   ASSERT_TRUE(nir_opt_loop_unroll_runtime(bld.shader, 4, 64));
++   EXPECT_EQ(run(bld.shader, start, limit).reads, reads);
++}
 +TEST_F(nir_runtime_unroll_test, signed_inclusive) { compare(false, true, false); }
 +TEST_F(nir_runtime_unroll_test, unsigned_exclusive) { compare(true, false, false); }
 +TEST_F(nir_runtime_unroll_test, unsigned_inclusive) { compare(true, true, false); }

@@ -74,7 +74,7 @@
     "a8xx_runtime_unroll": {
       "test_pkgrel": "3.2",
       "patch": "0004-turnip-a8xx-runtime-unroll.patch",
-      "sha256": "32b38ab04c54bb36b4125c88adc8b9556f4e701deba9cbb24e3add43a23d0170"
+      "sha256": "1511c6cc5e015be924b7c9f38b35b43f32095552ce4002a9b298382c79e9fb00"
     }
   },
   "denial": {
