@@ -42,12 +42,12 @@ cmp "$root/etc/denial/outputs.conf" "$root$config"
 status=0
 arch-chroot "$root" /usr/bin/runuser -u nobody -- /usr/bin/env \
     HOME="$inside" XDG_RUNTIME_DIR="$inside" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-    QT_DEBUG_PLUGINS=1 /usr/bin/timeout --kill-after=2s 6s \
+    QT_FORCE_STDERR_LOGGING=1 QT_DEBUG_PLUGINS=1 /usr/bin/timeout --kill-after=2s 6s \
     /usr/bin/sddm-greeter-qt6 --test-mode --theme qrc:/theme > "$work/greeter.log" 2>&1 || status=$?
 if [[ $status != 124 ]] || ! grep -Eq 'libqtvirtualkeyboardplugin\.so.*loaded library' "$work/greeter.log" ||
    ! grep -Fq 'Adding view for' "$work/greeter.log" || grep -Fq 'Fallback to embedded theme' "$work/greeter.log"; then
     tail -120 "$work/greeter.log" >&2
-    echo "SDDM offscreen greeter did not load its login view and Qt virtual keyboard." >&2
+    printf 'SDDM offscreen greeter did not load its login view and Qt virtual keyboard (status %s).\n' "$status" >&2
     exit 1
 fi
 printf 'Verified Denial session discovery, default state, ARM64 linkage and the SDDM offscreen greeter.\n'

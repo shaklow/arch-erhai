@@ -74,6 +74,8 @@ jobs:
           scripts/verify-rootfs.py dist/rebuild/arch-erhai-denial-aarch64.tar.zst --profile denial
           cmp dist/arch-erhai-denial-aarch64.packages.txt dist/rebuild/arch-erhai-denial-aarch64.packages.txt
           (cd dist && sha256sum --check arch-erhai-denial-aarch64.sha256)
+          grep -E '^(denial|denial-flutter-engine|erhai-sddm|mesa|sddm|vulkan-freedreno) ' \
+            dist/arch-erhai-denial-aarch64.packages.txt
       - name: Build and verify the file-backed desktop image
         run: |
           image="$RUNNER_TEMP/arch-erhai-denial-aarch64.ext4"
@@ -81,8 +83,13 @@ jobs:
           sudo scripts/verify-image.sh "$image" --profile denial
           sudo chmod a+r "$image"
           zstd -T0 -q -o dist/arch-erhai-denial-aarch64.ext4.zst "$image"
-          (cd dist && sha256sum arch-erhai-denial-aarch64.ext4.zst > arch-erhai-denial-aarch64.ext4.sha256)
           tar -C dist -cf - package-bundle local-packages | zstd -T0 -q -o dist/arch-erhai-denial-build-inputs.tar.zst
+          (
+            cd dist
+            sha256sum arch-erhai-denial-aarch64.ext4.zst > arch-erhai-denial-aarch64.ext4.sha256
+            sha256sum arch-erhai-denial-build-inputs.tar.zst > arch-erhai-denial-build-inputs.sha256
+            cat arch-erhai-denial-aarch64.sha256 arch-erhai-denial-aarch64.ext4.sha256 arch-erhai-denial-build-inputs.sha256
+          )
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: arch-erhai-denial-aarch64
@@ -101,6 +108,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: arch-erhai-denial-build-inputs
-          path: dist/arch-erhai-denial-build-inputs.tar.zst
+          path: dist/arch-erhai-denial-build-inputs.*
           compression-level: 0
           if-no-files-found: error
