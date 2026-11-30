@@ -16,13 +16,12 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 - The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [full ARM64 CI run](https://github.com/shaklow/arch-erhai/actions/runs/46359458042) also rebuilt from the signed package closure, checked the ext4 image and built the four initial configuration packages.
 - Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
-- Build the Ubuntu candidate with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
+- The [Ubuntu candidate build](https://github.com/shaklow/arch-erhai/actions/runs/46357411604) completed with release `7.2.15-erhai-dev-arch-erhai`. The downloaded archive contains the ARM64 Image, the OPD2413 DTB and 1,256 modules. Build it with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
 - Record the exact command and outcome for each claimed verification. Distinguish source inspection, compilation, package assembly and physical-device results. Report the runner failure when a check is blocked.
 
 ## Handoff
 
-1. Verify the Ubuntu kernel artifact, Image, DTB and matching modules. Keep a package manifest with each rootfs.
-2. Validate UKI assembly with the Ubuntu kernel and inspect its PE sections. Use the Omarchy package and the same rootfs as the later A/B boot reference. Keep both DTBs separate.
-3. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
-4. Complete firmware and Mesa packaging, the update/rollback transaction and the complete Denial image profile before advertising an installable build.
-5. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.
+1. Validate UKI assembly with the Ubuntu kernel and inspect its PE sections. Use the Omarchy package and the same rootfs as the later A/B boot reference. Keep both DTBs separate.
+2. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
+3. Complete Mesa packaging, the update/rollback transaction and the complete Denial image profile before advertising an installable build.
+4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.

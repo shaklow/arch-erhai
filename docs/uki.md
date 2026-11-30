@@ -8,8 +8,7 @@ Generate artifacts in an empty build directory on an aarch64 Arch Linux ARM host
 mkdir -p build/uki/ubuntu
 tar --zstd -xf build/kernel/ubuntu-kernel-arm64.tar.zst -C build/uki/ubuntu
 candidate=$(realpath build/uki/ubuntu)
-mkinitcpio -c boot/uki/mkinitcpio.conf -r "$candidate" \
-  -k "$(cat "$candidate/kernelrelease")" -g build/uki/initramfs-erhai.img
+boot/uki/build-initramfs.sh "$candidate" build/uki/initramfs-erhai.img
 printf 'root=PARTUUID=%s rootwait rw rootfstype=ext4 mem_sleep_default=s2idle\n' \
   "$ERHAI_ROOT_PARTUUID" > build/uki/cmdline
 boot/uki/build-uki.sh /usr/lib/systemd/boot/efi/linuxaa64.efi.stub \
@@ -19,6 +18,8 @@ ukify inspect build/uki/arch-erhai-ubuntu.efi
 ```
 
 Confirm the kernel, DTB, initrd and command-line sections in the AA64 PE. Use a small separate test ESP directory for packaging and inspect the files before any device work. The standalone UKI builder creates a new file only and leaves firmware and ESP writes to a separate device workflow. Keep the Omarchy baseline’s direct-boot behavior. Its package notes report slower boot and panel trouble in an earlier initrd trial. If both candidates need an initrd or an ext4 root filesystem differs from the upstream Btrfs setup, record that variation in the A/B results. The Omarchy 4.5.0 ESP contains rEFInd 0.14.2, AndroidBootPkg and the filesystem drivers. Its configuration scans root volumes for UKIs in `/boot`. Keep that layout for the initial comparison and verify that the Chinese firmware exposes both volumes to rEFInd. The 300 MiB ESP in the reference image uses 4 KiB sectors. Its size was chosen to satisfy FAT32 cluster-count requirements. Plan ESP capacity separately if UKIs are ever moved there.
+
+For a device test, include early probe firmware in the initramfs from the locally verified firmware package. The pinned Ubuntu build explicitly includes the Novatek touch firmware, Adreno firmware, WCN7860 files, ADSP PIL segments and SoCCP firmware. The generic initramfs build can be inspected without those vendor binaries.
 
 Compare each DTS's reserved-memory regions and chosen node, and check whether UEFI publishes a device tree. systemd-stub can install the embedded DTB in the UEFI configuration table. On target, check which DTB Linux actually uses, how reserved memory is reported, and whether its firmware files match. The two upstream DTBs must remain paired with their own kernels.
 
