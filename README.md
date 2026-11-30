@@ -2,6 +2,10 @@
 
 Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch contains the initial source audit and build integration. The device boot path, Android coexistence and desktop setup still require acceptance testing.
 
+## CI artifacts
+
+The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds the four device configuration packages. The rootfs and package set are downloadable from the [verified workflow run](https://github.com/shaklow/arch-erhai/actions/runs/46359458042).
+
 ## Build the minimal root filesystem
 
 On an aarch64 Arch Linux ARM build host with `arch-install-scripts`, Python 3, GNU tar and zstd, initialize the Arch Linux ARM package keyring and run:
