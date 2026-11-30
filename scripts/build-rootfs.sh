@@ -2,11 +2,43 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 OUTPUT_DIRECTORY [--package-dir DIRECTORY | --export-packages]" >&2
+    echo "Usage: $0 OUTPUT_DIRECTORY [--profile denial --sddm-package ARCHIVE] [--package-dir DIRECTORY | --export-packages]" >&2
     exit 2
 }
 
-[[ $# == 1 || ($# == 2 && $2 == --export-packages) || ($# == 3 && $2 == --package-dir) ]] || usage
+[[ $# -ge 1 ]] || usage
+output=$1
+shift
+profile=minimal
+sddm_package=
+package_dir=
+export_packages=false
+while (( $# )); do
+    case $1 in
+        --profile)
+            [[ $# -ge 2 && $2 =~ ^(minimal|denial)$ ]] || usage
+            profile=$2
+            shift 2
+            ;;
+        --sddm-package)
+            [[ $# -ge 2 && -n $2 ]] || usage
+            sddm_package=$2
+            shift 2
+            ;;
+        --package-dir)
+            [[ $# -ge 2 && -n $2 ]] || usage
+            package_dir=$2
+            shift 2
+            ;;
+        --export-packages)
+            export_packages=true
+            shift
+            ;;
+        *) usage ;;
+    esac
+done
+[[ -z $package_dir || $export_packages == false ]] || usage
+[[ ($profile == denial && -f $sddm_package) || ($profile == minimal && -z $sddm_package) ]] || usage
 if [[ $(uname -m) != aarch64 || $EUID != 0 ]]; then
     echo "Run as root on an aarch64 Arch Linux ARM build host." >&2
     exit 1
@@ -16,9 +48,9 @@ for tool in pacstrap pacman pacman-key systemctl tar zstd; do
 done
 
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-mkdir -p -- "$1"
-output=$(realpath -- "$1")
-if [[ ${2-} == --export-packages && -e $output/package-bundle ]]; then
+mkdir -p -- "$output"
+output=$(realpath -- "$output")
+if $export_packages && [[ -e $output/package-bundle ]]; then
     echo "Use an output directory without an existing package-bundle." >&2
     exit 1
 fi
@@ -37,16 +69,35 @@ mirror=${ARCH_ERHAI_MIRROR:-https://mi.us.mirror.archlinuxarm.org}
 [[ $mirror =~ ^https://[a-zA-Z0-9./:-]+$ ]] || usage
 
 mapfile -t packages < "$project/profiles/minimal/packages.list"
+keyring=/etc/pacman.d/gnupg/
+if [[ $profile == denial ]]; then
+    sddm_package=$(realpath -e -- "$sddm_package")
+    keyring=$work/gnupg
+    install -d -m 0700 "$keyring"
+    if [[ -n $package_dir ]]; then
+        denial_dir=$(realpath -e -- "$package_dir")
+        "$project/scripts/fetch-denial-packages.sh" --verify "$denial_dir"
+    else
+        denial_dir=$work/denial
+        "$project/scripts/fetch-denial-packages.sh" "$denial_dir"
+    fi
+    pacman-key --gpgdir "$keyring" --init
+    pacman-key --gpgdir "$keyring" --populate archlinuxarm
+    pacman-key --gpgdir "$keyring" --add "$denial_dir/denial-repo-key.asc"
+    pacman-key --gpgdir "$keyring" --lsign-key "$(jq -er .denial.repo_key_fingerprint "$project/sources.lock")"
+    mapfile -t desktop_packages < "$project/profiles/denial/packages.list"
+    packages+=("${desktop_packages[@]}")
+fi
 cat > "$work/pacman.conf" <<PACMAN
 [options]
 Architecture = aarch64
-GPGDir = /etc/pacman.d/gnupg/
+GPGDir = $keyring
 SigLevel = Required DatabaseOptional
 LocalFileSigLevel = Required
 PACMAN
 
-if [[ $# == 3 ]]; then
-    package_dir=$(realpath -- "$3")
+if [[ -n $package_dir ]]; then
+    package_dir=$(realpath -e -- "$package_dir")
     shopt -s nullglob
     archives=("$package_dir"/*.pkg.tar.zst "$package_dir"/*.pkg.tar.xz)
     if (( ${#archives[@]} == 0 )); then
@@ -61,13 +112,33 @@ if [[ $# == 3 ]]; then
     fi
     pacstrap -GMU -C "$work/pacman.conf" "$root" "${archives[@]}"
 else
+    if [[ $profile == denial ]]; then
+        repo-add --include-sigs "$denial_dir/denial.db.tar.gz" "$denial_dir"/*.pkg.tar.zst
+        denial_url=$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).as_uri())' "$denial_dir")
+        printf '\n[denial]\nServer = %s\n' "$denial_url" >> "$work/pacman.conf"
+    fi
     for repo in core extra alarm aur; do
         printf '\n[%s]\nServer = %s/$arch/$repo\n' "$repo" "$mirror" >> "$work/pacman.conf"
     done
     pacstrap -GM -C "$work/pacman.conf" "$root" "${packages[@]}"
-    if [[ ${2-} == --export-packages ]]; then
+    if $export_packages; then
         "$project/scripts/export-rootfs-packages.py" "$root" "$work/package-bundle"
+        if [[ $profile == denial ]]; then
+            cp -- "$denial_dir/denial-repo-key.asc" "$work/package-bundle/"
+        fi
     fi
+fi
+
+if [[ $profile == denial ]]; then
+    # Only the project-built SDDM config uses this local transaction.
+    # The distro and pinned Denial packages use the signed transaction above.
+    printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Never\n' > "$work/local.conf"
+    [[ $(pacman --config "$work/local.conf" -Qp --queryformat '%n' -- "$sddm_package") == erhai-sddm ]] || usage
+    pacman --config "$work/local.conf" --root "$root" -U --noconfirm -- "$sddm_package"
+    packages+=(erhai-sddm)
+    systemctl --root="$root" enable sddm.service
+    systemctl --root="$root" set-default graphical.target
+    "$project/scripts/verify-desktop.sh" "$root"
 fi
 
 for package in "${packages[@]}"; do
@@ -88,7 +159,7 @@ rm -f -- "$root/var/log/pacman.log"
 mkdir -p -- "$root/var/lib/pacman/sync"
 find "$root/var/cache/pacman/pkg" "$root/var/lib/pacman/sync" -mindepth 1 -maxdepth 1 -type f -delete
 
-name=arch-erhai-minimal-aarch64
+name=arch-erhai-$profile-aarch64
 tar --directory="$root" --sort=name --numeric-owner --acls --xattrs \
     --xattrs-include='*' --format=pax --pax-option=delete=atime,delete=ctime \
     -cf - . | zstd -q -T0 -o "$work/$name.tar.zst"

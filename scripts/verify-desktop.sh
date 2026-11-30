@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 1 || $EUID != 0 || ! -d $1 ]]; then
+    echo "Usage as root: $0 DENIAL_ROOT_DIRECTORY" >&2
+    exit 2
+fi
+root=$(realpath -e -- "$1")
+
+[[ $(systemctl --root="$root" get-default) == graphical.target ]]
+systemctl --root="$root" is-enabled sddm.service
+grep -Fx 'Exec=/usr/bin/denial-session' "$root/usr/share/wayland-sessions/denial.desktop"
+grep -Fx 'InputMethod=qtvirtualkeyboard' "$root/usr/lib/sddm/sddm.conf.d/40-erhai.conf"
+test -x "$root/usr/bin/Xwayland"
+test -x "$root/usr/bin/Xorg"
+test -f "$root/usr/lib/qt6/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so"
+test -s "$root/usr/lib/denial/flutter/data/icudtl.dat"
+
+for file in /usr/bin/deniald /usr/bin/denialctl /usr/bin/sddm /usr/bin/sddm-greeter-qt6 \
+    /usr/lib/denial/flutter/lib/libapp.so /usr/lib/denial/flutter/lib/libflutter_engine.so; do
+    dependencies=$(chroot "$root" /usr/bin/ldd "$file")
+    if grep -F 'not found' <<< "$dependencies"; then
+        echo "Unresolved desktop libraries in $file" >&2
+        exit 1
+    fi
+done
+
+# Resolve the default display settings with a fresh, unprivileged state
+# directory. The print-only path never opens a DRM node.
+work=$(mktemp -d "$root/tmp/erhai-desktop.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+inside=${work#"$root"}
+chroot "$root" /usr/bin/chown nobody:nobody "$inside"
+config=$(chroot "$root" /usr/bin/runuser -u nobody -- /usr/bin/env \
+    XDG_CONFIG_HOME="$inside/config" XDG_STATE_HOME="$inside/state" \
+    /usr/bin/denial-session --print-output-config)
+[[ $config == "$inside/state/denial/outputs.conf" ]]
+cmp "$root/etc/denial/outputs.conf" "$root$config"
+printf 'Verified Denial session discovery, default state, SDDM keyboard and ARM64 library linkage.\n'

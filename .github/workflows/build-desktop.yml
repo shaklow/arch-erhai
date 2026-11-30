@@ -1,0 +1,106 @@
+name: Build Erhai Denial desktop
+
+on:
+  push:
+    branches: [arch-erhai]
+    paths:
+      - .github/workflows/build-desktop.yml
+      - scripts/build-rootfs.sh
+      - scripts/verify-rootfs.py
+      - scripts/export-rootfs-packages.py
+      - scripts/build-image.sh
+      - scripts/verify-image.sh
+      - scripts/verify-desktop.sh
+      - scripts/build-packages.sh
+      - scripts/fetch-alarm-bootstrap.sh
+      - scripts/fetch-denial-packages.sh
+      - profiles/minimal/**
+      - profiles/denial/**
+      - packages/erhai-sddm/**
+      - sources.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the official ARM64 bootstrap
+        run: scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
+      - name: Build and replay the signed desktop transaction
+        run: |
+          bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
+          mkdir -p dist
+          sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xzf "$RUNNER_TEMP/alarm.tar.gz" -C "$bootstrap"
+          sudo unshare --mount --propagation private bash -euo pipefail -c '
+            root=$1
+            work=$2
+            mount --bind "$root" "$root"
+            mount -t proc proc "$root/proc"
+            mount --rbind /dev "$root/dev"
+            mount --rbind /sys "$root/sys"
+            mount -t tmpfs tmpfs "$root/run"
+            resolver=/etc/resolv.conf
+            if [[ -s /run/systemd/resolve/resolv.conf ]]; then
+              resolver=/run/systemd/resolve/resolv.conf
+            fi
+            cp --remove-destination -L "$resolver" "$root/etc/resolv.conf"
+            mkdir -p "$root/work"
+            mount --bind "$work" "$root/work"
+            printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
+            chroot "$root" /usr/bin/pacman-key --init
+            chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
+            sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed arch-install-scripts base-devel python jq
+            chroot "$root" /usr/bin/useradd --create-home --user-group desktopbuilder
+            chroot "$root" /usr/bin/install -d -o desktopbuilder -g desktopbuilder /work/dist/local-packages
+            chroot "$root" /usr/bin/runuser -u desktopbuilder -- \
+              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/local-packages erhai-sddm
+            shopt -s nullglob
+            packages=("$work"/dist/local-packages/erhai-sddm-*.pkg.tar.*)
+            test "${#packages[@]}" -eq 1
+            sddm="/work/dist/local-packages/${packages[0]##*/}"
+            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --profile denial \
+              --sddm-package "$sddm" --export-packages
+            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild --profile denial \
+              --sddm-package "$sddm" --package-dir /work/dist/package-bundle
+          ' bash "$bootstrap" "$PWD"
+          sudo chown -R "$(id -u):$(id -g)" dist
+          scripts/verify-rootfs.py dist/arch-erhai-denial-aarch64.tar.zst --profile denial
+          scripts/verify-rootfs.py dist/rebuild/arch-erhai-denial-aarch64.tar.zst --profile denial
+          cmp dist/arch-erhai-denial-aarch64.packages.txt dist/rebuild/arch-erhai-denial-aarch64.packages.txt
+          (cd dist && sha256sum --check arch-erhai-denial-aarch64.sha256)
+      - name: Build and verify the file-backed desktop image
+        run: |
+          image="$RUNNER_TEMP/arch-erhai-denial-aarch64.ext4"
+          sudo scripts/build-image.sh dist/arch-erhai-denial-aarch64.tar.zst "$image" 5G --profile denial
+          sudo scripts/verify-image.sh "$image" --profile denial
+          sudo chmod a+r "$image"
+          zstd -T0 -q -o dist/arch-erhai-denial-aarch64.ext4.zst "$image"
+          (cd dist && sha256sum arch-erhai-denial-aarch64.ext4.zst > arch-erhai-denial-aarch64.ext4.sha256)
+          tar -C dist -cf - package-bundle local-packages | zstd -T0 -q -o dist/arch-erhai-denial-build-inputs.tar.zst
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arch-erhai-denial-aarch64
+          path: |
+            dist/arch-erhai-denial-aarch64.tar.zst
+            dist/arch-erhai-denial-aarch64.packages.txt
+            dist/arch-erhai-denial-aarch64.sha256
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arch-erhai-denial-ext4
+          path: dist/arch-erhai-denial-aarch64.ext4.*
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arch-erhai-denial-build-inputs
+          path: dist/arch-erhai-denial-build-inputs.tar.zst
+          compression-level: 0
+          if-no-files-found: error
