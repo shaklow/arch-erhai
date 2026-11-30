@@ -1,0 +1,69 @@
+name: Build Arch Linux ARM minimal rootfs
+
+on:
+  push:
+    branches: [arch-erhai]
+    paths:
+      - .github/workflows/build-rootfs.yml
+      - scripts/build-rootfs.sh
+      - scripts/verify-rootfs.py
+      - profiles/minimal/**
+      - sources.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rootfs:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the official ARM64 bootstrap
+        run: |
+          url=$(jq -r .alarm_bootstrap.url sources.lock)
+          sha=$(jq -r .alarm_bootstrap.sha256 sources.lock)
+          signer=$(jq -r .alarm_bootstrap.signer sources.lock)
+          key_repository=$(jq -r .alarm_bootstrap.keyring_repository sources.lock)
+          key_commit=$(jq -r .alarm_bootstrap.keyring_commit sources.lock)
+          curl -fsSL --retry 3 "$url" -o "$RUNNER_TEMP/alarm.tar.gz"
+          curl -fsSL --retry 3 "$url.sig" -o "$RUNNER_TEMP/alarm.tar.gz.sig"
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/alarm.tar.gz" | sha256sum --check
+          git init "$RUNNER_TEMP/keyring"
+          git -C "$RUNNER_TEMP/keyring" fetch --depth=1 "$key_repository" "$key_commit"
+          git -C "$RUNNER_TEMP/keyring" show FETCH_HEAD:packager/builder.asc > "$RUNNER_TEMP/builder.asc"
+          mkdir -m 0700 "$RUNNER_TEMP/gpg"
+          gpg --homedir "$RUNNER_TEMP/gpg" --import "$RUNNER_TEMP/builder.asc"
+          gpg --homedir "$RUNNER_TEMP/gpg" --status-fd 1 --verify \
+            "$RUNNER_TEMP/alarm.tar.gz.sig" "$RUNNER_TEMP/alarm.tar.gz" > "$RUNNER_TEMP/gpg-status"
+          grep -F "[GNUPG:] VALIDSIG $signer " "$RUNNER_TEMP/gpg-status"
+      - name: Build and verify the minimal userspace
+        run: |
+          bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
+          mkdir -p dist
+          sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xzf "$RUNNER_TEMP/alarm.tar.gz" -C "$bootstrap"
+          sudo unshare --mount --propagation private bash -eu -c '
+            root=$1
+            work=$2
+            mount -t proc proc "$root/proc"
+            mount --rbind /dev "$root/dev"
+            mount --rbind /sys "$root/sys"
+            mount -t tmpfs tmpfs "$root/run"
+            cp -L /etc/resolv.conf "$root/etc/resolv.conf"
+            mkdir -p "$root/work"
+            mount --bind "$work" "$root/work"
+            printf "Server = https://mi.us.mirror.archlinuxarm.org/\$arch/\$repo\n" > "$root/etc/pacman.d/mirrorlist"
+            chroot "$root" /usr/bin/pacman-key --init
+            chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
+            chroot "$root" /usr/bin/pacman -Sy --noconfirm arch-install-scripts
+            chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist
+          ' bash "$bootstrap" "$PWD"
+          sudo chown -R "$(id -u):$(id -g)" dist
+          scripts/verify-rootfs.py dist/arch-erhai-minimal-aarch64.tar.zst
+          (cd dist && sha256sum --check arch-erhai-minimal-aarch64.sha256)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arch-erhai-minimal-aarch64
+          path: dist/
+          if-no-files-found: error

@@ -1,0 +1,40 @@
+name: Build Ubuntu Erhai candidate kernel
+
+on:
+  push:
+    branches: [arch-erhai]
+    paths:
+      - .github/workflows/build-kernel.yml
+      - scripts/build-kernel.sh
+      - sources.lock
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install the cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex gcc-aarch64-linux-gnu libelf-dev libssl-dev kmod zstd
+      - name: Check out the locked kernel revision
+        run: |
+          url=$(jq -r .ubuntu_kernel.repository sources.lock)
+          commit=$(jq -r .ubuntu_kernel.commit sources.lock)
+          git init linux
+          git -C linux fetch --depth=1 "$url" "$commit"
+          git -C linux checkout --detach "$commit"
+      - name: Build kernel, DTB and modules
+        env:
+          CROSS_COMPILE: aarch64-linux-gnu-
+        run: scripts/build-kernel.sh linux build/kernel
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ubuntu-erhai-kernel-arm64
+          path: build/kernel/ubuntu-kernel-arm64.tar.zst
+          if-no-files-found: error

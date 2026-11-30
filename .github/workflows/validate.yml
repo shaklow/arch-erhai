@@ -1,0 +1,22 @@
+name: Validate Arch Erhai
+
+on:
+  push:
+    branches: [arch-erhai]
+  pull_request:
+    branches: [arch-erhai]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check lock, scripts and patch inventory
+        run: |
+          python3 -m json.tool sources.lock >/dev/null
+          python3 -m py_compile scripts/*.py
+          find scripts boot -name '*.sh' -exec bash -n {} \;
+          git diff-tree --root --check HEAD
