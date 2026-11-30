@@ -13,6 +13,8 @@
 | [SDDM v0.21.0](https://github.com/sddm/sddm/tree/v0.21.0) | SDDM session and greeter reference. Confirm the actual package in the Arch Linux ARM transaction before testing login. |
 | [Arch Linux ARM keyring](https://github.com/archlinuxarm/archlinuxarm-keyring/tree/91e6b11698f8df66042d56aaa56fbe9c9263847d) | The signed bootstrap was verified against the recorded build-system key fingerprint. |
 
-The Omarchy release ZIP, embedded `ERHAI_UEFI.fd` and `Mu-erhai.img` were hashed locally. The corresponding Mu-Silicium source commit and the rEFInd version shipped on the installer ESP remain unknown. Treat the ZIP digest as the binary identity. A Project-Silicium release number by itself does not identify this build.
+The Omarchy release ZIP, embedded `ERHAI_UEFI.fd` and `Mu-erhai.img` were hashed locally. The corresponding Mu-Silicium source commit remains unknown. Treat the ZIP digest as the binary identity. A Project-Silicium release number by itself does not identify this build.
+
+The official installer advertises its full ZIP digest. The selected ESP entry was retrieved separately using its ZIP offset and checked against its CRC before hashing. Its `EFI/BOOT/bootaa64.efi` embeds rEFInd 0.14.2, corroborated by the packaged configuration. The ESP includes ext4 and Btrfs drivers and an AndroidBootPkg entry. The binary, config and ext4 driver hashes are in the lock.
 
 The Ubuntu package pins Mesa 26.2.3 and six patches in [its source manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/v0.7.0/packaging/mesa/source.json). That manifest has individual patch hashes and identified upstream commits for the A830v1 device entry and Gen8 texture-line offset. Check the Arch Mesa source for each fix before carrying a patch.

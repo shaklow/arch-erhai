@@ -44,8 +44,15 @@
     "source_ref": null
   },
   "refind": {
-    "version": null,
-    "origin": "Omarchy Erhai 4.5.0 installer ESP"
+    "version": "0.14.2",
+    "origin": "Omarchy Erhai 4.5.0 installer ESP",
+    "installer_url": "https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/download/4.5.0/erhai-omarchy_installer.zip",
+    "installer_sha256": "fe5f023287d8847b70ce53f854fbc8a7a6239a7d98b5c30a92b84ef50dc35a53",
+    "esp_zstd_sha256": "0805eab242617aa054d37913c2dc4b0c70cd08f132efa165a81cfcca38115d3c",
+    "efi_path": "EFI/BOOT/bootaa64.efi",
+    "efi_sha256": "c563b52e4068d2e8a836c43b10465b4ea066ca7f3d1266107b6b11698270ee4c",
+    "config_sha256": "b8d72fc0db59328ec26eab71d4973f20a5bcc0f33270c6d9c78516bcb8d38e25",
+    "ext4_driver_sha256": "a6400aa8dd160b71b46a94f784c13086d76855cefbeda85ba497edf8130bded4"
   },
   "mesa": {
     "version": "26.2.3",
