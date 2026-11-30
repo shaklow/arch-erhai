@@ -13,7 +13,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 ## Build and test
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
-- The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [full ARM64 CI run](https://github.com/shaklow/arch-erhai/actions/runs/46359458042) also rebuilt from the signed package closure, checked the ext4 image and built the four initial configuration packages.
+- The first native ARM64 rootfs run succeeded. Its 160-package artifact was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [full ARM64 CI run](https://github.com/shaklow/arch-erhai/actions/runs/46361198129) also rebuilt from the signed package closure, checked the ext4 image and built the five initial configuration packages.
 - Use `scripts/audit-kernel.py <git-directory> <output-directory>` on a Git repository containing the locked tips and bases. Read its patch reports before proposing a port.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
 - The [Ubuntu candidate build](https://github.com/shaklow/arch-erhai/actions/runs/46357411604) completed with release `7.2.15-erhai-dev-arch-erhai`. The downloaded archive contains the ARM64 Image, the OPD2413 DTB and 1,256 modules. Build it with `scripts/build-kernel.sh <linux-checkout> <output-dir>`. On a non-ARM host, set `CROSS_COMPILE` to a matching ARM64 toolchain prefix. See [UKI integration notes](docs/uki.md).
