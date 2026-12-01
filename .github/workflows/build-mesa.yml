@@ -11,12 +11,18 @@ on:
       - patches/mesa/**
       - sources.lock
   workflow_dispatch:
+    inputs:
+      reuse_run_id:
+        description: 'Retry publication using a previous successful ARM64 Mesa build job'
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   mesa:
+    if: github.event_name != 'workflow_dispatch' || inputs.reuse_run_id == ''
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 110
     steps:
@@ -103,6 +109,7 @@ jobs:
 
   publish:
     needs: mesa
+    if: ${{ !cancelled() && (needs.mesa.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.reuse_run_id != '' && needs.mesa.result == 'skipped')) }}
     permissions:
       actions: read
       contents: write
@@ -112,3 +119,4 @@ jobs:
     with:
       package_set: mesa
       artifact: erhai-mesa-a8xx-typed-ssbo-test-packages
+      mesa_build_run: ${{ inputs.reuse_run_id }}

@@ -12,6 +12,9 @@ on:
       artifact:
         required: true
         type: string
+      mesa_build_run:
+        required: false
+        type: string
 
 jobs:
   publish:
@@ -26,24 +29,36 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_SET: ${{ inputs.package_set }}
           ARTIFACT: ${{ inputs.artifact }}
+          MESA_BUILD_RUN: ${{ inputs.mesa_build_run }}
         run: |
           set -euo pipefail
           case "$PACKAGE_SET" in device|kernel|mesa) ;; *) exit 1 ;; esac
-          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+          build_run=${MESA_BUILD_RUN:-$GITHUB_RUN_ID}
+          revision=$GITHUB_SHA
+          if [[ -n $MESA_BUILD_RUN ]]; then
+            [[ $PACKAGE_SET == mesa && $MESA_BUILD_RUN =~ ^[1-9][0-9]*$ ]]
+            revision=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build_run" | jq -er \
+              --arg repo "$GITHUB_REPOSITORY" '
+                select(.path == ".github/workflows/build-mesa.yml" and
+                       .head_branch == "arch-erhai" and .head_repository.full_name == $repo) | .head_sha')
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build_run/jobs" \
+              --jq '.jobs[] | select(.name == "mesa" and .conclusion == "success") | .id' | grep -q .
+          fi
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build_run/artifacts" \
             -X GET -f name="$ARTIFACT" --jq '.artifacts | max_by(.id)')
           id=$(jq -er '.id' <<< "$metadata")
           digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > packages.zip
           printf '%s  packages.zip\n' "${digest#sha256:}" | sha256sum --check --strict
 
-          python3 - <<'PY' > manifest.json
+          BUILD_SHA="$revision" BUILD_RUN="$build_run" python3 - <<'PY' > manifest.json
           import json
           import os
           import tarfile
           import zipfile
 
           group = os.environ["PACKAGE_SET"]
-          manifest = {"revision": os.environ["GITHUB_SHA"]}
+          manifest = {"revision": os.environ["BUILD_SHA"], "build_run": int(os.environ["BUILD_RUN"])}
           with zipfile.ZipFile("packages.zip") as zipped:
               if group == "mesa":
                   container, = zipped.namelist()
@@ -61,8 +76,10 @@ jobs:
           print(json.dumps(manifest))
           PY
           tag="erhai-packages-$PACKAGE_SET-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The integration can create tags from the branch tip after the
+          # build's commit moves behind it. The manifest retains the build SHA.
           gh release create "$tag" packages.zip --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --target "$GITHUB_REF_NAME" --prerelease --latest=false \
             --title "Arch Erhai $PACKAGE_SET packages (run $GITHUB_RUN_ID)" \
             --notes-file manifest.json
 

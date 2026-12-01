@@ -14,6 +14,8 @@ Successful device, kernel and Mesa builds on `arch-erhai` publish their package 
 
 Set the `ERHAI_REPO_DISPATCH_TOKEN` repository Actions secret here. Use a GitHub fine-grained token owned by `shaklow`, limited to `my-arch-repo` with repository permission **Actions: Read and write**. Renew it before expiration. If dispatch fails after an archive is published, run **Build and Release Pacman Repo** in `my-arch-repo` with `erhai_only` selected to import it. [Actions secret settings](https://github.com/shaklow/arch-erhai/settings/secrets/actions) · [Run the importer](https://github.com/shaklow/my-arch-repo/actions/workflows/build.yml)
 
+If Mesa passed the ARM64 build and package checks but the archive could not be published, run **Build Erhai Mesa test packages** on `arch-erhai` and enter the original Actions run ID in `reuse_run_id`. The release manifest records the source build run and commit, even when the publication tag points at a later branch tip. [Mesa workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-mesa.yml)
+
 ## Build the minimal root filesystem
 
 On an aarch64 Arch Linux ARM build host with `arch-install-scripts`, Python 3, GNU tar and zstd, initialize the Arch Linux ARM package keyring and run:
