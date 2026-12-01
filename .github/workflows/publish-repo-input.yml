@@ -52,6 +52,11 @@ jobs:
                       packages = [member.name for member in bundle if member.name != "SHA256SUMS"]
               else:
                   packages = zipped.namelist()
+          if group == "device" and any(
+              name.startswith(("erhai-firmware-local-", "erhai-sensor-rom-local-"))
+              for name in packages
+          ):
+              raise SystemExit("Local firmware and ROM configuration cannot be released")
           manifest["packages"] = sorted(packages)
           print(json.dumps(manifest))
           PY

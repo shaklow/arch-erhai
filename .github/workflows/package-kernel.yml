@@ -44,7 +44,15 @@ jobs:
             run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-kernel.yml/runs" \
               -X GET -f "branch=$GITHUB_REF_NAME" -F per_page=1 --jq '.workflow_runs[0]')
             run_id=$(jq -er .id <<< "$run_json")
-            gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
+            while true; do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" \
+                --jq '.jobs[] | select(.name == "build") | .conclusion // empty')
+              case "$result" in
+                success) break ;;
+                '') sleep 30 ;;
+                *) echo "Kernel build job in run $run_id ended with $result"; exit 1 ;;
+              esac
+            done
           fi
           revision=$(jq -er .head_sha <<< "$run_json")
           git fetch --depth=1 origin "$revision"
