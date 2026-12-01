@@ -13,6 +13,17 @@ permissions:
   contents: read
 
 jobs:
+  package:
+    needs: build
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/package-kernel.yml
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+    with:
+      kernel_run: ${{ github.run_id }}
+
   build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75

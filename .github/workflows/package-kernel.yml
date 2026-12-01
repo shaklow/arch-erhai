@@ -1,6 +1,14 @@
 name: Package the verified Erhai kernel
 
 on:
+  workflow_call:
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN:
+        required: false
+    inputs:
+      kernel_run:
+        required: true
+        type: string
   push:
     branches: [arch-erhai]
     paths:
@@ -27,17 +35,23 @@ jobs:
       - name: Download the latest kernel build for the locked source
         env:
           GH_TOKEN: ${{ github.token }}
+          KERNEL_RUN: ${{ inputs.kernel_run }}
         run: |
-          run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-kernel.yml/runs" \
-            -X GET -f "branch=$GITHUB_REF_NAME" -F per_page=1 --jq '.workflow_runs[0]')
-          run_id=$(jq -er .id <<< "$run_json")
+          if [[ -n $KERNEL_RUN ]]; then
+            run_id=$KERNEL_RUN
+            run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+          else
+            run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-kernel.yml/runs" \
+              -X GET -f "branch=$GITHUB_REF_NAME" -F per_page=1 --jq '.workflow_runs[0]')
+            run_id=$(jq -er .id <<< "$run_json")
+            gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
+          fi
           revision=$(jq -er .head_sha <<< "$run_json")
           git fetch --depth=1 origin "$revision"
           expected=$(jq -er .ubuntu_kernel.commit sources.lock)
           actual=$(git show "$revision:sources.lock" | jq -er .ubuntu_kernel.commit)
           test "$expected" = "$actual"
           git diff --exit-code "$revision" HEAD -- scripts/build-kernel.sh
-          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" -n ubuntu-erhai-kernel-arm64 -D build/kernel-input
           (cd build/kernel-input && sha256sum --check --strict SHA256SUMS)
       - name: Build and inspect the release-specific pacman packages
@@ -110,3 +124,15 @@ jobs:
           name: erhai-kernel-pacman-packages
           path: dist/kernel-packages/*.pkg.tar.*
           if-no-files-found: error
+
+  publish:
+    needs: package
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-repo-input.yml
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+    with:
+      package_set: kernel
+      artifact: erhai-kernel-pacman-packages

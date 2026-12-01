@@ -110,3 +110,15 @@ jobs:
           name: erhai-device-configuration-packages
           path: dist/device-packages/*.pkg.tar.*
           if-no-files-found: error
+
+  publish:
+    needs: rootfs
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-repo-input.yml
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+    with:
+      package_set: device
+      artifact: erhai-device-configuration-packages

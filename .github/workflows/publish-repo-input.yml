@@ -1,0 +1,72 @@
+name: Publish a package feed input
+
+on:
+  workflow_call:
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN:
+        required: false
+    inputs:
+      package_set:
+        required: true
+        type: string
+      artifact:
+        required: true
+        type: string
+
+jobs:
+  publish:
+    if: github.repository == 'shaklow/arch-erhai' && github.ref == 'refs/heads/arch-erhai'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify and publish the successful build archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_SET: ${{ inputs.package_set }}
+          ARTIFACT: ${{ inputs.artifact }}
+        run: |
+          set -euo pipefail
+          case "$PACKAGE_SET" in device|kernel|mesa) ;; *) exit 1 ;; esac
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            -X GET -f name="$ARTIFACT" --jq '.artifacts | max_by(.id)')
+          id=$(jq -er '.id' <<< "$metadata")
+          digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > packages.zip
+          printf '%s  packages.zip\n' "${digest#sha256:}" | sha256sum --check --strict
+
+          python3 - <<'PY' > manifest.json
+          import json
+          import os
+          import tarfile
+          import zipfile
+
+          group = os.environ["PACKAGE_SET"]
+          manifest = {"revision": os.environ["GITHUB_SHA"]}
+          with zipfile.ZipFile("packages.zip") as zipped:
+              if group == "mesa":
+                  container, = zipped.namelist()
+                  manifest["container"] = container
+                  with zipped.open(container) as source, tarfile.open(fileobj=source) as bundle:
+                      packages = [member.name for member in bundle if member.name != "SHA256SUMS"]
+              else:
+                  packages = zipped.namelist()
+          manifest["packages"] = sorted(packages)
+          print(json.dumps(manifest))
+          PY
+          tag="erhai-packages-$PACKAGE_SET-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" packages.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Arch Erhai $PACKAGE_SET packages (run $GITHUB_RUN_ID)" \
+            --notes-file manifest.json
+
+      - name: Trigger signing in my-arch-repo
+        env:
+          GH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z $GH_TOKEN ]]; then
+            echo '::warning::ERHAI_REPO_DISPATCH_TOKEN is missing. The archive can be imported by a manual run in my-arch-repo.'
+            exit 0
+          fi
+          gh workflow run build.yml --repo shaklow/my-arch-repo --ref main -f erhai_only=true

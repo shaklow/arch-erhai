@@ -100,3 +100,15 @@ jobs:
           path: dist/erhai-mesa-a8xx-typed-ssbo-test-packages.tar
           compression-level: 0
           if-no-files-found: error
+
+  publish:
+    needs: mesa
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-repo-input.yml
+    secrets:
+      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+    with:
+      package_set: mesa
+      artifact: erhai-mesa-a8xx-typed-ssbo-test-packages
