@@ -74,7 +74,7 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot python
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot python mkinitcpio systemd-ukify
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
@@ -97,7 +97,23 @@ jobs:
             chroot "$root" /usr/bin/pacman -U --noconfirm --nodeps "${kernel_packages[@]}"
             test -s "$root/usr/lib/modules/$release/build/Module.symvers"
             test -s "$root/usr/lib/erhai/kernels/$release/modules.sha256"
-            touch "$root/boot/arch-erhai-$release.efi"
+
+            fixture=/work/build/uki-smoke
+            kernel="/usr/lib/erhai/kernels/$release"
+            uki="arch-erhai-$release.efi"
+            mkdir -p "$root$fixture"/{boot,etc/erhai,usr/lib}
+            ln -s /usr/lib/erhai "$root$fixture/usr/lib/erhai"
+            ln -s /usr/lib/modules "$root$fixture/usr/lib/modules"
+            printf "root=PARTUUID=22222222-3333-4444-8555-666666666666 rootwait rw rootfstype=ext4\n" \
+              > "$root$fixture/etc/erhai/kernel.cmdline"
+            chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ \
+              /usr/lib/erhai/uki/build-initramfs.sh "$kernel" "$fixture/initramfs.img"
+            chroot "$root" /usr/lib/erhai/uki/build-uki.sh /usr/lib/systemd/boot/efi/linuxaa64.efi.stub \
+              "$kernel/Image" "$kernel/sm8750-erhai.dtb" "$fixture/initramfs.img" \
+              "$fixture/etc/erhai/kernel.cmdline" "$fixture/$uki"
+            chroot "$root" /usr/bin/erhai-boot --root "$fixture" publish "$release" "$fixture/$uki"
+            cp "$root$fixture/boot/$uki" "$root/boot/$uki"
+
             if chroot "$root" /usr/bin/pacman -Rdd --noconfirm "linux-erhai-$release" > "$work/build/retain.log" 2>&1; then
               echo "pacman removed a kernel with a visible UKI"
               exit 1
