@@ -1,6 +1,6 @@
 pkgname=erhai-firmware-local
-pkgver=0.7.0
-pkgrel=2
+pkgver=0.12.2
+pkgrel=1
 pkgdesc='OnePlus Pad 2 Pro firmware sourced from a local Ubuntu Erhai snapshot'
 arch=('any')
 url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
@@ -10,10 +10,10 @@ depends=('python')
 provides=('erhai-firmware')
 conflicts=('erhai-firmware')
 source=('stage-firmware.py' 'erhai-firmware')
-sha256sums=('e1d4e410c89104107bf53855966fec5d4a11622fd902af75e56bf7772467ca84' 'd97298c3a640ed6d65f6f471a902e7a918b1e5662184523f15be97c067528a56')
+sha256sums=('16f856b1974fbb1c0d15e3414593945ba9c37694351515fc1ff07905e0b1b01d' 'd97298c3a640ed6d65f6f471a902e7a918b1e5662184523f15be97c067528a56')
 
 package() {
-  : "${ERHAI_FIRMWARE_PACKAGING:?Set ERHAI_FIRMWARE_PACKAGING to the local v0.7.0 packaging directory}"
+  : "${ERHAI_FIRMWARE_PACKAGING:?Set ERHAI_FIRMWARE_PACKAGING to the local v0.12.2 packaging directory}"
   python3 "$srcdir/stage-firmware.py" "$ERHAI_FIRMWARE_PACKAGING" "$pkgdir/usr/lib/firmware"
   install -Dm644 "$srcdir/stage-firmware.py" "$pkgdir/usr/lib/erhai/firmware/verify.py"
   install -Dm644 "$srcdir/erhai-firmware" "$pkgdir/usr/lib/initcpio/install/erhai-firmware"

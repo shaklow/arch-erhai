@@ -38,7 +38,7 @@ ERHAI_KERNEL_DIST=/absolute/path/to/kernel-artifact \
   scripts/build-packages.sh dist/kernel-packages linux-erhai
 ```
 
-Install the two meta packages to select the current release. Each release needs a distinct kernel release string so the pacman package name and module directory stay distinct. The boot package guards upgrades and removals of releases that have a visible managed UKI or are running. The [ARM64 package workflow](https://github.com/shaklow/arch-erhai/actions/runs/46395287504) installed the packages in an Arch chroot and verified that the pre-transaction hook cancels removal and leaves the protected kernel installed.
+On the main integration branch, the two meta packages select the current release. Follow the [7.4 candidate guide](kernel-7.4-rc2.md) to install its release-specific packages alongside the baseline. Each release has its own package names and module directory. The boot package guards upgrades and removals of releases that have a visible managed UKI or are running. The [baseline ARM64 package workflow](https://github.com/shaklow/arch-erhai/actions/runs/46395287504) verified that the pre-transaction hook preserves a kernel with a visible UKI.
 
 On the provisioned test root, set its actual PARTUUID and filesystem in `/etc/erhai/kernel.cmdline`. The post-transaction hook uses the local firmware package and checks that `/boot` is on that root filesystem. If the command line is configured after the initial package install, or a hook fails, `erhai-boot install RELEASE` retries the versioned UKI. A failed publication leaves the previous entry in place. The updater uses the Linux root's `/boot` directory and lets rEFInd discover the entries.
 
