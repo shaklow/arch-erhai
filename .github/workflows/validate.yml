@@ -2,7 +2,7 @@ name: Validate Arch Erhai
 
 on:
   push:
-    branches: [arch-erhai]
+    branches: [arch-erhai, codex/arch-erhai-linux-7.4-rc2]
   pull_request:
     branches: [arch-erhai]
 

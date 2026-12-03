@@ -4,8 +4,8 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Repositories and scope
 
-- Put integration changes on `shaklow/arch-erhai:arch-erhai`. The fork's default branch contains the upstream Omarchy tree.
-- The Ubuntu-based kernel candidate is `shaklow/linux-erhai:erhai/arch-7.2.15`. Keep the Omarchy `7.3.4` comparison candidate and its matching DTB available. Start with the locked inputs and stable bases in `sources.lock` and see the [kernel comparison](docs/kernel-comparison.md).
+- Keep this opt-in Linux test build on `shaklow/arch-erhai:codex/arch-erhai-linux-7.4-rc2`. Put normal integration changes on `arch-erhai`.
+- The test branch pins the newer Ubuntu-based Erhai kernel and carries only the release-specific kernel and headers packages. Use the existing `7.2.15` UKI as the rollback entry. See the [candidate guide](docs/kernel-7.4-rc2.md) for installation and validation.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
 - The desktop image uses the [Denial profile](docs/desktop.md). Keep the minimal image and standalone device packages usable without the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
 - Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Keep experimental UKIs in build output. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.

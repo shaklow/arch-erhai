@@ -1,8 +1,8 @@
-name: Build Ubuntu Erhai candidate kernel
+name: Build Erhai Linux 7.4-rc2 candidate
 
 on:
   push:
-    branches: [arch-erhai]
+    branches: [codex/arch-erhai-linux-7.4-rc2]
     paths:
       - .github/workflows/build-kernel.yml
       - scripts/build-kernel.sh
@@ -17,10 +17,8 @@ jobs:
     needs: build
     permissions:
       actions: read
-      contents: write
+      contents: read
     uses: ./.github/workflows/package-kernel.yml
-    secrets:
-      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
     with:
       kernel_run: ${{ github.run_id }}
 

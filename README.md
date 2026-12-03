@@ -1,5 +1,7 @@
 # Arch Erhai
 
+This test branch builds an opt-in [Linux 7.4.0-rc2 kernel](docs/kernel-7.4-rc2.md) for OPD2413. The rootfs and official Mesa packages come from the existing desktop build. Get the release-specific kernel packages from Actions.
+
 Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch contains the initial source audit and build integration. The device boot path, Android coexistence and desktop setup still require acceptance testing.
 
 ## CI artifacts

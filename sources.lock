@@ -7,13 +7,10 @@
   },
   "ubuntu_kernel": {
     "repository": "https://github.com/yzddmr6/linux-sm8750-erhai.git",
-    "ref": "erhai-v0.7.0",
-    "commit": "e69430234491e2a02e6898cedbf02c57f296fbd1",
-    "maintenance_repository": "https://github.com/shaklow/linux-erhai.git",
-    "maintenance_ref": "erhai/arch-7.2.15",
-    "stable_base": "497791a0a96b866d90add64041c47acdff49cae6",
-    "stable_version": "7.2.15",
-    "patch_series_base": "8d3ae59288f1e7d58d76558a6ee96d533bc5019f",
+    "ref": "sm8750/v7.4-dev",
+    "commit": "658c139dd9f3f51acd019545febb65f7a7956be2",
+    "base": "7475ea8b58616b33c04afb976cf0fbaad9dd63fb",
+    "base_version": "7.4.0-rc2",
     "dtb": "qcom/sm8750-erhai.dtb"
   },
   "omarchy_device": {

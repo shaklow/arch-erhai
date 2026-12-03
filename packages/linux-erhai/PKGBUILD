@@ -1,11 +1,11 @@
 pkgbase=linux-erhai
-pkgver=7.2.15
+pkgver=7.4.0rc2
 pkgrel=1
-_release=7.2.15-erhai-dev-arch-erhai
-pkgname=(linux-erhai linux-erhai-headers "linux-erhai-$_release" "linux-erhai-headers-$_release")
-pkgdesc='Ubuntu Erhai candidate kernel for Arch Linux ARM'
+_release=7.4.0-rc2-erhai-dev-arch-erhai
+pkgname=("linux-erhai-$_release" "linux-erhai-headers-$_release")
+pkgdesc='Opt-in Ubuntu Erhai release candidate for Arch Linux ARM'
 arch=('aarch64')
-url='https://github.com/shaklow/linux-erhai'
+url='https://github.com/yzddmr6/linux-sm8750-erhai'
 license=('GPL-2.0-only')
 makedepends=('zstd')
 options=(!strip !debug)
@@ -27,16 +27,6 @@ prepare() {
     printf 'Image, modules and headers must match kernel release %s.\n' "$_release" >&2
     return 1
   fi
-}
-
-package_linux-erhai() {
-  pkgdesc='Select the current Erhai kernel'
-  depends=("linux-erhai-$_release=$pkgver-$pkgrel")
-}
-
-package_linux-erhai-headers() {
-  pkgdesc='Select headers for the current Erhai kernel'
-  depends=("linux-erhai-headers-$_release=$pkgver-$pkgrel")
 }
 
 _package_kernel() {

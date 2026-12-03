@@ -2,22 +2,10 @@ name: Package the verified Erhai kernel
 
 on:
   workflow_call:
-    secrets:
-      ERHAI_REPO_DISPATCH_TOKEN:
-        required: false
     inputs:
       kernel_run:
         required: true
         type: string
-  push:
-    branches: [arch-erhai]
-    paths:
-      - .github/workflows/package-kernel.yml
-      - scripts/fetch-alarm-bootstrap.sh
-      - scripts/build-packages.sh
-      - boot/uki/**
-      - packages/erhai-boot/**
-      - packages/linux-erhai/**
   workflow_dispatch:
 
 permissions:
@@ -123,24 +111,12 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" dist/kernel-packages
           shopt -s nullglob
           packages=(dist/kernel-packages/*.pkg.tar.*)
-          test "${#packages[@]}" -eq 4
+          test "${#packages[@]}" -eq 2
           for package in "${packages[@]}"; do
             tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: erhai-kernel-pacman-packages
+          name: erhai-linux-7.4-rc2-pacman-packages
           path: dist/kernel-packages/*.pkg.tar.*
           if-no-files-found: error
-
-  publish:
-    needs: package
-    permissions:
-      actions: read
-      contents: write
-    uses: ./.github/workflows/publish-repo-input.yml
-    secrets:
-      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
-    with:
-      package_set: kernel
-      artifact: erhai-kernel-pacman-packages

@@ -29,7 +29,8 @@ config_root=$source_dir/arch/arm64/configs
 args=(-C "$source_dir" "O=$out" LOCALVERSION=-arch-erhai)
 make "${args[@]}" defconfig
 "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$out" "$out/.config" \
-    "$config_root/sm8750-peripherals.config" "$config_root/erhai-firstboot.config"
+    "$config_root/sm8750-peripherals.config" "$config_root/sm8750-desktop.config" \
+    "$config_root/erhai-firstboot.config"
 "$source_dir/scripts/config" --file "$out/.config" \
     --enable EFI --enable EFI_STUB --enable EFI_ARMSTUB_DTB_LOADER \
     --enable BLK_DEV_INITRD --disable LOCALVERSION_AUTO
