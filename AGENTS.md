@@ -1,14 +1,14 @@
 # Arch Erhai
 
-Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). The target uses Mu-Silicium UEFI, rEFInd and ARM64 UKIs alongside Android, with Denial and SDDM. Use the hardware support from yzddmr6's Ubuntu project and the UEFI reference from TheMojoMan's Omarchy project.
+Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). This branch targets fresh Android, Arch and macOS installations using upstream Stage 0 and UniXNU. Use the hardware support from yzddmr6's Ubuntu project and the existing Arch rootfs with official Mesa.
 
 ## Repositories and scope
 
-- Keep this opt-in Linux test build on `shaklow/arch-erhai:codex/arch-erhai-linux-7.4-rc2`. Put normal integration changes on `arch-erhai`.
-- The test branch pins the newer Ubuntu-based Erhai kernel and carries only the release-specific kernel and headers packages. Use the existing `7.2.15` UKI as the rollback entry. See the [candidate guide](docs/kernel-7.4-rc2.md) for installation and validation.
+- Keep this UniXNU test build on `shaklow/arch-erhai:codex/arch-erhai-unixnu`. Run `package-kernel.yml` for native ARM64 validation. Keep packages in Actions until physical acceptance.
+- The fresh layout is `android-linux-macos`. Use the pinned upstream installer to provision Stage 0 and ESP. Keep the four Arch boot files on the `linux_rootfs` ext4 filesystem. `linux` is the canonical one-shot mailbox ID. `linux-fallback` is selected in the firmware menu. Follow [UniXNU provisioning](docs/unixnu.md) and review upstream update behavior whenever its pin changes.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
 - The desktop image uses the [Denial profile](docs/desktop.md). Keep the minimal image and standalone device packages usable without the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
-- Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Keep experimental UKIs in build output. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
+- Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
 
 ## Build and test
 
@@ -27,7 +27,6 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Handoff
 
-1. Use the verified Ubuntu and Omarchy UKI assembly steps in the UKI guide. For physical A/B testing, use the same rootfs and keep each DTB matched to its own kernel. Use the verified early-boot firmware hook from the local package.
-2. Port the device packages in the order in [the migration inventory](docs/package-migration.md). Keep the existing Android installation path out of automated builds.
-3. Use the image's distro Mesa for the first Denial and SDDM login checks. Use [the Mesa audit](docs/mesa-audit.md#a8xx-exact-width-ssbo-candidate) to compare `3.1`, `3.2` and `3.3` on the same kernel when testing actual Adreno compute. Iris VA-API, AudioReach, the sensor stack and the UKI deployment transaction have offline build or transaction results. Their hardware checks remain open.
-4. Fill in the OPD2413 results in [the hardware matrix](docs/hardware-matrix.md) once a device is available. Use measured results before promoting a kernel or releasing an installer.
+1. Follow [UniXNU provisioning](docs/unixnu.md). Boot the versioned `7.2.15` baseline first, then test `7.4.0-rc2` on the same rootfs. Use the firmware hook from the locally built package, with each DTB matched to its kernel.
+2. Verify Ext4Dxe reads the split files, the live device-tree handoff, the normal pacman hook and fallback, and mailbox access with the existing kernel configuration. Enable the Linux boot health service only after the manual mailbox test succeeds.
+3. Use official Mesa for Denial and SDDM login checks. Record the three-system results in [the hardware matrix](docs/hardware-matrix.md) before publishing the migration to the rolling repository.

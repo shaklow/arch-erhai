@@ -5,15 +5,15 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Check | Initial evidence and acceptance |
 | --- | --- |
 | Device identity | Record OPD2413 model, RAM variant, ColorOS build, panel and touch family and UFS layout. Identify stock recovery and backups before requesting authority for device changes. |
-| UEFI/rEFInd | Omarchy 4.5.0 documents boot on Pad 3 and lists the related Pad 2+ as untested. Restore access and verify Android after controlled testing on OPD2413. Compare actual UEFI memory map and DTB handoff. |
-| Kernel A/B | Use the same test root filesystem. Try the Omarchy reference kernel with its DTB first, then the Ubuntu candidate with its own DTB. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots for each candidate. |
+| Stage 0 and UniXNU | Verify the physical menu, the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check the retained mailbox for Linux/macOS warm switching with existing kernel protections. |
+| Kernel A/B | Use the same ext4 rootfs. Boot `7.2.15` first, then `7.4.0-rc2` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots for each candidate. |
 | Storage and networking | Use an ordinary dedicated file on the Linux filesystem for fio and check UFS errors after load and resume. Verify Wi-Fi join, stable addressing and reconnection, Bluetooth and SSH. |
 | Display and input | Start at 120 Hz. Verify internal/USB-C displays, touch mapping in each orientation, pen pressure, keyboard F-keys and hotplug, and cover input gating. |
 | Suspend and charge | Record `s2idle` state and wake sources, 30 manual and 30 lid cycles, 100 DPMS cycles, timed idle suspend, unattended battery drain and resume after CPU/GPU/storage load. Include USB data, fast charge and external-display cases. |
 | Audio and sensors | Verify speaker, microphone, Bluetooth and USB/DP audio, and record stock speaker protection limitations. Verify all orientations, ambient light, and stopping and restarting sensor streams over sleep. |
 | Adreno compute | Compare Mesa `3.1`, `3.2` and `3.3` on the same kernel. Check aligned and unaligned storage-buffer addresses, descriptor arrays and dynamic offsets, exact `vec3` results and robustness2. Record GPU errors and compare output before measuring performance. |
 | Desktop | Use the [Denial desktop image](desktop.md) with stock Mesa first. Verify SDDM touch and on-screen password entry, Denial Wayland login, logout back to the greeter, lock and unlock, suspend and resume, and usable scale and touch mapping. Record the DRM connector and mode before setting display defaults. Check Fcitx5 input in Wayland and Xwayland applications. |
-| Update and recovery | Verify UKI plus matching modules for both current and fallback versions, pacman upgrade with an offline or full ESP, manual fallback, and ColorOS OTA recovery. Use file-backed fault simulations before trying devices. |
+| Update and recovery | Verify the four boot files and matching modules for both entries, a live pacman update, manual fallback, a compatible macOS incremental update and ColorOS OTA recovery. |
 
 ## Read-only collection
 
@@ -25,16 +25,10 @@ From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURC
 
 ## First boot and recovery sequence
 
-Before the device session, use `mtools`, `zstd` and the offline checker to verify the Omarchy boot patch and the compressed ESP extracted from its 4.5.0 installer. The output confirms the firmware embedded in the Android-format boot image and records the hashes of the reference rEFInd, Android launcher and filesystem drivers.
-
-```sh
-python3 scripts/verify-boot-reference.py erhai-bootpatch.zip omarchy-esp.img.zst
-```
-
 1. Record the exact device and Android build, current Android slot, readable partition map, and the stock boot files for the slot under test. Verify the archive below. Keep the matching stock images and a copy of the partition map available from a separate machine.
-2. At the authorized device session, confirm the UFS partitions and recovery access before touching the Android boot path. Compare the actual ESP and root PARTUUIDs against the saved plan. Record whether the device exposes both volumes in the rEFInd log.
-3. Confirm the rEFInd Android entry returns to the original ColorOS installation. Then boot the Omarchy reference and the Ubuntu candidate against the same provisioned test root, using the DTB paired with each kernel. Save the two sets of logs before enabling optional device packages.
-4. Verify the visible fallback UKI and its matching modules before trying a package update. Use the rEFInd menu to select the fallback if the candidate fails. Once a fallback boots, use [`erhai-boot rollback`](uki.md#kernel-packages-and-rollback) to hide the failed entry and confirm Android still boots. Handle recovery of the Android boot images against the verified archive and the recorded slot in a separately authorized session.
+2. At the authorized device session, follow [UniXNU provisioning](unixnu.md), confirm the new root PARTUUID and bootloader recovery access, then verify the Android and macOS entries before Arch.
+3. Boot the baseline and candidate against the same test root. Record UEFI logs, DTB handoff and display state for each release before enabling optional device packages.
+4. Verify both Arch entries after a live pacman update. Select the fallback from UniXNU and use [`erhai-boot rollback`](unixnu.md#更新内核与回退) to make it current. Exercise `boot-switch` from Arch and macOS before enabling the Linux health service.
 
 ## Offline backup files
 

@@ -1,6 +1,6 @@
 # Arch Erhai
 
-This test branch builds an opt-in [Linux 7.4.0-rc2 kernel](docs/kernel-7.4-rc2.md) for OPD2413. The rootfs and official Mesa packages come from the existing desktop build. Get the release-specific kernel packages from Actions.
+This test branch uses UniXNU to start Arch Linux, macOS and Android on OPD2413. Arch publishes a separate kernel, initramfs, device tree and command line to its ext4 root. Use the existing Arch Linux ARM rootfs and official Mesa packages. [Fresh installation and rollback](docs/unixnu.md)
 
 Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch contains the initial source audit and build integration. The device boot path, Android coexistence and desktop setup still require acceptance testing.
 
@@ -8,7 +8,7 @@ Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch 
 
 The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds nine device packages, including AudioReach, Iris VA-API and the opt-in sensor stack. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46400942149)
 
-The kernel workflow exports the Image, device tree, modules and matching external-module headers. The packaging workflow builds the release-specific pacman packages and verifies that pacman protects the kernel while its UKI is visible. [Kernel and headers](https://github.com/shaklow/arch-erhai/actions/runs/46362179845) · [Kernel packages](https://github.com/shaklow/arch-erhai/actions/runs/46395287504)
+The kernel workflow exports the Image, device tree, modules and matching external-module headers. The native ARM64 package run exercised both Arch menu entries, pacman removal protection, rollback and a file-backed boot-switch mailbox. [Kernel build](https://github.com/shaklow/arch-erhai/actions/runs/47044385772) · [UniXNU package run](https://github.com/shaklow/arch-erhai/actions/runs/47631358859) · [Pacman packages](https://github.com/shaklow/arch-erhai/actions/runs/47631358859/artifacts/15979772705)
 
 The ARM64 Mesa baseline `1:26.3.1-3.1`, A8xx runtime-unroll candidate `1:26.3.1-3.2` and A8xx exact-width SSBO candidate `1:26.3.1-3.3` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Runtime-unroll candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Exact-width SSBO candidate](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482) · [Build details](docs/mesa-audit.md)
 
@@ -27,7 +27,7 @@ sudo scripts/build-rootfs.sh "$PWD/dist"
 scripts/verify-rootfs.py "$PWD/dist/arch-erhai-minimal-aarch64.tar.zst"
 ```
 
-The output includes the rootfs, installed package versions and its SHA-256. The rootfs is a generic, desktop-independent userspace for later Erhai builds. Its account setup happens offline on the target filesystem. See [UKI integration and provisioning](docs/uki.md).
+The output includes the rootfs, installed package versions and its SHA-256. The rootfs is a desktop-independent userspace. Set up the Arch account and boot files on the mounted test image. [UniXNU provisioning](docs/unixnu.md)
 
 Use `--export-packages` during an online build to save the signed dependency closure. Use `--package-dir /path/to/signed-packages` to install from a complete archived dependency closure. The bootstrap keyring must trust the package signers. A live mirror can change package versions between builds.
 
