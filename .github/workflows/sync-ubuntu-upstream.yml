@@ -1,0 +1,109 @@
+name: Track Ubuntu Erhai releases
+
+on:
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Check upstream without creating a branch or pull request
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu-erhai-sync
+
+jobs:
+  prepare:
+    if: github.repository == 'shaklow/arch-erhai'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      branch: ${{ steps.sync.outputs.branch }}
+      release: ${{ steps.sync.outputs.release }}
+      revision: ${{ steps.sync.outputs.revision }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: codex/arch-erhai-unixnu
+      - name: Check the official Ubuntu Erhai release
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview || false }}
+        run: |
+          set -euo pipefail
+          if [[ $PREVIEW == true ]]; then
+            python3 scripts/sync-ubuntu-upstream.py
+            exit 0
+          fi
+          result=$(python3 scripts/sync-ubuntu-upstream.py --apply)
+          printf '%s\n' "$result"
+          if ! jq -e '.update' <<< "$result" >/dev/null; then
+            exit 0
+          fi
+          tag=$(jq -er .latest <<< "$result")
+          branch="automation/ubuntu-erhai-$tag"
+          if [[ -n $(gh pr list --head "$branch" --base codex/arch-erhai-unixnu --json number --jq '.[].number') ]]; then
+            exit 0
+          fi
+
+          git diff --check
+          git add sources.lock scripts/build-kernel.sh packages/linux-erhai/PKGBUILD packages/erhai-firmware-local
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            git diff --cached --exit-code FETCH_HEAD
+            revision=$(git rev-parse FETCH_HEAD)
+          else
+            status=$?
+            if [[ $status != 2 ]]; then
+              exit "$status"
+            fi
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Sync kernel and firmware from Ubuntu Erhai $tag"
+            git push origin "HEAD:refs/heads/$branch"
+            revision=$(git rev-parse HEAD)
+          fi
+          {
+            printf 'branch=%s\n' "$branch"
+            printf 'release=%s\n' "$tag"
+            printf 'revision=%s\n' "$revision"
+          } >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.revision != ''
+    permissions:
+      contents: read
+      actions: read
+    uses: shaklow/arch-erhai/.github/workflows/build-kernel.yml@codex/arch-erhai-unixnu
+    with:
+      revision: ${{ needs.prepare.outputs.revision }}
+
+  open-pr:
+    needs: [prepare, verify]
+    if: needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPDATE_BRANCH: ${{ needs.prepare.outputs.branch }}
+      RELEASE: ${{ needs.prepare.outputs.release }}
+    steps:
+      - name: Open a pull request for the verified release
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ubuntu-sync-pr.md" <<EOF
+          Update the kernel commit and local firmware manifest together from Ubuntu Erhai $RELEASE.
+
+          The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review any upstream changes to hardware support or firmware and record physical-device validation before publishing.
+          EOF
+          gh pr create --repo "$GITHUB_REPOSITORY" --base codex/arch-erhai-unixnu --head "$UPDATE_BRANCH" \
+            --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"
