@@ -105,5 +105,9 @@ jobs:
 
           The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review any upstream changes to hardware support or firmware and record physical-device validation before publishing.
           EOF
-          gh pr create --repo "$GITHUB_REPOSITORY" --base codex/arch-erhai-unixnu --head "$UPDATE_BRANCH" \
-            --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base codex/arch-erhai-unixnu --head "$UPDATE_BRANCH" \
+            --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"; then
+            printf '[Open a PR for the verified update](%s/%s/compare/codex/arch-erhai-unixnu...%s?expand=1)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$UPDATE_BRANCH" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
