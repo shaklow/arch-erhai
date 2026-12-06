@@ -1,6 +1,6 @@
 # Kernel comparison
 
-The selected Ubuntu and Omarchy tips start from different stable releases. The candidate Ubuntu tree includes the merge of Linux 7.2.15 at `738c13815c76`, whose stable parent is `497791a0a96b`. The Omarchy source-comparison tree starts immediately after Linux 7.3.4 at `7595a62d45ee`.
+This comparison records the original Ubuntu and Omarchy candidates. The current [UniXNU kernel](kernel-7.4-rc2.md) uses the Ubuntu Erhai v1.0.2 shared source. The original Ubuntu tree includes the merge of Linux 7.2.15 at `738c13815c76`, whose stable parent is `497791a0a96b`. The Omarchy source-comparison tree starts immediately after Linux 7.3.4 at `7595a62d45ee`.
 
 The final tree comparison excludes each stable base. For patch IDs, Ubuntu uses its first-parent series after Linux 7.2 and omits merges that import stable updates. Omarchy uses its first-parent commits after Linux 7.3.4. Both series include device reverts and packaging patches. Exact patch-ID matches detect identical normalized diffs. Rebases, squashes, adapted fixes and merge resolutions require manual comparison. The final path inventories account for cumulative differences.
 

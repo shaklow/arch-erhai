@@ -7,13 +7,13 @@ from pathlib import Path
 import shutil
 import sys
 
-MANIFEST_SHA256 = "7fb5ac8417023e93c567343ea8d59ecb6b44686b3d951c17af1286ca84ffae0f"
+MANIFEST_SHA256 = "d57fe58bc23cf809b4eaa9bd02d37e080942240f7c1c9c247bd0f9728d483423"
 
 
 def checked_files(manifest_path, firmware):
     manifest = manifest_path.read_bytes()
     if hashlib.sha256(manifest).hexdigest() != MANIFEST_SHA256:
-        raise ValueError("use the firmware manifest from Ubuntu Erhai v0.12.2")
+        raise ValueError("use the firmware manifest from Ubuntu Erhai v1.0.2")
     firmware = firmware.resolve(strict=True)
     files = []
     for entry in json.loads(manifest)["files"]:

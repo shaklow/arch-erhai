@@ -1,29 +1,13 @@
-# Linux 7.4.0-rc2 for OPD2413
+# Ubuntu Erhai v1.0.2 kernel for OPD2413
 
-The test branch pins the Erhai kernel at `658c139dd9f3f51acd019545febb65f7a7956be2`. It applies the SM8750 peripheral and desktop configuration fragments and the Erhai boot fragment, then enables the EFI stub and initrd support. The workflow builds the kernel, its OPD2413 DTB and matching modules and headers together. [Upstream source](https://github.com/yzddmr6/linux-sm8750-erhai/tree/658c139dd9f3f51acd019545febb65f7a7956be2)
+This UniXNU branch uses `yzddmr6/linux-sm8750` at `e87020348141086978e542fcd9661fbf4359e82a`, the kernel pinned by Ubuntu Erhai v1.0.2. The base is Linux 7.4-rc2. The new build uses `7.4.0-rc2-erhai-dev-arch-erhai-v102` as its module ABI and pacman package suffix. [Ubuntu kernel pin](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/v1.0.2/kernel/source.json) · [Shared kernel source](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a)
 
-The ARM64 build compiled an external module against the exported headers and checked its kernel release. The package job assembled an ARM64 UKI from the installed Image, DTB and initramfs with a fixture PARTUUID. The managed UKI passed inspection, and the pacman hook kept its kernel installed after a removal attempt. Both packages match the verified build archives. [Kernel build](https://github.com/shaklow/arch-erhai/actions/runs/47044385772) · [Package and UKI verification](https://github.com/shaklow/arch-erhai/actions/runs/47045237433)
+The shared source reserves the ABL splash framebuffer and preserves the bootloader's panel supply voltage during handoff. It also brings USB-C, dock, GPU, Wi-Fi and pen charging fixes. [Changes since the previous Arch candidate](https://github.com/yzddmr6/linux-sm8750/compare/658c139dd9f3f51acd019545febb65f7a7956be2...e87020348141086978e542fcd9661fbf4359e82a)
 
-## Test alongside Linux 7.2.15
+## Build and installation
 
-Use the same Arch rootfs, [official Mesa packages](desktop.md), and root PARTUUID as the baseline. Keep the working `7.2.15-erhai-dev-arch-erhai` packages and UKI installed. Boot the fallback successfully on the tablet before testing the candidate. Make sure `erhai-boot` and the existing `/etc/erhai/kernel.cmdline` are in place.
+The native ARM64 workflow enables the EFI stub, initrd support and BTF, and builds the Image, OPD2413 DTB, modules and external-module headers together. Local kernel builds require `pahole` as well as the usual Linux ARM64 build tools. The packaging job generates the UniXNU split files for the new release and checks the installed kernel and its matching modules. [ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/47632855144)
 
-Build and install the [local firmware package](package-migration.md) from the Ubuntu Erhai `v0.12.2` packaging tree before installing the 7.4 kernel. It retains the 78 baseline files byte for byte and adds the CDSP and pen firmware. The UKI hook embeds the verified local firmware.
+Use the [UniXNU installation guide](unixnu.md) for a fresh rootfs with the shared kernel as the sole installed release. Build `erhai-firmware-local` from the [v1.0.2 firmware manifest](package-migration.md) to include the stock Bluetooth firmware pair. `linux-erhai-headers-7.4.0-rc2-erhai-dev-arch-erhai-v102` is needed for building external modules.
 
-Download and extract the [verified package artifact](https://github.com/shaklow/arch-erhai/actions/runs/47045237433/artifacts/15691620105). Its ZIP SHA-256 is `d42410efa8e77d068774899f789d9eb2bb4b9c247f7f5482f0289607f13aafde`. Both packages have version-specific names. The existing `linux-erhai` and `linux-erhai-headers` meta packages continue to select the baseline from `myarchrepo`.
-
-From the directory containing the two package archives, run these commands on the prepared Arch test system.
-
-```sh
-release=7.4.0-rc2-erhai-dev-arch-erhai
-sudo pacman -U "linux-erhai-${release}"-*.pkg.tar.* "linux-erhai-headers-${release}"-*.pkg.tar.*
-sudo erhai-boot status
-```
-
-The package hook creates `/boot/arch-erhai-7.4.0-rc2-erhai-dev-arch-erhai.efi` with the matching DTB and initramfs. Verify both entries in rEFInd before choosing the new entry. Select the `7.2.15` entry if the candidate fails. After starting the fallback, disable the failed UKI with:
-
-```sh
-sudo erhai-boot rollback 7.4.0-rc2-erhai-dev-arch-erhai 7.2.15-erhai-dev-arch-erhai
-```
-
-Record UFS root, 120 Hz display and touch, Wi-Fi, Adreno rendering, charging, suspend and wake. Check firmware load errors against the pinned local firmware manifest if behavior differs. Promotion to rolling updates requires results from a physical OPD2413. [Acceptance matrix](hardware-matrix.md) · [UKI and rollback](uki.md#kernel-packages-and-rollback)
+Record the ABL display handoff, cold boots, Bluetooth, USB-C and pen charging in the [hardware matrix](hardware-matrix.md) before publishing the kernel to the rolling repository.

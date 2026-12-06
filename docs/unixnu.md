@@ -30,7 +30,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)，从分支的 Actions 下载 `erhai-boot`、`erhai-boot-switch` 以及 7.4 内核和 headers。归档 ZIP 的 SHA-256 为 `5cdaad716e62c102e353ee46a73a23ebb0477d4202aa4c0e0a6909359ab9bb8f`。初次启动使用 `my-arch-repo` 的版本化 `linux-erhai-7.2.15-erhai-dev-arch-erhai` 内核，另按 7.4 硬件来源构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [已验证的 ARM64 包](https://github.com/shaklow/arch-erhai/actions/runs/47631358859/artifacts/15979772705) · [本地固件](package-migration.md) · [签名软件源](https://github.com/shaklow/my-arch-repo)
+在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从分支的 Actions 下载 `erhai-boot`、`erhai-boot-switch` 和 Ubuntu Erhai v1.0.2 的共用内核。用同一个 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 构建](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
 
 以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
 
@@ -40,7 +40,7 @@ ROOT=$(mktemp -d)
 sudo "$ARCH_ERHAI/scripts/build-image.sh" "$ROOTFS" "$IMAGE" 60G --profile denial
 sudo mount -o loop "$IMAGE" "$ROOT"
 sudo install -d "$ROOT/root/erhai-packages"
-sudo install -m644 -t "$ROOT/root/erhai-packages" "$BOOT_PKG" "$SWITCH_PKG" "$BASE_KERNEL_PKG" "$FIRMWARE_PKG"
+sudo install -m644 -t "$ROOT/root/erhai-packages" "$BOOT_PKG" "$SWITCH_PKG" "$KERNEL_PKG" "$FIRMWARE_PKG"
 sudo arch-chroot "$ROOT" pacman-key --init
 sudo arch-chroot "$ROOT" pacman-key --populate archlinuxarm
 sudo arch-chroot "$ROOT" pacman -Syu --needed python mkinitcpio systemd-ukify
@@ -50,7 +50,7 @@ sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 先在镜像中设置一个可登录的本地用户。例如 `sudo arch-chroot "$ROOT" useradd -m -G wheel tester`，再用 `sudo arch-chroot "$ROOT" passwd tester` 设置密码。首次写入启动文件前执行以下命令。
 
 ```sh
-release=7.2.15-erhai-dev-arch-erhai
+release=7.4.0-rc2-erhai-dev-arch-erhai-v102
 boot_tool="$ARCH_ERHAI/packages/erhai-boot/erhai-boot"
 sudo "$boot_tool" --root "$ROOT" configure-unixnu "$PARTUUID"
 sudo arch-chroot "$ROOT" env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
@@ -62,7 +62,7 @@ sudo umount "$ROOT"
 sudo e2fsck -fn "$IMAGE"
 ```
 
-首次发布时两个 Arch 菜单项都使用 `7.2.15`。卸载镜像后，使用上游稀疏镜像转换器。`MACOS_PROJECT` 为上游检出目录，`DEVICE_SERIAL` 为已经核对的平板 fastboot 序列号。
+首次安装只有 v1.0.2 内核，两个 Arch 菜单项初始都指向它。卸载镜像后，使用上游稀疏镜像转换器。`MACOS_PROJECT` 为上游检出目录，`DEVICE_SERIAL` 为已经核对的平板 fastboot 序列号。
 
 ```sh
 python3 - "$MACOS_PROJECT" "$IMAGE" "$PWD/linux_rootfs.img" <<'PY'
@@ -81,20 +81,15 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs
 fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 ```
 
-`linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证基线内核。
+`linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 v1.0.2 内核。
 
 ## 更新内核与回退
 
-在基线启动成功后，通过 `pacman -U` 安装新版本内核及其对应 headers。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`，保留原来的版本用于回退。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
+以后通过 `pacman -U` 安装新版本内核及其对应 headers。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
 
 内核构建应使用独立的 `KERNELRELEASE` 和对应的版本化包名。pacman 会阻止覆盖或删除菜单仍引用的内核包。
 
-若 `7.4.0-rc2` 启动失败，在菜单选择 **Arch Linux (fallback)**。从能启动的 Arch 确认并执行回退。
-
-```sh
-sudo erhai-boot rollback 7.4.0-rc2-erhai-dev-arch-erhai 7.2.15-erhai-dev-arch-erhai
-sudo erhai-boot status
-```
+只有安装过第二个不同的内核后，**Arch Linux (fallback)** 才能启动更新前的版本。用 `sudo erhai-boot rollback FAILED_RELEASE FALLBACK_RELEASE` 将其恢复为默认的 Arch 内核。首次安装可从 UniXNU 返回 Android、macOS 或 Fastboot。
 
 从 Arch 可用 `sudo boot-switch list` 查看菜单，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。显式回退项通过 UniXNU 选择。先在真机确认 `/dev/mem` 的邮箱访问和暖重启切换，再启用 `erhai-boot-healthy.service`。
 
@@ -102,4 +97,4 @@ sudo erhai-boot status
 
 ## 真机验收
 
-记录冷启动三项、Arch 两个内核的 ext4 和设备树加载、滚动更新后的启动、菜单回退及一次性切换。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 后再将迁移发布到滚动软件源。
+记录冷启动三项，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 后再将迁移发布到滚动软件源。

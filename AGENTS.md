@@ -4,7 +4,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Repositories and scope
 
-- Keep this UniXNU test build on `shaklow/arch-erhai:codex/arch-erhai-unixnu`. Run `package-kernel.yml` for native ARM64 validation. Keep packages in Actions until physical acceptance.
+- Keep this UniXNU test build on `shaklow/arch-erhai:codex/arch-erhai-unixnu`. `build-kernel.yml` builds the locked source on native ARM64 and calls `package-kernel.yml` with its run ID. Keep packages in Actions until physical acceptance.
 - The fresh layout is `android-linux-macos`. Use the pinned upstream installer to provision Stage 0 and ESP. Keep the four Arch boot files on the `linux_rootfs` ext4 filesystem. `linux` is the canonical one-shot mailbox ID. `linux-fallback` is selected in the firmware menu. Follow [UniXNU provisioning](docs/unixnu.md) and review upstream update behavior whenever its pin changes.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
 - The desktop image uses the [Denial profile](docs/desktop.md). Keep the minimal image and standalone device packages usable without the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
@@ -27,6 +27,6 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 ## Handoff
 
-1. Follow [UniXNU provisioning](docs/unixnu.md). Boot the versioned `7.2.15` baseline first, then test `7.4.0-rc2` on the same rootfs. Use the firmware hook from the locally built package, with each DTB matched to its kernel.
-2. Verify Ext4Dxe reads the split files, the live device-tree handoff, the normal pacman hook and fallback, and mailbox access with the existing kernel configuration. Enable the Linux boot health service only after the manual mailbox test succeeds.
+1. Follow [UniXNU provisioning](docs/unixnu.md). Use only the shared Ubuntu Erhai v1.0.2 kernel for the new installation. Supply the matching DTB and run the firmware hook with the v1.0.2 local package.
+2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and mailbox access. Enable the Linux boot health service after the manual mailbox test succeeds.
 3. Use official Mesa for Denial and SDDM login checks. Record the three-system results in [the hardware matrix](docs/hardware-matrix.md) before publishing the migration to the rolling repository.
