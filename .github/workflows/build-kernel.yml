@@ -8,6 +8,12 @@ on:
       - scripts/build-kernel.sh
       - sources.lock
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      revision:
+        description: Arch integration commit to build
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -21,12 +27,15 @@ jobs:
     uses: ./.github/workflows/package-kernel.yml
     with:
       kernel_run: ${{ github.run_id }}
+      revision: ${{ inputs.revision || github.sha }}
 
   build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.revision || github.sha }}
       - name: Install the native toolchain
         run: |
           sudo apt-get update
@@ -42,6 +51,7 @@ jobs:
         run: |
           scripts/build-kernel.sh linux build/kernel
           readelf --wide --section-headers build/kernel/vmlinux | grep -F ' .BTF '
+          git rev-parse HEAD > build/kernel/BUILD_REVISION
       - name: Build an external module with the packaged headers
         run: |
           mkdir -p build/kernel-headers build/module-smoke
@@ -58,4 +68,5 @@ jobs:
             build/kernel/ubuntu-kernel-arm64.tar.zst
             build/kernel/ubuntu-kernel-headers-arm64.tar.zst
             build/kernel/SHA256SUMS
+            build/kernel/BUILD_REVISION
           if-no-files-found: error
