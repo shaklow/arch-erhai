@@ -1,8 +1,8 @@
-name: Build Erhai Linux 7.4-rc2 candidate
+name: Build the shared Erhai kernel for UniXNU
 
 on:
   push:
-    branches: [codex/arch-erhai-linux-7.4-rc2]
+    branches: [codex/arch-erhai-unixnu]
     paths:
       - .github/workflows/build-kernel.yml
       - scripts/build-kernel.sh
@@ -30,7 +30,7 @@ jobs:
       - name: Install the native toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex gcc libelf-dev libssl-dev kmod zstd
+          sudo apt-get install -y bc bison flex gcc libelf-dev libssl-dev kmod pahole zlib1g-dev zstd
       - name: Check out the locked kernel revision
         run: |
           url=$(jq -r .ubuntu_kernel.repository sources.lock)
@@ -39,7 +39,9 @@ jobs:
           git -C linux fetch --depth=1 "$url" "$commit"
           git -C linux checkout --detach "$commit"
       - name: Build kernel, DTB, modules and external-module headers
-        run: scripts/build-kernel.sh linux build/kernel
+        run: |
+          scripts/build-kernel.sh linux build/kernel
+          readelf --wide --section-headers build/kernel/vmlinux | grep -F ' .BTF '
       - name: Build an external module with the packaged headers
         run: |
           mkdir -p build/kernel-headers build/module-smoke

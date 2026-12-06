@@ -6,12 +6,18 @@
     "commit": "9482a3ddf853f59e39ba28c90ef1144ff3fe0687"
   },
   "ubuntu_kernel": {
-    "repository": "https://github.com/yzddmr6/linux-sm8750-erhai.git",
-    "ref": "sm8750/v7.4-dev",
-    "commit": "658c139dd9f3f51acd019545febb65f7a7956be2",
+    "repository": "https://github.com/yzddmr6/linux-sm8750.git",
+    "ref": "main",
+    "commit": "e87020348141086978e542fcd9661fbf4359e82a",
     "base": "7475ea8b58616b33c04afb976cf0fbaad9dd63fb",
     "base_version": "7.4.0-rc2",
     "dtb": "qcom/sm8750-erhai.dtb"
+  },
+  "ubuntu_firmware": {
+    "repository": "https://github.com/yzddmr6/onepluspad-2pro-mainline.git",
+    "ref": "v1.0.2",
+    "commit": "c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a",
+    "manifest_sha256": "d57fe58bc23cf809b4eaa9bd02d37e080942240f7c1c9c247bd0f9728d483423"
   },
   "omarchy_device": {
     "repository": "https://github.com/TheMojoMan/oneplus-erhai-omarchy.git",

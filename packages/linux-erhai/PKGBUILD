@@ -1,11 +1,11 @@
 pkgbase=linux-erhai
 pkgver=7.4.0rc2
 pkgrel=1
-_release=7.4.0-rc2-erhai-dev-arch-erhai
+_release=7.4.0-rc2-erhai-dev-arch-erhai-v102
 pkgname=("linux-erhai-$_release" "linux-erhai-headers-$_release")
-pkgdesc='Opt-in Ubuntu Erhai release candidate for Arch Linux ARM'
+pkgdesc='Shared Ubuntu Erhai v1.0.2 kernel for Arch Linux ARM'
 arch=('aarch64')
-url='https://github.com/yzddmr6/linux-sm8750-erhai'
+url='https://github.com/yzddmr6/linux-sm8750'
 license=('GPL-2.0-only')
 makedepends=('zstd')
 options=(!strip !debug)
