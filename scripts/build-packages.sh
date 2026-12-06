@@ -44,6 +44,7 @@ for package in "${packages[@]}"; do
     cp -a -- "$source_dir" "$work/$package"
     if [[ $package == erhai-boot ]]; then
         cp -- "$project"/boot/uki/* "$work/$package/"
+        cp -- "$project"/boot/unixnu/unixnu.toml "$work/$package/"
     fi
     (
         cd -- "$work/$package"

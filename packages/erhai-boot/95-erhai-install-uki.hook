@@ -5,7 +5,7 @@ Operation = Upgrade
 Target = usr/lib/erhai/kernels/*/Image
 
 [Action]
-Description = Publishing a versioned Erhai UKI...
+Description = Publishing versioned Erhai boot files...
 When = PostTransaction
 Exec = /usr/bin/erhai-boot install-targets
 NeedsTargets

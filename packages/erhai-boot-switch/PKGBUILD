@@ -1,0 +1,51 @@
+pkgname=erhai-boot-switch
+pkgver=0.5.0
+pkgrel=1
+pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
+arch=('aarch64')
+url='https://github.com/yzddmr6/onepluspad-2pro-macos'
+license=('BSD-2-Clause-Patent')
+depends=('glibc' 'python' 'systemd' 'util-linux')
+makedepends=('gcc')
+_commit='1027e2fe9a0ae000de85d42c9d4f9ab8c57816e8'
+_source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commit"
+source=(
+  "boot-switch.c::$_source/tools/boot-switch/boot-switch.c"
+  "build.py::$_source/tools/boot-switch/build.py"
+  "handoff.h::$_source/boot/stage0/handoff.h"
+  "config.py::$_source/boot/menu/config.py"
+  "board.toml::$_source/boards/erhai/board.toml"
+  "layout.py::$_source/tools/installer/layout.py"
+  "erhai-boot-healthy.service::$_source/tools/boot-switch/linux/erhai-boot-healthy.service"
+  "BSD-2-Clause-Patent.txt::$_source/LICENSES/BSD-2-Clause-Patent.txt"
+)
+sha256sums=(
+  '560f3d6bfaf1a732d9eb9283341d86e92a14195febfcb5d894b8eac7e76583dc'
+  '73ef44cf4852fdc481a19f43246fb2cefe68199872a339e2d522f72c625adad5'
+  '470bd48481bf3ba40ec0a3b76b6fe61be604b292295e68e8ced206eb6e7130d8'
+  '0a1a102828468fc73c7bfae931f02a854f3a4c4ff4ddcf7bce7b86df73ed2b4d'
+  '34710e6e8836f59b8d46a6a22b9d6de8bb49a0f594ea32349e36ab6bfc3bba09'
+  'd379ea6d7f9894bd6890e28274438af53b5f0c6ea005fbffcc488adb38977ac0'
+  '4527fe62c5c1d1901dd6cf34756ede5f1318ffd8f5f3dcf09a6df1153a28a36f'
+  'd819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0'
+)
+
+prepare() {
+  install -Dm644 "$srcdir/boot-switch.c" "$srcdir/upstream/tools/boot-switch/boot-switch.c"
+  install -Dm644 "$srcdir/build.py" "$srcdir/upstream/tools/boot-switch/build.py"
+  install -Dm644 "$srcdir/handoff.h" "$srcdir/upstream/boot/stage0/handoff.h"
+  install -Dm644 "$srcdir/config.py" "$srcdir/upstream/boot/menu/config.py"
+  install -Dm644 "$srcdir/board.toml" "$srcdir/upstream/boards/erhai/board.toml"
+  install -Dm644 "$srcdir/layout.py" "$srcdir/upstream/tools/installer/layout.py"
+}
+
+build() {
+  python3 "$srcdir/upstream/tools/boot-switch/build.py" --host "$srcdir/boot-switch"
+}
+
+package() {
+  install -Dm755 "$srcdir/boot-switch" "$pkgdir/usr/bin/boot-switch"
+  install -Dm644 "$srcdir/config.py" "$pkgdir/usr/lib/erhai/boot-switch/config.py"
+  install -Dm644 "$srcdir/erhai-boot-healthy.service" "$pkgdir/usr/lib/systemd/system/erhai-boot-healthy.service"
+  install -Dm644 "$srcdir/BSD-2-Clause-Patent.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

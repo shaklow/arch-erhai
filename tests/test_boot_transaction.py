@@ -3,8 +3,11 @@ import hashlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+import struct
+import sys
 from types import SimpleNamespace
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -103,6 +106,64 @@ class BootTransactionTest(unittest.TestCase):
         self.assertEqual(list(boot_tool.targets([f"{boot_tool.KERNELS}/{self.new}/Image\n"])), [self.new])
         with self.assertRaises(ValueError):
             list(boot_tool.targets(["usr/lib/modules/unrelated\n"]))
+
+    def prepare_split(self):
+        (self.root / boot_tool.CONFIG).unlink()
+        boot_tool.configure_unixnu(self.root, self.boot, "01234567-89ab-cdef-0123-456789abcdef")
+        for release in (self.old, self.new):
+            image = bytearray(80)
+            image[:2] = b"MZ"
+            struct.pack_into("<I", image, 0x3c, 64)
+            image[64:70] = b"PE\0\0\x64\xaa"
+            target = self.root / boot_tool.KERNELS / release
+            (target / "Image").write_bytes(image + release.encode())
+            (target / "sm8750-erhai.dtb").write_bytes(struct.pack(">II", 0xd00dfeed, 40) + bytes(32))
+
+    def split_install(self, release):
+        with patch.object(boot_tool.subprocess, "check_output",
+                          return_value=f"init\nusr/lib/modules/{release}/\n"):
+            boot_tool.publish_split(self.root, self.boot, release, self.incoming)
+
+    def test_unixnu_upgrade_and_rollback_match_the_menu(self):
+        self.prepare_split()
+        boot_tool.configure_unixnu(self.root, self.boot, "01234567-89ab-cdef-0123-456789abcdef")
+        self.split_install(self.old)
+        self.split_install(self.new)
+        self.split_install(self.new)
+        config = tomllib.loads((BOOT_TOOL.parents[2] / "boot/unixnu/unixnu.toml").read_text())
+        entries = {entry["id"]: entry for entry in config["entry"]}
+        for name, release in (("current", self.new), ("fallback", self.old)):
+            entry = entries["linux" if name == "current" else "linux-fallback"]
+            self.assertEqual(entry["type"], "linux")
+            for key, filename in zip(("path", "initrd", "dtb", "args_file"), boot_tool.SPLIT_FILES):
+                self.assertEqual(entry[key], f"/boot/erhai/{name}/{filename}")
+                self.assertTrue((self.root / entry[key].lstrip("/")).is_file())
+            slot = boot_tool.split_state(self.boot) / name
+            self.assertEqual(boot_tool.slot_release(slot), release)
+            argv = ["erhai-boot", "--root", str(self.root), "guard-targets"]
+            with (patch.object(sys, "argv", argv),
+                  patch.object(sys, "stdin", [f"{boot_tool.KERNELS}/{release}/Image\n"]),
+                  self.assertRaises(SystemExit) as result):
+                boot_tool.main()
+            self.assertEqual(result.exception.code, 1)
+        (self.boot / "erhai/current/dtb").unlink()
+        for _ in range(2):
+            boot_tool.rollback_split(self.root, self.boot, self.new, self.old)
+        self.assertEqual(boot_tool.slot_release(boot_tool.split_state(self.boot) / "current"), self.old)
+
+    def test_unixnu_rejects_the_wrong_initramfs_and_restores_selection_on_io_error(self):
+        self.prepare_split()
+        self.split_install(self.old)
+        previous = boot_tool.split_state(self.boot)
+        with (patch.object(boot_tool.subprocess, "check_output", return_value="init\n"),
+              self.assertRaisesRegex(ValueError, "does not include init and modules")):
+            boot_tool.publish_split(self.root, self.boot, self.new, self.incoming)
+        with (patch.object(boot_tool, "checkpoint", side_effect=[None, OSError("journal"), None]),
+              self.assertRaisesRegex(OSError, "journal")):
+            self.split_install(self.new)
+        self.assertEqual(boot_tool.split_state(self.boot), previous)
+        self.assertEqual(list(previous.parent.iterdir()), [previous])
+        boot_tool.verify_slot(self.root, previous / "current")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,27 @@
-name: Package the verified Erhai kernel
+name: Package and verify Arch for UniXNU
 
 on:
+  push:
+    branches: [codex/arch-erhai-unixnu]
+    paths:
+      - .github/workflows/package-kernel.yml
+      - boot/unixnu/**
+      - packages/erhai-boot/**
+      - packages/erhai-boot-switch/**
+      - packages/linux-erhai/**
+      - scripts/build-packages.sh
   workflow_call:
     inputs:
       kernel_run:
         required: true
         type: string
   workflow_dispatch:
+    inputs:
+      kernel_run:
+        description: 'Actions run with the locked ARM64 kernel build'
+        required: true
+        type: string
+        default: '47044385772'
 
 permissions:
   actions: read
@@ -20,36 +35,28 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Verify the official ARM64 bootstrap
         run: scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
-      - name: Download the latest kernel build for the locked source
+      - name: Download the verified ARM64 build for the locked source
         env:
           GH_TOKEN: ${{ github.token }}
-          KERNEL_RUN: ${{ inputs.kernel_run }}
+          KERNEL_RUN: ${{ inputs.kernel_run || '47044385772' }}
         run: |
-          if [[ -n $KERNEL_RUN ]]; then
-            run_id=$KERNEL_RUN
-            run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
-          else
-            run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-kernel.yml/runs" \
-              -X GET -f "branch=$GITHUB_REF_NAME" -F per_page=1 --jq '.workflow_runs[0]')
-            run_id=$(jq -er .id <<< "$run_json")
-            while true; do
-              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" \
-                --jq '.jobs[] | select(.name == "build") | .conclusion // empty')
-              case "$result" in
-                success) break ;;
-                '') sleep 30 ;;
-                *) echo "Kernel build job in run $run_id ended with $result"; exit 1 ;;
-              esac
-            done
-          fi
+          run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN")
           revision=$(jq -er .head_sha <<< "$run_json")
           git fetch --depth=1 origin "$revision"
           expected=$(jq -er .ubuntu_kernel.commit sources.lock)
           actual=$(git show "$revision:sources.lock" | jq -er .ubuntu_kernel.commit)
           test "$expected" = "$actual"
           git diff --exit-code "$revision" HEAD -- scripts/build-kernel.sh
-          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" -n ubuntu-erhai-kernel-arm64 -D build/kernel-input
+          gh run download "$KERNEL_RUN" --repo "$GITHUB_REPOSITORY" -n ubuntu-erhai-kernel-arm64 -D build/kernel-input
           (cd build/kernel-input && sha256sum --check --strict SHA256SUMS)
+      - name: Fetch the independently verified fallback fixture
+        run: |
+          mkdir -p build/fallback
+          file=linux-erhai-7.2.15-erhai-dev-arch-erhai-7.2.15-1-aarch64.pkg.tar.xz
+          curl -fsSL "https://github.com/shaklow/my-arch-repo/releases/download/packages-aarch64/$file" \
+            -o "build/fallback/$file"
+          printf '8aa5ff6e47633ded5cb4b81673428aa6401542262db41478adb1d2d5cbbfbe54  build/fallback/%s\n' "$file" \
+            | sha256sum --check --strict
       - name: Build and inspect the release-specific pacman packages
         run: |
           bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
@@ -74,15 +81,15 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot python mkinitcpio systemd-ukify
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot gcc make python mkinitcpio systemd-ukify
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
               ERHAI_KERNEL_DIST=/work/build/kernel-input \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/kernel-packages linux-erhai
-            chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/build/hook-packages
+            chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/unixnu-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/bash \
-              /work/scripts/build-packages.sh /work/build/hook-packages erhai-boot
+              /work/scripts/build-packages.sh /work/dist/unixnu-packages erhai-boot erhai-boot-switch
             shopt -s nullglob
             release=$(tar --zstd -xOf "$work/build/kernel-input/ubuntu-kernel-arm64.tar.zst" ./kernelrelease)
             test -n "$release"
@@ -90,41 +97,49 @@ jobs:
             for archive in "$work"/dist/kernel-packages/*.pkg.tar.*; do
               kernel_packages+=("/work/dist/kernel-packages/${archive##*/}")
             done
-            boot_packages=("$work"/build/hook-packages/erhai-boot-*.pkg.tar.*)
-            test "${#boot_packages[@]}" -eq 1
-            chroot "$root" /usr/bin/pacman -U --noconfirm --nodeps \
-              "/work/build/hook-packages/${boot_packages[0]##*/}"
-            chroot "$root" /usr/bin/pacman -U --noconfirm --nodeps "${kernel_packages[@]}"
+            for archive in "$work"/dist/unixnu-packages/*.pkg.tar.*; do
+              kernel_packages+=("/work/dist/unixnu-packages/${archive##*/}")
+            done
+            baseline=7.2.15-erhai-dev-arch-erhai
+            chroot "$root" /usr/bin/pacman -U --noconfirm "${kernel_packages[@]}" \
+              "/work/build/fallback/linux-erhai-$baseline-7.2.15-1-aarch64.pkg.tar.xz"
             test -s "$root/usr/lib/modules/$release/build/Module.symvers"
             test -s "$root/usr/lib/erhai/kernels/$release/modules.sha256"
 
-            fixture=/work/build/uki-smoke
-            kernel="/usr/lib/erhai/kernels/$release"
-            uki="arch-erhai-$release.efi"
-            mkdir -p "$root$fixture"/{boot,etc/erhai,usr/lib}
+            fixture=/work/build/unixnu-smoke
+            mkdir -p "$root$fixture"/{boot,usr/lib}
             ln -s /usr/lib/erhai "$root$fixture/usr/lib/erhai"
             ln -s /usr/lib/modules "$root$fixture/usr/lib/modules"
-            printf "root=PARTUUID=22222222-3333-4444-8555-666666666666 rootwait rw rootfstype=ext4\n" \
-              > "$root$fixture/etc/erhai/kernel.cmdline"
-            chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ \
-              /usr/lib/erhai/uki/build-initramfs.sh "$kernel" "$fixture/initramfs.img"
-            chroot "$root" /usr/lib/erhai/uki/build-uki.sh /usr/lib/systemd/boot/efi/linuxaa64.efi.stub \
-              "$kernel/Image" "$kernel/sm8750-erhai.dtb" "$fixture/initramfs.img" \
-              "$fixture/etc/erhai/kernel.cmdline" "$fixture/$uki"
-            chroot "$root" /usr/bin/erhai-boot --root "$fixture" publish "$release" "$fixture/$uki"
-            cp "$root$fixture/boot/$uki" "$root/boot/$uki"
+            chroot "$root" /usr/bin/erhai-boot --root "$fixture" configure-unixnu 22222222-3333-4444-8555-666666666666
+            for version in "$baseline" "$release"; do
+              chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
+                "/usr/lib/erhai/kernels/$version" "$fixture/$version.initramfs"
+              chroot "$root" /usr/bin/erhai-boot --root "$fixture" publish-split "$version" "$fixture/$version.initramfs"
+            done
+            test "$(cat "$root$fixture/boot/erhai/fallback/kernelrelease")" = "$baseline"
+            test "$(cat "$root$fixture/boot/erhai/current/kernelrelease")" = "$release"
+            chroot "$root" /usr/bin/erhai-boot --root "$fixture" status
 
-            if chroot "$root" /usr/bin/pacman -Rdd --noconfirm "linux-erhai-$release" > "$work/build/retain.log" 2>&1; then
-              echo "pacman removed a kernel with a visible UKI"
-              exit 1
-            fi
-            if ! grep -F "kernel $release has a visible UKI" "$work/build/retain.log"; then
-              cat "$work/build/retain.log"
-              exit 1
-            fi
-            chroot "$root" /usr/bin/pacman -Q "linux-erhai-$release" "linux-erhai-headers-$release"
+            mount --bind "$root$fixture/boot" "$root/boot"
+            for version in "$baseline" "$release"; do
+              if chroot "$root" /usr/bin/pacman -Rdd --noconfirm "linux-erhai-$version" > "$work/build/retain.log" 2>&1; then
+                echo "pacman removed a kernel with a UniXNU entry"
+                exit 1
+              fi
+              grep -F "kernel $version is referenced by UniXNU" "$work/build/retain.log"
+            done
+            umount "$root/boot"
+            chroot "$root" /usr/bin/erhai-boot --root "$fixture" rollback "$release" "$baseline"
+            test "$(cat "$root$fixture/boot/erhai/current/kernelrelease")" = "$baseline"
+
+            cp "$root/usr/share/erhai/unixnu.toml" "$root$fixture/unixnu.toml"
+            chroot "$root" /usr/bin/boot-switch default linux --config "$fixture/unixnu.toml"
+            grep -Fxq "default = \"linux\"" "$root$fixture/unixnu.toml"
+            truncate -s 4096 "$root$fixture/mailbox"
+            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/mailbox"
+            test "$(head -c 8 "$root$fixture/mailbox")" = STAGE0RQ
           ' bash "$bootstrap" "$PWD"
-          sudo chown -R "$(id -u):$(id -g)" dist/kernel-packages
+          sudo chown -R "$(id -u):$(id -g)" dist
           shopt -s nullglob
           packages=(dist/kernel-packages/*.pkg.tar.*)
           test "${#packages[@]}" -eq 2
@@ -133,6 +148,6 @@ jobs:
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: erhai-linux-7.4-rc2-pacman-packages
-          path: dist/kernel-packages/*.pkg.tar.*
+          name: arch-erhai-unixnu-pacman-packages
+          path: dist/*/*.pkg.tar.*
           if-no-files-found: error

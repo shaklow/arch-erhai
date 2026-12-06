@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage rEFInd-discoverable UKIs and keep their kernel modules available."""
+"""Manage Arch Erhai boot files and keep their kernel modules available."""
 
 import argparse
 from contextlib import contextmanager
@@ -20,6 +20,13 @@ import uuid
 KERNELS = "usr/lib/erhai/kernels"
 TOOLS = Path("/usr/lib/erhai/uki")
 CONFIG = "etc/erhai/kernel.cmdline"
+MODE = "etc/erhai/boot-mode"
+SPLIT_STORE = ".erhai-unixnu"
+SPLIT_FILES = ("vmlinuz", "initrd.img", "dtb", "cmdline")
+
+
+class SplitCommitUncertain(OSError):
+    """Keep both boot sets when the ext4 journal cannot be checkpointed."""
 
 
 def kernel_release(value):
@@ -124,9 +131,9 @@ def installed_kernel(root, release):
     return kernel
 
 
-def verify_uki(path, kernel, release, cmdline):
+def verify_arm64_efi(path):
     if not path.is_file() or path.is_symlink():
-        raise ValueError(f"expected a regular UKI at {path}")
+        raise ValueError(f"expected a regular EFI image at {path}")
     with path.open("rb") as file:
         header = file.read(64)
         if len(header) != 64 or header[:2] != b"MZ":
@@ -134,6 +141,10 @@ def verify_uki(path, kernel, release, cmdline):
         file.seek(struct.unpack_from("<I", header, 0x3C)[0])
         if file.read(6) != b"PE\0\0\x64\xaa":
             raise ValueError("expected an ARM64 PE executable")
+
+
+def verify_uki(path, kernel, release, cmdline):
+    verify_arm64_efi(path)
     metadata = json.loads(subprocess.check_output(["ukify", "inspect", path, "--json=short"], text=True))
     if metadata.get(".uname", {}).get("text", "").strip() != release:
         raise ValueError("UKI release does not match its modules")
@@ -171,9 +182,219 @@ def publish(root, boot, release, incoming):
     print(f"Published {destination}")
 
 
+def boot_mode(root):
+    selector = root / MODE
+    mode = selector.read_text().strip() if selector.exists() else "uki"
+    if mode not in {"uki", "unixnu"}:
+        raise ValueError(f"unknown boot mode in {selector}")
+    return mode
+
+
+def configure_unixnu(root, boot, value):
+    partuuid = uuid.UUID(value)
+    if str(partuuid) != value.lower() or not partuuid.int:
+        raise ValueError("use the canonical nonzero PARTUUID of linux_rootfs")
+    if root == Path("/"):
+        mounted = mount_at(boot)
+        if (mounted["target"], mounted["fstype"], (mounted.get("partuuid") or "").lower()) != (
+            "/", "ext4", str(partuuid)
+        ):
+            raise ValueError("/boot must be on the selected ext4 root filesystem")
+    settings = {
+        root / MODE: "unixnu",
+        root / CONFIG: f"root=PARTUUID={partuuid} rootwait rw rootfstype=ext4 mem_sleep_default=s2idle",
+    }
+    if (root / MODE).parent.resolve() != (root / MODE).parent:
+        raise ValueError("the Erhai configuration directory must not be a symlink")
+    for path, content in settings.items():
+        if os.path.lexists(path) and (
+            path.is_symlink() or not path.is_file() or path.read_text().strip() != content
+        ):
+            raise ValueError(f"{path} already contains different boot settings")
+    (root / MODE).parent.mkdir(parents=True, exist_ok=True)
+    for path, content in settings.items():
+        if not path.exists():
+            with path.open("x") as file:
+                file.write(content + "\n")
+                file.flush()
+                os.fsync(file.fileno())
+    sync_directory((root / MODE).parent)
+
+
+def split_state(boot):
+    entry = boot / "erhai"
+    if not os.path.lexists(entry):
+        return None
+    if not entry.is_symlink():
+        raise ValueError(f"expected a managed UniXNU symlink at {entry}")
+    target = os.readlink(entry)
+    if re.fullmatch(r"\.erhai-unixnu/set-[a-z0-9_]+", target) is None:
+        raise ValueError(f"unexpected UniXNU boot pointer: {target}")
+    state = boot / target
+    if not state.is_dir() or state.resolve() != state:
+        raise ValueError(f"missing UniXNU boot set: {state}")
+    return state
+
+
+def slot_release(slot):
+    marker = slot / "kernelrelease"
+    if slot.resolve() != slot or marker.is_symlink():
+        raise ValueError(f"invalid UniXNU slot: {slot}")
+    return kernel_release(marker.read_text().strip())
+
+
+def verify_slot(root, slot):
+    release = slot_release(slot)
+    kernel = installed_kernel(root, release)
+    for name in SPLIT_FILES:
+        path = slot / name
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise ValueError(f"incomplete UniXNU slot: {path}")
+    cmdline, _, filesystem = read_cmdline(root)
+    if filesystem != "ext4" or (slot / "cmdline").read_text().strip() != cmdline:
+        raise ValueError("UniXNU boot files must match the configured ext4 root")
+    verify_arm64_efi(slot / "vmlinuz")
+    sums = json.loads((slot / "sha256.json").read_text())
+    if sums != {name: digest(slot / name) for name in SPLIT_FILES}:
+        raise ValueError(f"corrupt UniXNU boot files for {release}")
+    if sums["vmlinuz"] != digest(kernel / "Image") or sums["dtb"] != digest(kernel / "sm8750-erhai.dtb"):
+        raise ValueError(f"UniXNU Image or DTB does not match the installed {release} kernel")
+
+
+def write_split_slot(root, slot, release, initrd):
+    kernel = installed_kernel(root, release)
+    listing = subprocess.check_output(["lsinitcpio", initrd], text=True).splitlines()
+    if "init" not in listing or f"usr/lib/modules/{release}/" not in listing:
+        raise ValueError(f"initramfs does not include init and modules for {release}")
+    cmdline, _, filesystem = read_cmdline(root)
+    if filesystem != "ext4":
+        raise ValueError("UniXNU requires an ext4 root filesystem")
+    slot.mkdir()
+    for source, name in ((kernel / "Image", "vmlinuz"), (kernel / "sm8750-erhai.dtb", "dtb"), (initrd, "initrd.img")):
+        shutil.copyfile(source, slot / name)
+    with (slot / "dtb").open("rb") as file:
+        header = file.read(8)
+    if len(header) != 8 or header[:4] != b"\xd0\x0d\xfe\xed" or (
+        struct.unpack_from(">I", header, 4)[0] != (slot / "dtb").stat().st_size
+    ):
+        raise ValueError("invalid UniXNU device tree")
+    (slot / "cmdline").write_text(cmdline + "\n")
+    (slot / "kernelrelease").write_text(release + "\n")
+    (slot / "sha256.json").write_text(json.dumps({name: digest(slot / name) for name in SPLIT_FILES}) + "\n")
+    verify_slot(root, slot)
+    for path in slot.iterdir():
+        with path.open("rb") as file:
+            os.fsync(file.fileno())
+
+
+def checkpoint(root, path):
+    sync_directory(path)
+    if root == Path("/"):
+        # Ext4Dxe reads the volume without replaying the Linux journal.
+        directory = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.ioctl(directory, 0x4004662B, struct.pack("=I", 0))  # EXT4_IOC_CHECKPOINT
+        finally:
+            os.close(directory)
+
+
+def replace_split_pointer(boot, state, temp):
+    destination = boot / "erhai"
+    if state is None:
+        destination.unlink()
+    else:
+        temp.symlink_to(state.relative_to(boot))
+        os.replace(temp, destination)
+
+
+def commit_split(root, boot, state, previous):
+    temp = state / "activate"
+    for path in (state / "current", state / "fallback", state, state.parent):
+        sync_directory(path)
+    checkpoint(root, boot)
+    replace_split_pointer(boot, state, temp)
+    try:
+        checkpoint(root, boot)
+    except OSError:
+        try:
+            replace_split_pointer(boot, previous, temp)
+            checkpoint(root, boot)
+        except OSError as error:
+            raise SplitCommitUncertain("could not restore the on-disk UniXNU selection; boot sets retained") from error
+        raise
+    if previous:
+        shutil.rmtree(previous, ignore_errors=True)
+
+
+@contextmanager
+def new_split_state(boot):
+    store = boot / SPLIT_STORE
+    store.mkdir(exist_ok=True)
+    if store.resolve() != store:
+        raise ValueError(f"expected an ordinary UniXNU store at {store}")
+    state = Path(tempfile.mkdtemp(prefix="set-", dir=store))
+    state.chmod(0o755)
+    try:
+        yield state
+    except SplitCommitUncertain:
+        raise
+    except BaseException:
+        pointer = boot / "erhai"
+        if not pointer.is_symlink() or os.readlink(pointer) != str(state.relative_to(boot)):
+            shutil.rmtree(state, ignore_errors=True)
+        raise
+
+
+def publish_split(root, boot, release, initrd):
+    previous = split_state(boot)
+    if previous:
+        verify_slot(root, previous / "current")
+        if slot_release(previous / "current") == release:
+            return
+    with new_split_state(boot) as state:
+        write_split_slot(root, state / "current", release, initrd)
+        source = previous / "current" if previous else state / "current"
+        shutil.copytree(source, state / "fallback", copy_function=os.link)
+        commit_split(root, boot, state, previous)
+    print(f"Published {release} to the UniXNU Arch entry")
+
+
+def rollback_split(root, boot, release, fallback):
+    previous = split_state(boot)
+    if previous is None or release == fallback:
+        raise ValueError("choose a distinct installed UniXNU fallback")
+    current, old = previous / "current", previous / "fallback"
+    releases = slot_release(current), slot_release(old)
+    if releases == (fallback, fallback):
+        verify_slot(root, current)
+        return
+    if releases != (release, fallback):
+        raise ValueError("requested releases do not match the active UniXNU entries")
+    # The failed entry may be damaged. Only its replacement needs to be bootable.
+    verify_slot(root, old)
+    with new_split_state(boot) as state:
+        shutil.copytree(old, state / "current", copy_function=os.link)
+        shutil.copytree(old, state / "fallback", copy_function=os.link)
+        commit_split(root, boot, state, previous)
+    print(f"Selected {fallback} for the UniXNU Arch entry")
+
+
 def install(root, boot, release):
     kernel = installed_kernel(root, release)
     cmdline, _, _ = read_cmdline(root)
+    if boot_mode(root) == "unixnu":
+        state = split_state(boot)
+        if state and slot_release(state / "current") == release:
+            verify_slot(root, state / "current")
+            return
+        with tempfile.TemporaryDirectory(prefix="arch-erhai-initramfs-") as temp:
+            initrd = Path(temp) / "initramfs.img"
+            subprocess.run(
+                [TOOLS / "build-initramfs.sh", kernel, initrd, "--with-firmware"], check=True,
+                env={**os.environ, "ERHAI_MODULE_ROOT": "/"},
+            )
+            publish_split(root, boot, release, initrd)
+        return
     destination = boot / image_name(release)
     if os.path.lexists(destination.with_suffix(".disabled")):
         raise ValueError("this UKI was rolled back. Use restore to enable it again")
@@ -247,6 +468,10 @@ def main():
     publish_parser = actions.add_parser("publish", help="publish a verified prebuilt UKI")
     publish_parser.add_argument("release")
     publish_parser.add_argument("uki", type=Path)
+    split_parser = actions.add_parser("publish-split", help="stage split boot files with a prebuilt initramfs")
+    split_parser.add_argument("release")
+    split_parser.add_argument("initramfs", type=Path)
+    actions.add_parser("configure-unixnu", help="configure a fresh ext4 Arch test root").add_argument("partuuid")
     rollback_parser = actions.add_parser("rollback")
     rollback_parser.add_argument("release")
     rollback_parser.add_argument("fallback")
@@ -257,7 +482,20 @@ def main():
         if args.action == "install-targets" and not (root / CONFIG).exists():
             return
         boot = boot_directory(root)
+        if args.action == "configure-unixnu":
+            with boot_lock(boot):
+                configure_unixnu(root, boot, args.partuuid)
+            return
+        split = boot_mode(root) == "unixnu"
         if args.action == "status":
+            if split:
+                state = split_state(boot)
+                if state:
+                    for name in ("current", "fallback"):
+                        slot = state / name
+                        verify_slot(root, slot)
+                        print(f"{slot_release(slot)}\t{name}")
+                return
             entries = [*boot.glob("arch-erhai-*.efi"), *boot.glob("arch-erhai-*.disabled")]
             for entry in sorted(entries):
                 release = entry.stem.removeprefix("arch-erhai-")
@@ -270,8 +508,15 @@ def main():
             return
         if args.action == "guard-targets":
             with boot_lock(boot):
+                entry = boot / "erhai"
+                state = split_state(boot) if split or (
+                    entry.is_symlink() and os.readlink(entry).startswith(SPLIT_STORE + "/")
+                ) else None
+                protected = {slot_release(state / name) for name in ("current", "fallback")} if state else set()
                 for release in targets(sys.stdin):
                     entry = boot / image_name(release)
+                    if release in protected:
+                        raise ValueError(f"kernel {release} is referenced by UniXNU")
                     if os.path.lexists(entry) or (root == Path("/") and os.uname().release == release):
                         raise ValueError(f"kernel {release} has a visible UKI or is running")
             return
@@ -280,10 +525,18 @@ def main():
             if args.action != "install-targets" and (root / "var/lib/pacman/db.lck").exists():
                 raise ValueError("wait for the pacman transaction before changing UKIs")
             if args.action == "publish":
+                if split:
+                    raise ValueError("use publish-split for a UniXNU boot set")
                 publish(root, boot, args.release, args.uki)
+            elif args.action == "publish-split":
+                if not split:
+                    raise ValueError(f"set {MODE} to unixnu before publishing split files")
+                publish_split(root, boot, args.release, args.initramfs)
             elif args.action == "rollback":
-                rollback(root, boot, args.release, args.fallback)
+                (rollback_split if split else rollback)(root, boot, args.release, args.fallback)
             elif args.action == "restore":
+                if split:
+                    raise ValueError("use install to publish an installed kernel again")
                 restore(root, boot, args.release)
             elif root != Path("/"):
                 raise ValueError("use publish to stage a prebuilt UKI in a test root")
