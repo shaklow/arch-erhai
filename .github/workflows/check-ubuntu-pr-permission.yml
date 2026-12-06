@@ -1,0 +1,29 @@
+name: Check repository policy for automated update pull requests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write
+
+jobs:
+  policy:
+    if: github.repository == 'shaklow/arch-erhai'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm write policy using an invalid pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if response=$(gh api --method POST "repos/$GITHUB_REPOSITORY/pulls" \
+              -f title='Automation permission probe' -f base=main -f head=main 2>&1); then
+            echo "The probe should have rejected identical head and base."
+            exit 1
+          fi
+          printf '%s\n' "$response"
+          if [[ $response == *'not permitted to create or approve pull requests'* ]]; then
+            echo "The repository disallows automatic PR creation by GITHUB_TOKEN."
+            exit 1
+          fi
+          [[ $response == *'HTTP 422'* ]]
