@@ -1,22 +1,32 @@
 # Arch Erhai
 
-This test branch uses UniXNU to start Arch Linux, macOS and Android on OPD2413. Arch publishes a separate kernel, initramfs, device tree and command line to its ext4 root. Use the existing Arch Linux ARM rootfs and official Mesa packages. [Fresh installation and rollback](docs/unixnu.md)
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `erhai`). This branch targets fresh installations of Arch, Android and macOS using UniXNU. The Arch rootfs uses Arch Linux ARM's official Mesa packages, with a minimal profile and an optional Denial desktop.
 
-Arch Linux ARM for the Chinese OnePlus Pad 2 Pro (OPD2413 / erhai). This branch contains the initial source audit and build integration. The device boot path, Android coexistence and desktop setup still require acceptance testing.
+## Installation and status
+
+Arch builds one kernel from the shared `linux-sm8750` source pinned by Ubuntu Erhai v1.0.2. The current Arch build is `7.4.0-rc2-erhai-dev-arch-erhai-v102`. Arch packages its own kernel, modules and initramfs and puts the kernel, initramfs, matched device tree and command line on the ext4 Linux root. Both Arch menu entries initially point to that build. The fallback can select a different kernel after a later update. [Kernel notes](docs/kernel-7.4-rc2.md) · [UniXNU installation and rollback](docs/unixnu.md)
+
+Native ARM64 builds and offline package checks passed. Booting all three systems, handing off the display and switching systems still need testing on OPD2413. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware acceptance matrix](docs/hardware-matrix.md)
 
 ## CI artifacts
 
 The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds nine device packages, including AudioReach, Iris VA-API and the opt-in sensor stack. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46400942149)
 
-The native ARM64 workflow built the Ubuntu Erhai v1.0.2 shared kernel, matching OPD2413 device tree, modules and external-module headers. It verified BTF and an external module build. The packaging job provisioned the UniXNU entries with this kernel alone and verified pacman's removal guard and the file-backed boot-switch mailbox. [Kernel notes](docs/kernel-7.4-rc2.md) · [ARM64 verification](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [Pacman packages](https://github.com/shaklow/arch-erhai/actions/runs/47632855144/artifacts/15980969513)
+The native ARM64 workflow verified BTF and an external module build against the packaged headers. The packaging job provisioned the UniXNU entries with the shared kernel and verified pacman's removal guard and the file-backed boot-switch mailbox. The UniXNU test packages are available from Actions pending hardware acceptance. [ARM64 verification](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [Pacman packages](https://github.com/shaklow/arch-erhai/actions/runs/47632855144/artifacts/15980969513)
 
 The ARM64 Mesa baseline `1:26.3.1-3.1`, A8xx runtime-unroll candidate `1:26.3.1-3.2` and A8xx exact-width SSBO candidate `1:26.3.1-3.3` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Runtime-unroll candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Exact-width SSBO candidate](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482) · [Build details](docs/mesa-audit.md)
+
+### Signed package publication
 
 Successful device, kernel and Mesa builds on `arch-erhai` publish their package archives as pre-releases. The kernel build calls the packaging workflow after assembling the kernel and matching DTB. After publishing, the workflow dispatches `my-arch-repo` to verify and sign newer packages. Advance `pkgver` or `pkgrel` when changing package contents. Mesa is imported into the optional testing repository. Firmware and per-device calibration are prepared locally. [Signed software repository](https://github.com/shaklow/my-arch-repo)
 
 Set the `ERHAI_REPO_DISPATCH_TOKEN` repository Actions secret here. Use a GitHub fine-grained token owned by `shaklow`, limited to `my-arch-repo` with repository permission **Actions: Read and write**. Renew it before expiration. If dispatch fails after an archive is published, run **Build and Release Pacman Repo** in `my-arch-repo` with `erhai_only` selected to import it. [Actions secret settings](https://github.com/shaklow/arch-erhai/settings/secrets/actions) · [Run the importer](https://github.com/shaklow/my-arch-repo/actions/workflows/build.yml)
 
 If Mesa passed the ARM64 build and package checks but the archive could not be published, run **Build Erhai Mesa test packages** on `arch-erhai` and enter the original Actions run ID in `reuse_run_id`. The release manifest records the source build run and commit, even when the publication tag points at a later branch tip. [Mesa workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-mesa.yml)
+
+## Ubuntu upstream updates
+
+**Track Ubuntu Erhai releases** checks for a newer official release every day from the GitHub default branch. For a newer release it pins the kernel commit and local firmware manifest together, runs the native ARM64 build and UniXNU package checks, and opens a PR against `codex/arch-erhai-unixnu` after they pass. Maintainers review the PR. Use **Run workflow** with `preview` enabled to check for updates without writing a branch. [Workflow and run history](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Source pins](sources.lock)
 
 ## Build the minimal root filesystem
 
