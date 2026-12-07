@@ -1,27 +1,25 @@
-<h1 align="center">Omarchy (Arch Linux) on the OnePlus Pad 3 tablet (codename: erhai)</h1>
+# Arch Erhai
 
-![Omarchy on the OnePlus Pad 3](docs/omarchy_erhai.png)
+面向一加平板 2 Pro 国行版（`OPD2413`，代号 `erhai`）的 Arch Linux ARM 项目。当前在 UniXNU 测试分支验证 Arch、Android 和 macOS 的全新三系统安装。Arch 提供最小根文件系统和可选的 Denial 桌面，使用 Arch Linux ARM 的官方 Mesa。 [UniXNU 测试分支](https://github.com/shaklow/arch-erhai/tree/codex/arch-erhai-unixnu) · [English development notes](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/README.md)
 
-A full **Omarchy desktop** on your OnePlus Pad 3 — dual-booted with Android. With GPU-accelerated graphics on the 3392x2400 px display or an external monitor over USB-C or HDMI, pogo keyboard, Wi-Fi & Bluetooth, fast charging and up-to-date Linux 7.3 kernel.
+## 安装和验证状态
 
-Do professional work with LibreOffice, Gimp, Blender, VSCode, ... and thousands of other beloved Linux apps. Want to play PC games? Use hangover or steam that use FexEmu/Proton/Wine under the hood.
+**ARM64 构建和离线打包已通过，OPD2413 真机启动尚待验收。** 仍需验证三系统启动、Arch 屏幕接管和系统间切换。全新安装会重新分区并清除 Android 用户数据。开始前先备份。 [UniXNU 安装与回退](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/unixnu.md) · [真机验收清单](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/hardware-matrix.md)
 
-A real Linux tablet PC that utilizes the full power of the Snapdragon 8 Elite!
- 
-* Device: **OnePlus Pad 3** (codename `erhai`, Snapdragon 8 Elite / SM8750).
-* Device: **OnePlus Pad 2+** (codename `erhai`, Snapdragon 8 Elite / SM8750) - !!!**NOT TESTED**, yet!!!
+当前 Arch 安装使用 Ubuntu Erhai v1.0.2 固定的共用内核源码，Arch 自己构建 `7.4.0-rc2-erhai-dev-arch-erhai-v102`、匹配的模块和设备树。首次安装时两个 Arch 菜单项都指向这一套内核。UniXNU 从 Arch 的 ext4 根分区读取启动文件。 [内核说明](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/kernel-7.4-rc2.md)
 
-> ⚠️ Installing **erases all Android data and apps** — Android only comes back as a factory-reset device. **Back up everything** before you proceed!
+| 项目 | 入口 |
+| --- | --- |
+| 内核、headers 和 UniXNU 启动工具 | [ARM64 pacman 包](https://github.com/shaklow/arch-erhai/actions/runs/47632855144/artifacts/15980969513) |
+| 最小根文件系统 | [最小 rootfs 构建记录](https://github.com/shaklow/arch-erhai/actions/runs/46400942149) |
+| Denial 桌面根文件系统 | [桌面说明与下载](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/desktop.md#verified-arm64-artifacts) |
+| 本机固件 | [本地固件包构建说明](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/package-migration.md) |
 
-## Documentation
+## 跟踪上游
 
-* [**Installation**](docs/installation.md) — prerequisites, partitioning, flashing the installer, post-install setup
-* [**Status**](docs/status.md) — what works, what does not (yet), known issues
-* [**Credits**](docs/credits.md) — the people this project stands on
-* [**Delete Linux, Recover Android**](docs/recoverandroid.md) — delete Linux and give the whole disk back to Android
+GitHub Actions 每天检查 Ubuntu Erhai 的正式发布。发现新版后，流程会配套更新内核提交和固件清单，完成原生 ARM64 构建和 UniXNU 打包验收后，再向测试分支提交 PR。合并由维护者审核。 [上游跟踪工作流](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Ubuntu Erhai 发布](https://github.com/yzddmr6/onepluspad-2pro-mainline/releases)
 
-## Community
+## 上游项目和历史资料
 
-Linux on the OnePlus Pad 2+/3 — Telegram: <https://t.me/erhai_linux>
-
-<p align="center">Made with ❤️  in Hamburg, Germany</p>
+- 内核和设备适配来自 Ubuntu Erhai 与共用的 `linux-sm8750`。启动链由上游的 Stage 0、板级 UEFI 和 UniXNU 提供。 [共用内核](https://github.com/yzddmr6/linux-sm8750) · [UniXNU 启动集成](https://github.com/yzddmr6/onepluspad-2pro-macos)
+- Omarchy 是项目早期的移植参考，原始说明与致谢保留在历史提交中。 [Omarchy 历史说明](https://github.com/shaklow/arch-erhai/blob/fb53c9ddad10fa19ac9fdf0b10ace45e85f357b4/README.md) · [原项目](https://github.com/TheMojoMan/oneplus-erhai-omarchy)
