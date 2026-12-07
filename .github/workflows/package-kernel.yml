@@ -119,9 +119,11 @@ jobs:
             cp "$root/usr/share/erhai/unixnu.toml" "$root$fixture/unixnu.toml"
             chroot "$root" /usr/bin/boot-switch default linux --config "$fixture/unixnu.toml"
             grep -Fxq "default = \"linux\"" "$root$fixture/unixnu.toml"
-            truncate -s 4096 "$root$fixture/mailbox"
-            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/mailbox"
-            test "$(head -c 8 "$root$fixture/mailbox")" = STAGE0RQ
+            truncate -s 128 "$root$fixture/sdam2"
+            printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
+            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" |
+              grep -Fxq "mailbox=03fc000000000000"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           shopt -s nullglob

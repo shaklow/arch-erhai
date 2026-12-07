@@ -4,7 +4,7 @@
 
 ## 准备上游安装包
 
-使用上游 macOS `0.5.0` 的固定提交 `1027e2fe9a0ae000de85d42c9d4f9ab8c57816e8`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/1027e2fe9a0ae000de85d42c9d4f9ab8c57816e8/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/1027e2fe9a0ae000de85d42c9d4f9ab8c57816e8/docs/INSTALL.md)
+使用上游 macOS `v0.6.0` 的固定提交 `7fb8c498b4de769d18bff6ddc36fd721218b9266`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.0/docs/INSTALL.md)
 
 ```sh
 python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
@@ -12,7 +12,7 @@ python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
 
 脚本为安装包添加 `unixnu-arch.toml` 并更新对应的文件校验记录。上游安装器在临时 macOS 启动验证结束后将该菜单写到 ESP 的 `EFI/UniXNU/unixnu.toml`。安装完成前使用同一个安装包和工作目录续跑。
 
-先备份设备数据，再按上游说明预览安装，核对序列号和新布局。确认后才执行上游全新安装。它会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。
+从 `0.5.0` 或更早版本迁移到 `0.6.0` 需要全新安装。先单独备份 Android、Arch 和 macOS 的用户数据，再按上游说明预览安装，核对序列号和包含 8 MiB `macos_nvram` 的新布局。全新安装会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。
 
 ```sh
 PARTUUID=$(python3 - "$INSTALL_WORK/install-state.json" <<'PY'
@@ -30,7 +30,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从分支的 Actions 下载 `erhai-boot`、`erhai-boot-switch` 和 Ubuntu Erhai v1.0.2 的共用内核。归档 ZIP 的 SHA-256 为 `d8259cabdb1773ae999d1e15517ada31fd6df2360a9a02db467cb6bc1235d3c2`。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 软件包](https://github.com/shaklow/arch-erhai/actions/runs/47632855144/artifacts/15980969513) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
+在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从 `codex/arch-erhai-unixnu` 分支的打包流程下载 `arch-erhai-unixnu-pacman-packages`，确认其中包含 `erhai-boot-switch-0.6.0-1`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 打包记录](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Acodex%2Farch-erhai-unixnu) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
 
 以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
 
@@ -91,10 +91,10 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 只有安装过第二个不同的内核后，**Arch Linux (fallback)** 才能启动更新前的版本。用 `sudo erhai-boot rollback FAILED_RELEASE FALLBACK_RELEASE` 将其恢复为默认的 Arch 内核。首次安装可从 UniXNU 返回 Android、macOS 或 Fastboot。
 
-从 Arch 可用 `sudo boot-switch list` 查看菜单，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。显式回退项通过 UniXNU 选择。先在真机确认 `/dev/mem` 的邮箱访问和暖重启切换，再启用 `erhai-boot-healthy.service`。
+从 Arch 可用 `sudo boot-switch list` 查看菜单，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。通过 UniXNU 菜单选择 **Arch Linux (fallback)**。`v0.6.0` 通过 PMIC SDAM2 保存一次性请求和启动计数，Arch 的工具经由内核的 NVMEM sysfs 访问它。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 
-当前固定版本的上游 `tools/install update` 会保留 `unixnu.toml`。在执行增量更新前，用上游预览核对 Stage 0、UEFI 及系统卷的兼容条件。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/1027e2fe9a0ae000de85d42c9d4f9ab8c57816e8/docs/INSTALL.md#升级)
+后续兼容版本可使用上游 `tools/install update` 保留 `unixnu.toml` 和用户数据。先用上游预览核对 Stage 0、UEFI、系统卷及 Data 容量的兼容条件。`0.5.0` 到 `0.6.0` 按本页的全新安装步骤迁移。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.0/docs/INSTALL.md#升级)
 
 ## 真机验收
 
-记录冷启动三项，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 后再将迁移发布到滚动软件源。
+记录三系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 后再将迁移发布到滚动软件源。

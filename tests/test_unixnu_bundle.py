@@ -20,6 +20,7 @@ class UnixnuBundleTests(unittest.TestCase):
             original = {
                 "format": 2,
                 "layout": "android-linux-macos",
+                "version": "0.6.0",
                 "files": {
                     "esp": {"name": "esp.fat"},
                     "ext4_dxe": {"name": "Ext4Dxe.efi"},
@@ -31,6 +32,13 @@ class UnixnuBundleTests(unittest.TestCase):
                     },
                 },
             }
+            old = {**original, "version": "0.5.0"}
+            manifest_path.write_text(json.dumps(old))
+            with self.assertRaisesRegex(ValueError, "expected a macOS 0.6.0 installer bundle"):
+                stage_menu(bundle)
+            self.assertEqual(json.loads(manifest_path.read_text()), old)
+            self.assertFalse((bundle / "unixnu-arch.toml").exists())
+
             manifest_path.write_text(json.dumps(original))
             source.write_bytes(b"corrupt")
             with self.assertRaisesRegex(ValueError, "does not match"):

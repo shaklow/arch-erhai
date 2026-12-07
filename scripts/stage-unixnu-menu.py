@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select the Arch menu in a private UniXNU format-2 installer bundle."""
+"""Select the Arch menu in a private UniXNU installer bundle."""
 
 import argparse
 import hashlib
@@ -10,6 +10,7 @@ import tempfile
 
 
 MENU = Path(__file__).resolve().parents[1] / "boot/unixnu/unixnu.toml"
+BUNDLE_VERSION = "0.6.0"
 
 
 def stage_menu(bundle):
@@ -17,6 +18,8 @@ def stage_menu(bundle):
     manifest = json.loads(manifest_path.read_text())
     if manifest.get("format") != 2 or manifest.get("layout") != "android-linux-macos":
         raise ValueError("expected a format-2 android-linux-macos installer bundle")
+    if manifest.get("version") != BUNDLE_VERSION:
+        raise ValueError(f"expected a macOS {BUNDLE_VERSION} installer bundle")
     files = manifest["files"]
     if not {"esp", "uni_xnu_efi", "ext4_dxe", "unixnu_toml"} <= files.keys():
         raise ValueError("bundle has an incomplete UniXNU installation")

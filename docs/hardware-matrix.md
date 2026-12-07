@@ -5,7 +5,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Check | Initial evidence and acceptance |
 | --- | --- |
 | Device identity | Record OPD2413 model, RAM variant, ColorOS build, panel and touch family and UFS layout. Identify stock recovery and backups before requesting authority for device changes. |
-| Stage 0 and UniXNU | Verify the physical menu, the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check the retained mailbox for Linux/macOS warm switching with existing kernel protections. |
+| Stage 0 and UniXNU v0.6.0 | Verify the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check the menu timeout, fallback after a failed default and Linux/macOS warm switching through PMIC SDAM2. |
 | Shared v1.0.2 kernel | Use `7.4.0-rc2-erhai-dev-arch-erhai-v102` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots. |
 | Storage and networking | Use an ordinary dedicated file on the Linux filesystem for fio and check UFS errors after load and resume. Verify Wi-Fi join, stable addressing and reconnection, Bluetooth and SSH. |
 | Display and input | Start at 120 Hz. Verify internal/USB-C displays, touch mapping in each orientation, pen pressure, keyboard F-keys and hotplug, and cover input gating. |
@@ -28,7 +28,7 @@ From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURC
 1. Record the exact device and Android build, current Android slot, readable partition map, and the stock boot files for the slot under test. Verify the archive below. Keep the matching stock images and a copy of the partition map available from a separate machine.
 2. At the authorized device session, follow [UniXNU provisioning](unixnu.md), confirm the new root PARTUUID and bootloader recovery access, then verify the Android and macOS entries before Arch.
 3. Boot the shared v1.0.2 kernel and record UEFI logs, DTB and ABL display handoff, and display state. Verify stock Bluetooth firmware selection, USB-C operation in both orientations, and pen charging.
-4. Exercise `boot-switch` from Arch and macOS before enabling the Linux health service. With a future kernel revision, verify both menu entries after a live pacman update and exercise [`erhai-boot rollback`](unixnu.md#更新内核与回退).
+4. Record `sudo boot-switch dump` and `sudo boot-switch boot-stage` from Arch. Exercise `boot-switch` from Arch and macOS, then verify the graphical boot health service clears the counters. With a future kernel revision, verify both menu entries after a live pacman update and exercise [`erhai-boot rollback`](unixnu.md#更新内核与回退).
 
 ## Offline backup files
 
