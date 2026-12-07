@@ -1,6 +1,6 @@
 pkgname=erhai-boot
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Versioned boot deployment and kernel fallback for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/shaklow/arch-erhai'
@@ -20,7 +20,7 @@ sha256sums=(
   '3debb13b64c1f20ad678ee5e9f593a928de04abbae91a6815f423b255a636d01'
   '3ca94a6bd26b811d6bed42d3e2d64632d83bce07255e23a532794a79399bd01a'
   '666ac337b056e4028f9cac844b9f66be8f76172805a311e5e954a5d3d5a2741d'
-  '139765db188694d3ff994114eb1af376632a0802cb5c3626b3232b583df4fb73'
+  '453b96ca9e9b03e8c902b28b26a41592fe95d38744daedf19eae136b4ffc8cde'
   'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010'
 )
 
