@@ -4,13 +4,13 @@
 
 ## 安装和验证状态
 
-**UniXNU 测试分支已更新到上游 macOS `v0.6.0`，ARM64 打包已通过。** OPD2413 仍需验证三系统启动、Arch 屏幕接管和系统间切换。从 `0.5.0` 或更早版本迁移需要重新安装和分区，开始前先备份三系统的用户数据。全新安装会清除 Android 用户数据。 [UniXNU 安装与回退](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/unixnu.md) · [真机验收清单](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/hardware-matrix.md)
+**UniXNU 测试分支已更新到上游 macOS `v0.6.3`，ARM64 打包已通过。** OPD2413 仍需验证三系统启动、Arch 屏幕接管和系统间切换。已安装的 `0.6.0` 至 `0.6.2` 可在通过上游兼容校验后增量更新，保留 Arch 菜单和用户数据。从 `0.5.0` 或更早版本迁移需要备份后重新安装和分区。 [UniXNU 安装与回退](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/unixnu.md) · [真机验收清单](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/hardware-matrix.md)
 
 当前 Arch 安装使用 Ubuntu Erhai v1.0.2 固定的共用内核源码，Arch 自己构建 `7.4.0-rc2-erhai-dev-arch-erhai-v102`、匹配的模块和设备树。首次安装时两个 Arch 菜单项都指向这一套内核。UniXNU 从 Arch 的 ext4 根分区读取启动文件。 [内核说明](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/kernel-7.4-rc2.md)
 
 | 项目 | 入口 |
 | --- | --- |
-| 内核、headers 和 UniXNU v0.6.0 启动工具 | [ARM64 pacman 包](https://github.com/shaklow/arch-erhai/actions/runs/47807515645/artifacts/16054266703) |
+| 内核、headers 和 UniXNU v0.6.3 启动工具 | [ARM64 pacman 包](https://github.com/shaklow/arch-erhai/actions/runs/48056114081/artifacts/16166191165) |
 | 最小根文件系统 | [最小 rootfs 构建记录](https://github.com/shaklow/arch-erhai/actions/runs/46400942149) |
 | Denial 桌面根文件系统 | [桌面说明与下载](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/desktop.md#verified-arm64-artifacts) |
 | 本机固件 | [本地固件包构建说明](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/docs/package-migration.md) |
