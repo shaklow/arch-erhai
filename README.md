@@ -22,4 +22,4 @@ GitHub Actions 每天检查 Ubuntu Erhai 的正式发布。发现新版后，流
 ## 上游项目和历史资料
 
 - 内核和设备适配来自 Ubuntu Erhai 与共用的 `linux-sm8750`。启动链由上游的 Stage 0、板级 UEFI 和 UniXNU 提供。 [共用内核](https://github.com/yzddmr6/linux-sm8750) · [UniXNU 启动集成](https://github.com/yzddmr6/onepluspad-2pro-macos)
-- Omarchy 是项目早期的移植参考，原始说明与致谢保留在历史提交中。 [Omarchy 历史说明](https://github.com/shaklow/arch-erhai/blob/fb53c9ddad10fa19ac9fdf0b10ace45e85f357b4/README.md) · [原项目](https://github.com/TheMojoMan/oneplus-erhai-omarchy)
+- Omarchy 是项目早期的移植参考，原始说明与致谢保留在历史提交中。 [Omarchy 历史说明](https://github.com/shaklow/arch-erhai/blob/fb53c9ddad10fa19ac9fdf0b10ace45e85f357b4/README.md) · [上游致谢](docs/credits.md) · [原项目](https://github.com/TheMojoMan/oneplus-erhai-omarchy)
