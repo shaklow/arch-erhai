@@ -107,6 +107,11 @@ jobs:
             chroot "$root" /usr/bin/erhai-boot --root "$fixture" publish-split "$release" "$fixture/$release.initramfs"
             test "$(cat "$root$fixture/boot/erhai/fallback/kernelrelease")" = "$release"
             test "$(cat "$root$fixture/boot/erhai/current/kernelrelease")" = "$release"
+            for entry in current fallback; do
+              for file in vmlinuz initrd.img dtb cmdline; do
+                test -s "$root$fixture/boot/erhai/$entry/$file"
+              done
+            done
             chroot "$root" /usr/bin/erhai-boot --root "$fixture" status
 
             mount --bind "$root$fixture/boot" "$root/boot"
@@ -118,11 +123,27 @@ jobs:
             umount "$root/boot"
 
             cp "$root/usr/share/erhai/unixnu.toml" "$root$fixture/unixnu.toml"
+            export BOOT_SWITCH_DT_DIR="$fixture/device-tree"
+            mkdir -p "$root$BOOT_SWITCH_DT_DIR/chosen"
+            # Big-endian installed-system bitmap for Android and Linux.
+            printf "\\000\\000\\000\\012" > "$root$BOOT_SWITCH_DT_DIR/chosen/erhai,installed-os"
             chroot "$root" /usr/bin/boot-switch default linux --config "$fixture/unixnu.toml"
             grep -Fxq "default = \"linux\"" "$root$fixture/unixnu.toml"
+            chroot "$root" /usr/bin/boot-switch list --config "$fixture/unixnu.toml" > "$work/build/boot-switch-list.log"
+            grep -Fxq "* linux" "$work/build/boot-switch-list.log"
+            grep -Fxq "  android" "$work/build/boot-switch-list.log"
+            if grep -Fq "macos" "$work/build/boot-switch-list.log"; then
+              echo "boot-switch listed an absent macOS installation"
+              exit 1
+            fi
             truncate -s 128 "$root$fixture/sdam2"
             printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
             chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
+            if chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/boot-switch-reject.log" 2>&1; then
+              echo "boot-switch accepted an absent macOS target"
+              exit 1
+            fi
+            grep -F "is not installed" "$work/build/boot-switch-reject.log"
             chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" |
               grep -Fxq "mailbox=03fc000000000000"
           ' bash "$bootstrap" "$PWD"
