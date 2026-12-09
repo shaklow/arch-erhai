@@ -1,6 +1,6 @@
 # Arch Erhai
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `erhai`). This branch targets installations of Arch, Android and macOS using the UniXNU integration from upstream macOS `v0.6.3`. The Arch rootfs uses Arch Linux ARM's official Mesa packages, with a minimal profile and an optional Denial desktop.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `erhai`). This branch targets installations of Arch, Android and macOS using the UniXNU integration from upstream macOS `v0.7.0`. The Arch rootfs uses Arch Linux ARM's official Mesa packages, with a minimal profile and an optional Denial desktop.
 
 ## Installation and status
 
@@ -12,7 +12,7 @@ Native ARM64 builds and offline package checks passed. Booting all three systems
 
 The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds nine device packages, including AudioReach, Iris VA-API and the opt-in sensor stack. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46400942149)
 
-The native ARM64 kernel workflow verified BTF and an external module build against the packaged headers. The UniXNU packaging workflow checks both split-file entries, pacman's removal guard, the installed-system inventory and the SDAM2 protocol. Download the `v0.6.3` test packages from a successful packaging run on this branch. [Kernel verification](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [UniXNU packaging](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Acodex%2Farch-erhai-unixnu)
+The native ARM64 kernel workflow verified BTF and an external module build against the packaged headers. The UniXNU packaging workflow checks both split-file entries, pacman's removal guard, the installed-system inventory and the SDAM2 protocol. The `v0.7.0` installation uses the existing ARM64 archive with `erhai-boot-switch-0.6.3-1`. The graphical picker comes from upstream's updated `UniXNU.efi`. [Kernel verification](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [ARM64 packages](https://github.com/shaklow/arch-erhai/actions/runs/48056114081/artifacts/16166191165)
 
 The ARM64 Mesa baseline `1:26.3.1-3.1`, A8xx runtime-unroll candidate `1:26.3.1-3.2` and A8xx exact-width SSBO candidate `1:26.3.1-3.3` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Runtime-unroll candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Exact-width SSBO candidate](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482) · [Build details](docs/mesa-audit.md)
 

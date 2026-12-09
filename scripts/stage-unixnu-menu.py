@@ -10,7 +10,7 @@ import tempfile
 
 
 MENU = Path(__file__).resolve().parents[1] / "boot/unixnu/unixnu.toml"
-BUNDLE_VERSION = "0.6.3"
+BUNDLE_VERSION = "0.7.0"
 
 
 def stage_menu(bundle):

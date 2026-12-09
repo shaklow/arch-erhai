@@ -5,7 +5,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Check | Initial evidence and acceptance |
 | --- | --- |
 | Device identity | Record OPD2413 model, RAM variant, ColorOS build, panel and touch family and UFS layout. Identify stock recovery and backups before requesting authority for device changes. |
-| Stage 0 and UniXNU v0.6.3 | Verify the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check the menu timeout, the installed-system bitmap, manual fallback when the primary Arch entry is unavailable and Linux/macOS warm switching through PMIC SDAM2. |
+| Stage 0 and UniXNU v0.7.0 | Verify the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check touch, keyboard and language selection in the graphical picker, the installed-system bitmap, manual Arch fallback and Linux/macOS warm switching through PMIC SDAM2. |
 | Shared v1.0.2 kernel | Use `7.4.0-rc2-erhai-dev-arch-erhai-v102` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots. |
 | Storage and networking | Use an ordinary dedicated file on the Linux filesystem for fio and check UFS errors after load and resume. Verify Wi-Fi join, stable addressing and reconnection, Bluetooth and SSH. |
 | Display and input | Start at 120 Hz. Verify internal/USB-C displays, touch mapping in each orientation, pen pressure, keyboard F-keys and hotplug, and cover input gating. |
@@ -13,7 +13,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Audio and sensors | Verify speaker, microphone, Bluetooth and USB/DP audio, and record stock speaker protection limitations. Verify all orientations, ambient light, and stopping and restarting sensor streams over sleep. |
 | Adreno compute | Compare Mesa `3.1`, `3.2` and `3.3` on the same kernel. Check aligned and unaligned storage-buffer addresses, descriptor arrays and dynamic offsets, exact `vec3` results and robustness2. Record GPU errors and compare output before measuring performance. |
 | Desktop | Use the [Denial desktop image](desktop.md) with stock Mesa first. Verify SDDM touch and on-screen password entry, Denial Wayland login, logout back to the greeter, lock and unlock, suspend and resume, and usable scale and touch mapping. Record the DRM connector and mode before setting display defaults. Check Fcitx5 input in Wayland and Xwayland applications. |
-| Update and recovery | Verify the four boot files and matching modules. Check that the v0.6.3 incremental update preserves the existing Arch menu and user data on a compatible v0.6.x installation. Check ColorOS OTA recovery and Arch kernel fallback when a later kernel is available. |
+| Update and recovery | Verify the four boot files and matching modules. Check that the v0.7.0 incremental update preserves the existing Arch menu and user data on a compatible v0.6.x installation. Check ColorOS OTA recovery and Arch kernel fallback when a later kernel is available. |
 
 ## Read-only collection
 

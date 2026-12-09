@@ -4,7 +4,7 @@
 
 ## 准备上游安装包
 
-使用上游 macOS `v0.6.3` 的固定提交 `7832e6c45b96d65394727e32db10c23116f03e47`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.3/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.3/docs/INSTALL.md)
+使用上游 macOS `v0.7.0` 的固定提交 `48e16cb37eda89b6b2ef7d6f0d5a19e769ab04ea`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/INSTALL.md)
 
 ```sh
 python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
@@ -12,7 +12,7 @@ python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
 
 脚本为安装包添加 `unixnu-arch.toml` 并更新对应的文件校验记录。上游安装器在临时 macOS 启动验证结束后将该菜单写到 ESP 的 `EFI/UniXNU/unixnu.toml`。安装完成前使用同一个安装包和工作目录续跑。
 
-从 `0.5.0` 或更早版本迁移到 `0.6.3` 需要全新安装。先单独备份 Android、Arch 和 macOS 的用户数据，再按上游说明预览安装，核对序列号和包含 8 MiB `macos_nvram` 的新布局。全新安装会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。已装 `0.6.0` 至 `0.6.2` 的设备可直接查阅[增量升级](#增量升级-macos-和-unixnu)。
+从 `0.5.0` 或更早版本迁移到 `0.7.0` 需要全新安装。先单独备份 Android、Arch 和 macOS 的用户数据，再按上游说明预览安装，核对序列号和包含 8 MiB `macos_nvram` 的新布局。全新安装会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。已装 `0.6.x` 的设备可直接查阅[增量升级](#增量升级-macos-和-unixnu)。
 
 ```sh
 PARTUUID=$(python3 - "$INSTALL_WORK/install-state.json" <<'PY'
@@ -30,7 +30,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从 `codex/arch-erhai-unixnu` 分支的打包流程下载 `arch-erhai-unixnu-pacman-packages`，确认其中包含 `erhai-boot-switch-0.6.3-1`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 打包记录](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Acodex%2Farch-erhai-unixnu) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
+在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。沿用已验证的 ARM64 软件包归档，其中包含 `erhai-boot-switch-0.6.3-1`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 软件包](https://github.com/shaklow/arch-erhai/actions/runs/48056114081/artifacts/16166191165) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
 
 以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
 
@@ -83,6 +83,8 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 `linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 v1.0.2 内核。
 
+在支持的横屏图形模式下，`v0.7.0` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
+
 ## 更新内核与回退
 
 以后通过 `pacman -U` 安装新版本内核及其对应 headers。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
@@ -95,7 +97,7 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 ## 增量升级 macOS 和 UniXNU
 
-已装 `0.6.0` 至 `0.6.2` 的设备可用 `v0.6.3` 安装包运行上游 `tools/install update`。先预览计划，再按上游说明执行。安装器检查 Stage 0、板级 UEFI、macOS 系统卷和 Data 容量是否匹配。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。Arch 侧用 `pacman -U` 安装新归档中的 `erhai-boot-switch-0.6.3-1`，搭配新版 UniXNU 显示和校验已安装系统。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.6.3/docs/INSTALL.md#升级)
+已装 `0.6.x` 的设备可用 `v0.7.0` 安装包运行上游 `tools/install update`。先预览计划，再按上游说明执行。安装器检查 Stage 0、板级 UEFI、macOS 系统卷和 Data 容量是否匹配。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.6.3-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/INSTALL.md#升级)
 
 ## 真机验收
 
