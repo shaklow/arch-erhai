@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（`OPD2413`，代号 `erhai`）的 Arch Linux ARM 项目。当前在 UniXNU 测试分支验证 Arch、Android 和 macOS 的全新三系统安装。Arch 提供最小根文件系统和可选的 Denial 桌面，使用 Arch Linux ARM 的官方 Mesa。 [UniXNU 测试分支](https://github.com/shaklow/arch-erhai/tree/codex/arch-erhai-unixnu) · [English development notes](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/README.md)
+面向一加平板 2 Pro 国行版（`OPD2413`，代号 `erhai`）的 Arch Linux ARM 项目。当前以 UniXNU 为引导，支持 Arch、Android 和 macOS 的三系统方案，实机验收仍在进行。Arch 提供最小根文件系统和可选的 Denial 桌面，使用 Arch Linux ARM 的官方 Mesa。 [UniXNU 测试分支](https://github.com/shaklow/arch-erhai/tree/codex/arch-erhai-unixnu) · [English development notes](https://github.com/shaklow/arch-erhai/blob/codex/arch-erhai-unixnu/README.md)
 
 ## 安装和验证状态
 
@@ -20,6 +20,8 @@
 GitHub Actions 每天检查 Ubuntu Erhai 的正式发布。发现新版后，流程会配套更新内核提交和固件清单，完成原生 ARM64 构建和 UniXNU 打包验收后，再向测试分支提交 PR。合并由维护者审核。 [上游跟踪工作流](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Ubuntu Erhai 发布](https://github.com/yzddmr6/onepluspad-2pro-mainline/releases)
 
 ## 上游项目和历史资料
+
+- 早期 UKI/rEFInd 方案已归档。已有安装可使用归档指南和已发布的签名包。 [归档源码](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind) · [归档指南](https://github.com/shaklow/arch-erhai/blob/archive-uki-refind/docs/uki.md) · [历史 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
 - 内核和设备适配来自 Ubuntu Erhai 与共用的 `linux-sm8750`。启动链由上游的 Stage 0、板级 UEFI 和 UniXNU 提供。 [共用内核](https://github.com/yzddmr6/linux-sm8750) · [UniXNU 启动集成](https://github.com/yzddmr6/onepluspad-2pro-macos)
 - Omarchy 是项目早期的移植参考，原始说明与致谢保留在历史提交中。 [Omarchy 历史说明](https://github.com/shaklow/arch-erhai/blob/fb53c9ddad10fa19ac9fdf0b10ace45e85f357b4/README.md) · [上游致谢](docs/credits.md) · [原项目](https://github.com/TheMojoMan/oneplus-erhai-omarchy)
