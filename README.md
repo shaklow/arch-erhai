@@ -22,7 +22,7 @@ The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-re
 
 ## Ubuntu upstream updates
 
-**Track Ubuntu Erhai releases** checks for a newer official release every day from the GitHub default branch. For a newer release it pins the kernel commit and local firmware manifest together, runs the native ARM64 build and UniXNU package checks, and opens a PR against `codex/arch-erhai-unixnu` after they pass. Maintainers review the PR. Use **Run workflow** with `preview` enabled to check for updates without writing a branch. [Workflow and run history](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Source pins](sources.lock)
+**Track Ubuntu Erhai releases** checks for a newer official release every day from the GitHub default branch. For a newer release it pins the kernel commit and local firmware manifest together, runs the native ARM64 build and UniXNU package checks, and opens a PR against `arch-erhai-unixnu` after they pass. Maintainers review the PR. Use **Run workflow** with `preview` enabled to check for updates without writing a branch. [Workflow and run history](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Source pins](sources.lock)
 
 ## Build the minimal root filesystem
 
