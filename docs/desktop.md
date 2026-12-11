@@ -1,6 +1,6 @@
 # Denial desktop image
 
-The `denial` profile adds Denial `0.6.12`, its matching Flutter engine, SDDM and its Qt virtual keyboard to the minimal ARM64 userspace. SDDM uses its Xorg greeter and lists Denial as a Wayland session. Denial uses the mobile shell after login. The profile also includes PipeWire, WirePlumber, the desktop portals, and Fcitx5 with the Chinese input add-ons. It uses Arch Linux ARM's Mesa, Freedreno and software Vulkan packages. Use this profile for desktop login checks before comparing the experimental Mesa builds. [Mesa candidates](mesa-audit.md)
+The `denial` profile adds Denial `0.7.0`, its matching Flutter engine, SDDM and its Qt virtual keyboard to the minimal ARM64 userspace. SDDM uses its Xorg greeter and lists Denial as a Wayland session. Denial uses the mobile shell after login. The profile also includes PipeWire, WirePlumber, the desktop portals, and Fcitx5 with the Chinese input add-ons. It uses Arch Linux ARM's Mesa, Freedreno and software Vulkan packages. Use this profile for desktop login checks before comparing the experimental Mesa builds. [Mesa candidates](mesa-audit.md)
 
 ## Previous ARM64 desktop artifacts
 
@@ -10,7 +10,7 @@ Unzip each artifact and run `sha256sum --check *.sha256` in the extracted direct
 
 ## OPD2413 rotation
 
-The full desktop build includes `erhai-sensors` and `erhai-steinerd`. It selects the native Denial sensor service, which pauses claimed streams through logind before sleep. The service waits for the device owner's ROM configuration, per-unit registry and explicit sensor opt-in. Supply those locally before testing rotation. On an existing image, set `DENIAL_SHELL_PROFILE=mobile` in `/etc/denial/session.conf` and follow the same sensor setup. Set the profile to `desktop` to return to the desktop shell at the next login. [Sensor setup and rollback](package-migration.md#sensor-setup)
+The full desktop build includes `erhai-sensors` and `erhai-steinerd`. It selects the native Denial sensor service, which pauses claimed streams through logind before sleep. The service waits for the device owner's ROM configuration, per-unit registry and explicit sensor opt-in. Supply those locally before testing rotation. Denial 0.7.0 also reads the same service for automatic brightness when that setting is enabled. Verify ambient-light reads and brightness changes on the OPD2413. On an existing image, set `DENIAL_SHELL_PROFILE=mobile` in `/etc/denial/session.conf` and follow the same sensor setup. Set the profile to `desktop` to return to the desktop shell at the next login. [Sensor setup and rollback](package-migration.md#sensor-setup)
 
 ## Build and replay
 
@@ -26,7 +26,7 @@ sudo scripts/build-image.sh dist/desktop/arch-erhai-denial-aarch64.tar.zst \
   dist/desktop/arch-erhai-denial-aarch64.ext4 5G --profile denial
 ```
 
-Use the actual filename printed by `makepkg` if the host uses a different package compression. The build verifies the two locked Denial hashes and signatures and trusts the Denial key only in a temporary build keyring. Pacman requires signatures for the distribution and Denial packages. If the rolling official repository has retired the locked Denial pair, use `--denial-packages DIRECTORY` with the two original archives, detached signatures and `denial-repo-key.asc`. The build verifies the same hashes, signatures and signing key. The Actions workflow falls back to the [original ARM64 replay artifact](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431951503) while that artifact is available. Save the smaller Denial pair or the signed package bundle for later builds. The three local Erhai archives come from the project recipes. Omit `--sensor-packages` to build a mobile-shell image without the Erhai sensor packages.
+Use the actual filename printed by `makepkg` if the host uses a different package compression. The build verifies the two locked Denial hashes and signatures and trusts the Denial key only in a temporary build keyring. Pacman requires signatures for the distribution and Denial packages. If the rolling official repository has retired the locked Denial pair, use `--denial-packages DIRECTORY` with the two original archives, detached signatures and `denial-repo-key.asc`. The build verifies the same hashes, signatures and signing key. On GitHub Actions, set `denial_replay_run` to a matching desktop build run that still has its signed build-input artifact. Save the smaller Denial pair or the signed package bundle for later builds. The three local Erhai archives come from the project recipes. Omit `--sensor-packages` to build a mobile-shell image without the Erhai sensor packages.
 
 Keep `package-bundle` and `local-packages` to replay the same package transaction. Replay verifies the signed archive set and checks the locked Denial pair again. Compare the package manifests to confirm the same versions.
 

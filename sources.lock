@@ -87,23 +87,23 @@
   },
   "denial": {
     "repository": "https://github.com/denialwm/denial.git",
-    "ref": "v0.6.12",
-    "commit": "8dc0d842be6bdd3626ddc197598d8da59bab26c8",
-    "flutter_engine_abi": "3.47.5.denial3",
+    "ref": "v0.7.0",
+    "commit": "9ca3fdfe8248774a271b09e04767ff6cdda1d183",
+    "flutter_engine_abi": "3.47.5.denial4",
     "flutter_engine_revision": "af7e796e161ae0bb1ff0758c71a7105418bd9ded",
-    "flutter_source_commit": "43820dd6744d93065e49d8f96b954186a7173bab",
+    "flutter_source_commit": "9ce0c93a1acd6f7faae154837b3a5be8c63a73e1",
     "manifest": "packaging/arch/flutter-engine/manifest.aarch64.json",
     "repo_key_url": "https://packages.denialwm.org/denial-repo-key.asc",
     "repo_key_fingerprint": "AE4108FA5E91E26BE0EE331E0F5B3AD16E023091",
     "package_base_url": "https://packages.denialwm.org/arch/aarch64",
     "packages": [
       {
-        "filename": "denial-0.6.12-1-aarch64.pkg.tar.zst",
-        "sha256": "fc5ebb064b1593586b86e368ec339473f4eb77483ee33f453e75344fed287b0e"
+        "filename": "denial-0.7.0-1-aarch64.pkg.tar.zst",
+        "sha256": "49a756aded146e5e5197c23c9571b723d1d3669abe199612e08a8dccfd5dda07"
       },
       {
-        "filename": "denial-flutter-engine-1:0.6.12-1-aarch64.pkg.tar.zst",
-        "sha256": "fd4bb6e9e79a64c845d99590a0a36f6a46cd5675b196a1e759d2386b6c183f13"
+        "filename": "denial-flutter-engine-1:0.7.0-1-aarch64.pkg.tar.zst",
+        "sha256": "baf1520e9a338dd7a339730d4d185baa7f21e669328105f7bc41d1f70366cda5"
       }
     ]
   },

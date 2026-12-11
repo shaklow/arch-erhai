@@ -9,11 +9,16 @@ on:
       - packages/erhai-sensors/**
       - packages/erhai-steinerd/**
       - profiles/denial/**
+      - sources.lock
       - scripts/build-rootfs.sh
       - scripts/fetch-denial-packages.sh
       - scripts/verify-desktop.sh
       - scripts/verify-rootfs.py
   workflow_dispatch:
+    inputs:
+      denial_replay_run:
+        description: Optional desktop run with the same locked Denial packages
+        type: string
 
 permissions:
   actions: read
@@ -30,15 +35,17 @@ jobs:
       - name: Resolve the locked Denial packages
         env:
           GH_TOKEN: ${{ github.token }}
+          DENIAL_REPLAY_RUN: ${{ inputs.denial_replay_run }}
         run: |
           mkdir -p dist
-          if scripts/fetch-denial-packages.sh dist/denial-packages; then
+          if [[ -z $DENIAL_REPLAY_RUN ]]; then
+            scripts/fetch-denial-packages.sh dist/denial-packages
             exit 0
           fi
-          # The rolling upstream can remove a package while the pin is still
-          # needed. Recover the original upstream-signed pair from the replay.
+          [[ $DENIAL_REPLAY_RUN =~ ^[1-9][0-9]*$ ]]
+          # Recover the original upstream-signed pair from a matching replay.
           source="$RUNNER_TEMP/denial-build-inputs"
-          gh run download 46530016174 --repo "$GITHUB_REPOSITORY" \
+          gh run download "$DENIAL_REPLAY_RUN" --repo "$GITHUB_REPOSITORY" \
             --name arch-erhai-denial-build-inputs --dir "$source"
           (cd "$source" && sha256sum --check --strict arch-erhai-denial-build-inputs.sha256)
           mkdir "$source/locked"
