@@ -59,7 +59,7 @@ jobs:
             echo "$tag is already published"
             exit 0
           fi
-          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts" +            -X GET -f name="$artifact" --jq '[.artifacts[] | select(.expired == false)] | max_by(.id)')
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?name=$artifact" --jq '[.artifacts[] | select(.expired == false)] | max_by(.id)')
           id=$(jq -er .id <<< "$metadata")
           digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > build.zip
