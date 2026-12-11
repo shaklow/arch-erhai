@@ -2,7 +2,7 @@ name: Build the shared Erhai kernel for UniXNU
 
 on:
   push:
-    branches: [codex/arch-erhai-unixnu]
+    branches: [arch-erhai-unixnu]
     paths:
       - .github/workflows/build-kernel.yml
       - scripts/build-kernel.sh

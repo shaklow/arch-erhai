@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: codex/arch-erhai-unixnu
+          ref: arch-erhai-unixnu
       - name: Check the official Ubuntu Erhai release
         id: sync
         env:
@@ -49,7 +49,7 @@ jobs:
           fi
           tag=$(jq -er .latest <<< "$result")
           branch="automation/ubuntu-erhai-$tag"
-          if [[ -n $(gh pr list --head "$branch" --base codex/arch-erhai-unixnu --json number --jq '.[].number') ]]; then
+          if [[ -n $(gh pr list --head "$branch" --base arch-erhai-unixnu --json number --jq '.[].number') ]]; then
             exit 0
           fi
 
@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: shaklow/arch-erhai/.github/workflows/build-kernel.yml@codex/arch-erhai-unixnu
+    uses: shaklow/arch-erhai/.github/workflows/build-kernel.yml@arch-erhai-unixnu
     with:
       revision: ${{ needs.prepare.outputs.revision }}
 
@@ -105,9 +105,9 @@ jobs:
 
           The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review any upstream changes to hardware support or firmware and record physical-device validation before publishing.
           EOF
-          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base codex/arch-erhai-unixnu --head "$UPDATE_BRANCH" \
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base arch-erhai-unixnu --head "$UPDATE_BRANCH" \
             --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"; then
-            printf '[Open a PR for the verified update](%s/%s/compare/codex/arch-erhai-unixnu...%s?expand=1)\n' \
+            printf '[Open a PR for the verified update](%s/%s/compare/arch-erhai-unixnu...%s?expand=1)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$UPDATE_BRANCH" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
