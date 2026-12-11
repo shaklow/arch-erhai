@@ -1,23 +1,6 @@
 name: Build Erhai Denial desktop
 
 on:
-  push:
-    branches: [arch-erhai]
-    paths:
-      - .github/workflows/build-desktop.yml
-      - scripts/build-rootfs.sh
-      - scripts/verify-rootfs.py
-      - scripts/export-rootfs-packages.py
-      - scripts/build-image.sh
-      - scripts/verify-image.sh
-      - scripts/verify-desktop.sh
-      - scripts/build-packages.sh
-      - scripts/fetch-alarm-bootstrap.sh
-      - scripts/fetch-denial-packages.sh
-      - profiles/minimal/**
-      - profiles/denial/**
-      - packages/erhai-sddm/**
-      - sources.lock
   workflow_dispatch:
 
 permissions:

@@ -16,13 +16,9 @@ The native ARM64 kernel workflow verified BTF and an external module build again
 
 The ARM64 Mesa baseline `1:26.3.1-3.1`, A8xx runtime-unroll candidate `1:26.3.1-3.2` and A8xx exact-width SSBO candidate `1:26.3.1-3.3` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Runtime-unroll candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Exact-width SSBO candidate](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482) · [Build details](docs/mesa-audit.md)
 
-### Signed package publication
+### Archived UKI/rEFInd installation
 
-Successful device, kernel and Mesa builds on `arch-erhai` publish their package archives as pre-releases. The kernel build calls the packaging workflow after assembling the kernel and matching DTB. After publishing, the workflow dispatches `my-arch-repo` to verify and sign newer packages. Advance `pkgver` or `pkgrel` when changing package contents. Mesa is imported into the optional testing repository. Firmware and per-device calibration are prepared locally. [Signed software repository](https://github.com/shaklow/my-arch-repo)
-
-Set the `ERHAI_REPO_DISPATCH_TOKEN` repository Actions secret here. Use a GitHub fine-grained token owned by `shaklow`, limited to `my-arch-repo` with repository permission **Actions: Read and write**. Renew it before expiration. If dispatch fails after an archive is published, run **Build and Release Pacman Repo** in `my-arch-repo` with `erhai_only` selected to import it. [Actions secret settings](https://github.com/shaklow/arch-erhai/settings/secrets/actions) · [Run the importer](https://github.com/shaklow/my-arch-repo/actions/workflows/build.yml)
-
-If Mesa passed the ARM64 build and package checks but the archive could not be published, run **Build Erhai Mesa test packages** on `arch-erhai` and enter the original Actions run ID in `reuse_run_id`. The release manifest records the source build run and commit, even when the publication tag points at a later branch tip. [Mesa workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-mesa.yml)
+The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-refind`. The signed ARM64 feed retains the 7.2.15 packages for existing installations. Use the UniXNU Actions packages for the current three-system setup. [Legacy source](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind) · [Legacy recovery](https://github.com/shaklow/arch-erhai/blob/archive-uki-refind/docs/uki.md) · [Legacy ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
 ## Ubuntu upstream updates
 

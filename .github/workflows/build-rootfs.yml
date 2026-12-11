@@ -1,22 +1,6 @@
 name: Build Arch Linux ARM minimal rootfs
 
 on:
-  push:
-    branches: [arch-erhai]
-    paths:
-      - .github/workflows/build-rootfs.yml
-      - scripts/fetch-alarm-bootstrap.sh
-      - scripts/build-rootfs.sh
-      - scripts/verify-rootfs.py
-      - scripts/export-rootfs-packages.py
-      - scripts/build-image.sh
-      - scripts/verify-image.sh
-      - scripts/build-packages.sh
-      - packages/**
-      - boot/uki/**
-      - tests/test_boot_transaction.py
-      - profiles/minimal/**
-      - sources.lock
   workflow_dispatch:
 
 permissions:
@@ -110,15 +94,3 @@ jobs:
           name: erhai-device-configuration-packages
           path: dist/device-packages/*.pkg.tar.*
           if-no-files-found: error
-
-  publish:
-    needs: rootfs
-    permissions:
-      actions: read
-      contents: write
-    uses: ./.github/workflows/publish-repo-input.yml
-    secrets:
-      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
-    with:
-      package_set: device
-      artifact: erhai-device-configuration-packages

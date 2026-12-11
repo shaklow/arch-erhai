@@ -1,28 +1,13 @@
 name: Build Erhai Mesa test packages
 
 on:
-  push:
-    branches: [arch-erhai]
-    paths:
-      - .github/workflows/build-mesa.yml
-      - scripts/fetch-alarm-bootstrap.sh
-      - scripts/stage-mesa.sh
-      - scripts/verify-mesa.py
-      - patches/mesa/**
-      - sources.lock
   workflow_dispatch:
-    inputs:
-      reuse_run_id:
-        description: 'Retry publication using a previous successful ARM64 Mesa build job'
-        required: false
-        type: string
 
 permissions:
   contents: read
 
 jobs:
   mesa:
-    if: github.event_name != 'workflow_dispatch' || inputs.reuse_run_id == ''
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 110
     steps:
@@ -106,17 +91,3 @@ jobs:
           path: dist/erhai-mesa-a8xx-typed-ssbo-test-packages.tar
           compression-level: 0
           if-no-files-found: error
-
-  publish:
-    needs: mesa
-    if: ${{ !cancelled() && (needs.mesa.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.reuse_run_id != '' && needs.mesa.result == 'skipped')) }}
-    permissions:
-      actions: read
-      contents: write
-    uses: ./.github/workflows/publish-repo-input.yml
-    secrets:
-      ERHAI_REPO_DISPATCH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
-    with:
-      package_set: mesa
-      artifact: erhai-mesa-a8xx-typed-ssbo-test-packages
-      mesa_build_run: ${{ inputs.reuse_run_id }}

@@ -1,5 +1,7 @@
 # UKI and rootfs provisioning
 
+This is a historical reference for the archived UKI/rEFInd setup. [Current UniXNU installation](unixnu.md) · [Archived release guide](https://github.com/shaklow/arch-erhai/blob/archive-uki-refind/docs/uki.md)
+
 The build uses the locked Ubuntu source and its OPD2413 configuration fragments, then checks the generated ARM64 configuration for EFI stub, initrd and UFS. Omarchy's tagged Arch package uses `systemd-ukify` with its own DTB and a direct Btrfs/PARTLABEL boot. The Arch Erhai candidate uses an initramfs and an explicit root PARTUUID to compare both kernels against the same filesystem.
 
 Generate artifacts in an empty build directory on an aarch64 Arch Linux ARM host with mkinitcpio, the systemd AA64 stub, ukify and the candidate's modules. The example assumes the reference root filesystem is ext4. Set the root identifier and chosen file system explicitly.
