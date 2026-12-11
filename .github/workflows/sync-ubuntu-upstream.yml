@@ -103,7 +103,7 @@ jobs:
           cat > "$RUNNER_TEMP/ubuntu-sync-pr.md" <<EOF
           Update the kernel commit and local firmware manifest together from Ubuntu Erhai $RELEASE.
 
-          The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review any upstream changes to hardware support or firmware and record physical-device validation before publishing.
+          The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review upstream hardware and firmware changes. Track physical-device validation separately from the ARM64 package checks.
           EOF
           if ! gh pr create --repo "$GITHUB_REPOSITORY" --base arch-erhai-unixnu --head "$UPDATE_BRANCH" \
             --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"; then
