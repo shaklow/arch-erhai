@@ -26,7 +26,7 @@ sudo scripts/build-image.sh dist/desktop/arch-erhai-denial-aarch64.tar.zst \
   dist/desktop/arch-erhai-denial-aarch64.ext4 5G --profile denial
 ```
 
-Use the actual filename printed by `makepkg` if the host uses a different package compression. The build verifies the two locked Denial hashes and signatures and trusts the Denial key only in a temporary build keyring. Pacman requires signatures for the distribution and Denial packages. The three local archives come from the project recipes. Omit `--sensor-packages` to build a mobile-shell image without the Erhai sensor packages.
+Use the actual filename printed by `makepkg` if the host uses a different package compression. The build verifies the two locked Denial hashes and signatures and trusts the Denial key only in a temporary build keyring. Pacman requires signatures for the distribution and Denial packages. If the rolling official repository has retired the locked Denial pair, use `--denial-packages DIRECTORY` with the two original archives, detached signatures and `denial-repo-key.asc`. The build verifies the same hashes, signatures and signing key. The Actions workflow falls back to the [original ARM64 replay artifact](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431951503) while that artifact is available. Save the smaller Denial pair or the signed package bundle for later builds. The three local Erhai archives come from the project recipes. Omit `--sensor-packages` to build a mobile-shell image without the Erhai sensor packages.
 
 Keep `package-bundle` and `local-packages` to replay the same package transaction. Replay verifies the signed archive set and checks the locked Denial pair again. Compare the package manifests to confirm the same versions.
 

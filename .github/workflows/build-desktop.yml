@@ -10,11 +10,13 @@ on:
       - packages/erhai-steinerd/**
       - profiles/denial/**
       - scripts/build-rootfs.sh
+      - scripts/fetch-denial-packages.sh
       - scripts/verify-desktop.sh
       - scripts/verify-rootfs.py
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -25,6 +27,28 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Verify the official ARM64 bootstrap
         run: scripts/fetch-alarm-bootstrap.sh "$RUNNER_TEMP/alarm.tar.gz"
+      - name: Resolve the locked Denial packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          if scripts/fetch-denial-packages.sh dist/denial-packages; then
+            exit 0
+          fi
+          # The rolling upstream can remove a package while the pin is still
+          # needed. Recover the original upstream-signed pair from the replay.
+          source="$RUNNER_TEMP/denial-build-inputs"
+          gh run download 46530016174 --repo "$GITHUB_REPOSITORY" \
+            --name arch-erhai-denial-build-inputs --dir "$source"
+          (cd "$source" && sha256sum --check --strict arch-erhai-denial-build-inputs.sha256)
+          mkdir "$source/locked"
+          members=(package-bundle/denial-repo-key.asc)
+          while IFS= read -r filename; do
+            members+=("package-bundle/$filename" "package-bundle/$filename.sig")
+          done < <(jq -er '.denial.packages[].filename' sources.lock)
+          tar -I zstd -xf "$source/arch-erhai-denial-build-inputs.tar.zst" \
+            --strip-components=1 -C "$source/locked" -- "${members[@]}"
+          scripts/fetch-denial-packages.sh --copy "$source/locked" dist/denial-packages
       - name: Build and replay the signed desktop transaction
         run: |
           bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
@@ -61,7 +85,8 @@ jobs:
             test "${#packages[@]}" -eq 1
             sddm="/work/dist/local-packages/${packages[0]##*/}"
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --profile denial \
-              --sddm-package "$sddm" --sensor-packages /work/dist/local-packages --export-packages
+              --sddm-package "$sddm" --sensor-packages /work/dist/local-packages \
+              --denial-packages /work/dist/denial-packages --export-packages
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild --profile denial \
               --sddm-package "$sddm" --sensor-packages /work/dist/local-packages --package-dir /work/dist/package-bundle
           ' bash "$bootstrap" "$PWD"

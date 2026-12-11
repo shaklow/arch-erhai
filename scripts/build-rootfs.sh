@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 OUTPUT_DIRECTORY [--profile denial --sddm-package ARCHIVE [--sensor-packages DIRECTORY]] [--package-dir DIRECTORY | --export-packages]" >&2
+    echo "Usage: $0 OUTPUT_DIRECTORY [--profile denial --sddm-package ARCHIVE [--sensor-packages DIRECTORY] [--denial-packages DIRECTORY]] [--package-dir DIRECTORY | --export-packages]" >&2
     exit 2
 }
 
@@ -12,6 +12,7 @@ shift
 profile=minimal
 sddm_package=
 sensor_packages=
+denial_packages=
 package_dir=
 export_packages=false
 while (( $# )); do
@@ -31,6 +32,11 @@ while (( $# )); do
             sensor_packages=$2
             shift 2
             ;;
+        --denial-packages)
+            [[ $# -ge 2 && -d $2 ]] || usage
+            denial_packages=$2
+            shift 2
+            ;;
         --package-dir)
             [[ $# -ge 2 && -n $2 ]] || usage
             package_dir=$2
@@ -43,8 +49,8 @@ while (( $# )); do
         *) usage ;;
     esac
 done
-[[ -z $package_dir || $export_packages == false ]] || usage
-[[ ($profile == denial && -f $sddm_package) || ($profile == minimal && -z $sddm_package && -z $sensor_packages) ]] || usage
+[[ -z $package_dir || ($export_packages == false && -z $denial_packages) ]] || usage
+[[ ($profile == denial && -f $sddm_package) || ($profile == minimal && -z $sddm_package && -z $sensor_packages && -z $denial_packages) ]] || usage
 if [[ $(uname -m) != aarch64 || $EUID != 0 ]]; then
     echo "Run as root on an aarch64 Arch Linux ARM build host." >&2
     exit 1
@@ -109,7 +115,11 @@ if [[ $profile == denial ]]; then
         "$project/scripts/fetch-denial-packages.sh" --verify "$denial_dir"
     else
         denial_dir=$work/denial
-        "$project/scripts/fetch-denial-packages.sh" "$denial_dir"
+        if [[ -n $denial_packages ]]; then
+            "$project/scripts/fetch-denial-packages.sh" --copy "$denial_packages" "$denial_dir"
+        else
+            "$project/scripts/fetch-denial-packages.sh" "$denial_dir"
+        fi
     fi
     pacman-key --gpgdir "$keyring" --init
     pacman-key --gpgdir "$keyring" --populate archlinuxarm
