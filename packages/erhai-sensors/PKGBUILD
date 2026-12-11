@@ -123,7 +123,7 @@ prepare() {
         "$unit" > "arch-$unit"
   done
   # Phonewave handles logind sleep itself when the native backend is selected.
-  sed -i '/^\[Unit\]$/a ConditionPathExists=|!/etc/erhai/steinerd-top\nConditionPathIsExecutable=|!/usr/bin/steinerd' \
+  sed -i '/^\[Unit\]$/a ConditionPathExists=|!/etc/erhai/steinerd-top\nConditionFileIsExecutable=|!/usr/bin/steinerd' \
     arch-erhai-sensors-sleep.service
   # Leave Arch's stock discovery in place until the operator enables SSC.
   sed -e '/^GROUP=/i TEST!="/etc/erhai/enable-sensors", GOTO="erhai_sensors_end"\nTEST!="/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf", GOTO="erhai_sensors_end"\nTEST!="/var/lib/erhai/sensors/persist/registry", GOTO="erhai_sensors_end"' \
