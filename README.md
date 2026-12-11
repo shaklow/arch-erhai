@@ -43,7 +43,7 @@ For an offline ext4 image, run `sudo scripts/build-image.sh dist/arch-erhai-mini
 
 ## Denial desktop
 
-Use `--profile denial` for Denial's mobile shell with the SDDM touch greeter. Build with the Erhai sensor packages to use Denial's native `steinerd` rotation service after provisioning the tablet's local sensor data. The earlier ARM64 desktop build verified the SDDM greeter, the signed package replay and the ext4 image. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431542461) · [5 GiB ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431801864) · [Build and provisioning](docs/desktop.md)
+The ARM64 desktop image boots Denial `0.7.0` with the mobile shell, the SDDM touch greeter and `erhai-steinerd`. Supply the tablet's stock sensor configuration and calibration locally before testing rotation and automatic brightness. The native workflow verified the signed package replay, the offscreen SDDM greeter and the ext4 image. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489358811) · [5 GiB ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489743445) · [Build and provisioning](docs/desktop.md)
 
 ## Development
 

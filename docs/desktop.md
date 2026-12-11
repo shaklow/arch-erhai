@@ -2,11 +2,11 @@
 
 The `denial` profile adds Denial `0.7.0`, its matching Flutter engine, SDDM and its Qt virtual keyboard to the minimal ARM64 userspace. SDDM uses its Xorg greeter and lists Denial as a Wayland session. Denial uses the mobile shell after login. The profile also includes PipeWire, WirePlumber, the desktop portals, and Fcitx5 with the Chinese input add-ons. It uses Arch Linux ARM's Mesa, Freedreno and software Vulkan packages. Use this profile for desktop login checks before comparing the experimental Mesa builds. [Mesa candidates](mesa-audit.md)
 
-## Previous ARM64 desktop artifacts
+## Verified ARM64 artifacts
 
-The original desktop-profile run installed Denial `0.6.12-1`, its engine `1:0.6.12-1`, SDDM `0.21.0-7`, `erhai-sddm 0.1.0-2` and Mesa/Freedreno `1:26.3.1-3`. It exported 454 signed archives and replayed them with the same Erhai SDDM package. The two package manifests matched. Both builds verified ARM64 library linkage, Denial session discovery and per-user output state. In offscreen test mode SDDM created its login view and loaded the Qt6 virtual keyboard plugin. The SDDM package installs its vendor override after the distribution's `default.conf`. The 5 GiB ext4 image passed a read-only filesystem check. [ARM64 CI](https://github.com/shaklow/arch-erhai/actions/runs/46530016174)
+The native run installed Denial `0.7.0-1`, Flutter engine `1:0.7.0-1`, `erhai-sensors 0.7.0-2` and `erhai-steinerd 0.1.0-1`. The signed archive replay matched the original package manifest. Both builds verified the mobile session setting, AArch64 library linkage, per-user output defaults and the offscreen SDDM login view with its Qt keyboard. The file-backed 5 GiB ext4 image passed a read-only filesystem check. [ARM64 CI](https://github.com/shaklow/arch-erhai/actions/runs/48720628253)
 
-Unzip each artifact and run `sha256sum --check *.sha256` in the extracted directory. The rootfs artifact also includes the installed package manifest. The build inputs include the signed `package-bundle` and the project-built SDDM package in `local-packages`. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431542461) · [Ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431801864) · [Build inputs](https://github.com/shaklow/arch-erhai/actions/runs/46530016174/artifacts/15431951503)
+Unzip each artifact and run `sha256sum --check *.sha256` in the extracted directory. The rootfs artifact also includes the installed package manifest. The build inputs include the signed `package-bundle` and the three project archives in `local-packages`. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489358811) · [5 GiB ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489743445) · [Signed build inputs](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489498700)
 
 ## OPD2413 rotation
 
