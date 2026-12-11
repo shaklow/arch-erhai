@@ -2,6 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -eu
 
+# steinerd is the only SSC reader in Denial's native mode. The stock
+# proxy is still available for other, Linux-managed sensors.
+if [ -f /etc/erhai/steinerd-top ] && [ -x /usr/bin/steinerd ]; then
+    exec /usr/lib/iio-sensor-proxy "$@"
+fi
+
 if [ -f /etc/erhai/enable-sensors ] &&
     [ -f /usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf ] &&
     [ -d /var/lib/erhai/sensors/persist/registry ]; then

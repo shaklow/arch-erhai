@@ -1,0 +1,46 @@
+pkgname=erhai-steinerd
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Phonewave sensor service for Denial on the OnePlus Pad 2 Pro'
+arch=('aarch64')
+url='https://github.com/denialwm/phonewave'
+license=('MIT AND GPL-3.0-or-later')
+options=(!debug)
+depends=('dbus' 'erhai-sensors>=0.7.0-2' 'gcc-libs' 'glibc' 'systemd')
+makedepends=('rust')
+provides=('steinerd')
+conflicts=('steinerd')
+_commit=80488fed16ef80c2052df0d89a530c2c4bdcc8bb
+_tree="phonewave-$_commit/services/sensors/steinerd"
+source=("phonewave-$_commit.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_commit"
+        'erhai-frame.patch' '50-erhai-sensors.conf' 'steinerd-top')
+sha256sums=('380df5245035b61980a1eeb582f60aff5f0a896e3b8dd83a5d6116f2aad96647'
+            '8088d90f48b10615022f55a1d2e143a67f97ab99b0732d95624eb01dd3b70252' 'f228181a370460ecd94eee2b88c9185d29f574d52dea7fca4a073dcac55ba9cb' '3dc6a6b0c2093bf9ee77c97d7702eefc19255c6186659c14d69a594d62c3df33')
+
+prepare() {
+  cd "$_tree"
+  patch --batch --fuzz=0 -p1 -i "$srcdir/erhai-frame.patch"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$_tree"
+  cargo build --release --frozen
+}
+
+check() {
+  cd "$_tree"
+  cargo test --frozen
+}
+
+package() {
+  cd "$_tree"
+  install -Dm755 -t "$pkgdir/usr/bin" target/release/{steinerd,steinerctl}
+  install -Dm644 packaging/steinerd.service "$pkgdir/usr/lib/systemd/system/steinerd.service"
+  install -Dm644 packaging/org.steinerd.service "$pkgdir/usr/share/dbus-1/system-services/org.steinerd.service"
+  install -Dm644 packaging/org.steinerd.conf "$pkgdir/usr/share/dbus-1/system.d/org.steinerd.conf"
+  install -Dm644 "$srcdir/50-erhai-sensors.conf" \
+    "$pkgdir/usr/lib/systemd/system/steinerd.service.d/50-erhai-sensors.conf"
+  install -Dm644 "$srcdir/steinerd-top" "$pkgdir/usr/share/erhai/steinerd-top"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE LICENSE.GPL-3.0
+}

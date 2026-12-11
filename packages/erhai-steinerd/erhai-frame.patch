@@ -1,0 +1,18 @@
+--- a/src/frame.rs
++++ b/src/frame.rs
+@@ -27,2 +27 @@
+-    /// The frame the booted kernel's tail names; the screen's own without
+-    /// one.
++    /// The local Erhai setting, or the frame from the booted kernel's tail.
+@@ -29,0 +29,4 @@
++        let local = Path::new("/etc/erhai/steinerd-top");
++        if let Ok(text) = fs::read_to_string(local) {
++            return Self::from_config(local, text.trim());
++        }
+@@ -39 +42,5 @@
+-        match Self::parse(text.trim()) {
++        Self::from_config(&path, text.trim())
++    }
++
++    fn from_config(path: &Path, text: &str) -> Self {
++        match Self::parse(text) {

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 OUTPUT_DIRECTORY [--profile denial --sddm-package ARCHIVE] [--package-dir DIRECTORY | --export-packages]" >&2
+    echo "Usage: $0 OUTPUT_DIRECTORY [--profile denial --sddm-package ARCHIVE [--sensor-packages DIRECTORY]] [--package-dir DIRECTORY | --export-packages]" >&2
     exit 2
 }
 
@@ -11,6 +11,7 @@ output=$1
 shift
 profile=minimal
 sddm_package=
+sensor_packages=
 package_dir=
 export_packages=false
 while (( $# )); do
@@ -23,6 +24,11 @@ while (( $# )); do
         --sddm-package)
             [[ $# -ge 2 && -n $2 ]] || usage
             sddm_package=$2
+            shift 2
+            ;;
+        --sensor-packages)
+            [[ $# -ge 2 && -d $2 ]] || usage
+            sensor_packages=$2
             shift 2
             ;;
         --package-dir)
@@ -38,7 +44,7 @@ while (( $# )); do
     esac
 done
 [[ -z $package_dir || $export_packages == false ]] || usage
-[[ ($profile == denial && -f $sddm_package) || ($profile == minimal && -z $sddm_package) ]] || usage
+[[ ($profile == denial && -f $sddm_package) || ($profile == minimal && -z $sddm_package && -z $sensor_packages) ]] || usage
 if [[ $(uname -m) != aarch64 || $EUID != 0 ]]; then
     echo "Run as root on an aarch64 Arch Linux ARM build host." >&2
     exit 1
@@ -76,6 +82,25 @@ if [[ $profile == denial ]]; then
     if [[ $(pacman --config "$work/local.conf" -Qqp -- "$sddm_package") != erhai-sddm ]]; then
         echo "Expected the project-built erhai-sddm package." >&2
         exit 1
+    fi
+    local_packages=("$sddm_package")
+    local_names=(erhai-sddm)
+    if [[ -n $sensor_packages ]]; then
+        sensor_packages=$(realpath -e -- "$sensor_packages")
+        shopt -s nullglob
+        for name in erhai-sensors erhai-steinerd; do
+            candidates=("$sensor_packages/$name-"*.pkg.tar.{zst,xz})
+            if [[ ${#candidates[@]} != 1 ]] ||
+               [[ $(pacman --config "$work/local.conf" -Qqp -- "${candidates[0]}") != "$name" ]]; then
+                echo "Expected one project-built $name package in $sensor_packages." >&2
+                exit 1
+            fi
+            local_packages+=("${candidates[0]}")
+            local_names+=("$name")
+        done
+        # Resolve the sensor packages' Arch dependencies through the signed
+        # transaction and keep them in the exported replay bundle.
+        packages+=(dbus gawk iio-sensor-proxy libgudev libqmi polkit protobuf-c python)
     fi
     keyring=$work/gnupg
     install -d -m 0700 "$keyring"
@@ -135,10 +160,13 @@ else
 fi
 
 if [[ $profile == denial ]]; then
-    # Only the project-built SDDM config uses this local transaction.
-    # The distro and pinned Denial packages use the signed transaction above.
-    pacman --config "$work/local.conf" --root "$root" -U --noconfirm -- "$sddm_package"
-    packages+=(erhai-sddm)
+    # Apply the local project packages after the signed Arch/Denial transaction.
+    pacman --config "$work/local.conf" --root "$root" -U --noconfirm -- "${local_packages[@]}"
+    packages+=("${local_names[@]}")
+    sed -i 's/^# DENIAL_SHELL_PROFILE=mobile$/DENIAL_SHELL_PROFILE=mobile/' "$root/etc/denial/session.conf"
+    if [[ -n $sensor_packages ]]; then
+        install -Dm644 "$root/usr/share/erhai/steinerd-top" "$root/etc/erhai/steinerd-top"
+    fi
     systemctl --root="$root" enable sddm.service
     systemctl --root="$root" set-default graphical.target
     "$project/scripts/verify-desktop.sh" "$root"

@@ -1,6 +1,17 @@
 name: Build Erhai Denial desktop
 
 on:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths:
+      - .github/workflows/build-desktop.yml
+      - packages/erhai-sddm/**
+      - packages/erhai-sensors/**
+      - packages/erhai-steinerd/**
+      - profiles/denial/**
+      - scripts/build-rootfs.sh
+      - scripts/verify-desktop.sh
+      - scripts/verify-rootfs.py
   workflow_dispatch:
 
 permissions:
@@ -38,27 +49,31 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed arch-install-scripts base-devel python jq
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed arch-install-scripts base-devel python jq rust gcc \
+              glib2-devel meson ninja patch pkgconf protobuf libgudev libqmi polkit protobuf-c \
+              iio-sensor-proxy gawk
             chroot "$root" /usr/bin/useradd --create-home --user-group desktopbuilder
             chroot "$root" /usr/bin/install -d -o desktopbuilder -g desktopbuilder /work/dist/local-packages
             chroot "$root" /usr/bin/runuser -u desktopbuilder -- \
-              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/local-packages erhai-sddm
+              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/local-packages erhai-sddm erhai-sensors erhai-steinerd
             shopt -s nullglob
             packages=("$work"/dist/local-packages/erhai-sddm-*.pkg.tar.*)
             test "${#packages[@]}" -eq 1
             sddm="/work/dist/local-packages/${packages[0]##*/}"
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --profile denial \
-              --sddm-package "$sddm" --export-packages
+              --sddm-package "$sddm" --sensor-packages /work/dist/local-packages --export-packages
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild --profile denial \
-              --sddm-package "$sddm" --package-dir /work/dist/package-bundle
+              --sddm-package "$sddm" --sensor-packages /work/dist/local-packages --package-dir /work/dist/package-bundle
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           scripts/verify-rootfs.py dist/arch-erhai-denial-aarch64.tar.zst --profile denial
           scripts/verify-rootfs.py dist/rebuild/arch-erhai-denial-aarch64.tar.zst --profile denial
           cmp dist/arch-erhai-denial-aarch64.packages.txt dist/rebuild/arch-erhai-denial-aarch64.packages.txt
           (cd dist && sha256sum --check arch-erhai-denial-aarch64.sha256)
-          grep -E '^(denial|denial-flutter-engine|erhai-sddm|mesa|sddm|vulkan-freedreno) ' \
+          grep -E '^(denial|denial-flutter-engine|erhai-sddm|erhai-sensors|erhai-steinerd|mesa|sddm|vulkan-freedreno) ' \
             dist/arch-erhai-denial-aarch64.packages.txt
+          grep -E '^erhai-sensors ' dist/arch-erhai-denial-aarch64.packages.txt
+          grep -E '^erhai-steinerd ' dist/arch-erhai-denial-aarch64.packages.txt
       - name: Build and verify the file-backed desktop image
         run: |
           image="$RUNNER_TEMP/arch-erhai-denial-aarch64.ext4"

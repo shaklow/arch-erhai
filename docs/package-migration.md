@@ -15,6 +15,7 @@ This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://gith
 | P0 | `erhai-boot` | The pacman hooks publish a complete UniXNU boot set on the configured ext4 root and protect kernels referenced by the menu. Follow [UniXNU provisioning](unixnu.md) for staging and future kernel rollback. |
 | P1 | `erhai-audio` | The recipe reuses the pinned Ubuntu AudioReach builder and route checks, and packages the topology, ALSA UCM, WirePlumber configuration and speaker utility. The vendor DSP speaker protection is currently absent. |
 | P1 | `erhai-sensors`, `erhai-sensor-rom-local` | The private hexagonrpcd, libssc and iio-sensor-proxy builds use the Ubuntu source pins. The private proxy starts after an accelerometer sample check. The stock ROM configuration and per-unit registry are supplied locally. See the sensor setup below. |
+| P1 | `erhai-steinerd` | Pinned Phonewave service for the Denial session. It reads the same SSC hub over QRTR and exposes `org.steinerd.Sensors1`. The local axis setting selects it over the private iio-sensor-proxy. |
 | P1 | `erhai-tuned`, `erhai-zram` | Move Ubuntu's three TuneD profiles and tuned-ppd mapping out of `erhai-device-support`. The pinned balanced and performance profiles differ in boost and prime-core maximum frequency. Ship zram through zram-generator's vendor drop-in and keep the zstd kernel dependency. |
 | P1 | `erhai-video` | Use the standalone `erhai-iris-vaapi` recipe and its native session and HEVC parser tests. Application defaults and actual codec playback remain for later validation. |
 | P1 | Denial profile, `erhai-sddm` | The [desktop build](desktop.md) installs Denial's signed aarch64 packages and paired engine with the project SDDM settings. SDDM discovers the Denial Wayland session through `denial-session`. Check greeter keyboard, touch handling, session start, logout and unlock before adding a theme. |
@@ -32,6 +33,19 @@ ERHAI_SENSOR_ROM=/absolute/path/to/ubuntu-v0.7.0/packaging/sensors \
   scripts/build-packages.sh dist/local-packages erhai-sensor-rom-local
 ```
 
-On the provisioned OPD2413 test system, install both packages, import a copy of that tablet's Android sensor registry with `erhai-sensors-import-registry`, and create `/etc/erhai/enable-sensors`. Enable `erhai-sensors-sleep.service` for suspend testing. The private services start on the next authorized boot when the FastRPC node appears. The standard Arch proxy remains available before opt-in. The private services require the ROM configuration and the per-unit state under `/var/lib/erhai/sensors`.
+On the provisioned OPD2413, install the local ROM package and import that tablet's Android sensor registry with `erhai-sensors-import-registry`. Do this before the next boot with sensors enabled. The ADSP reads the configuration when its sensor domain attaches. Both backends use the same `erhai-sensors-rpcd.service`.
 
-Check `journalctl -b -u erhai-sensors-rpcd -u erhai-sensors-gate -u iio-sensor-proxy` and `/run/erhai-sensors/accel-gate.result` before recording orientation, light, compass and gyroscope results. Check that sensor streams close and reopen across suspend. Record those results in the [hardware matrix](hardware-matrix.md).
+### Denial sensor backend
+
+On an existing installation, get the updated `erhai-sensors` and `erhai-steinerd` from the signed ARM64 feed. The full desktop image already includes them and the local axis setting.
+
+```sh
+sudo install -Dm644 /usr/share/erhai/steinerd-top /etc/erhai/steinerd-top
+sudo touch /etc/erhai/enable-sensors
+```
+
+Run the first command only when setting up the native backend, so a calibrated axis file survives updates. After the next boot on the device, check `journalctl -b -u erhai-sensors-rpcd -u steinerd` and run `steinerctl list`. Stand the panel upright with the unrotated image upright, then use `steinerctl raw accel 25` to find the axis closest to +9.8 m/s². `+x` is the starting candidate from Phonewave's Pad 3 configuration. If the result calls for a different axis, edit `/etc/erhai/steinerd-top` and restart `steinerd.service`. Use `steinerctl watch orientation` during the four-direction touch and pen check. Close the watch before the suspend test, since it holds its own claim. [Phonewave sensor and axis notes](https://github.com/denialwm/phonewave/blob/80488fed16ef80c2052df0d89a530c2c4bdcc8bb/devices/erhai/README.md#L159)
+
+### Private iio-sensor-proxy backend
+
+For the previous path, move `/etc/erhai/steinerd-top` out of the way and keep `/etc/erhai/enable-sensors`. Enable `erhai-sensors-sleep.service` for the private proxy's sleep coordination. On the next boot, udev selects the private proxy and its sample gate. Check `journalctl -b -u erhai-sensors-rpcd -u erhai-sensors-gate -u iio-sensor-proxy` and `/run/erhai-sensors/accel-gate.result`. To opt out of both Erhai backends, remove the `enable-sensors` marker before the next boot. No backend change requires reimporting the registry. Record results for the selected backend in the [hardware matrix](hardware-matrix.md).

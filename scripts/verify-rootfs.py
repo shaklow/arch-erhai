@@ -24,6 +24,7 @@ def verify(archive, profile="minimal"):
         })
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/sddm"})
         config_lines.update({
+            "./etc/denial/session.conf": b"DENIAL_SHELL_PROFILE=mobile",
             "./usr/share/wayland-sessions/denial.desktop": b"Exec=/usr/bin/denial-session",
             "./usr/lib/sddm/sddm.conf.d/erhai.conf": b"InputMethod=qtvirtualkeyboard",
         })

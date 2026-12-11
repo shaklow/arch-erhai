@@ -9,6 +9,7 @@ root=$(realpath -e -- "$1")
 
 [[ $(systemctl --root="$root" get-default) == graphical.target ]]
 systemctl --root="$root" is-enabled sddm.service
+grep -Fx 'DENIAL_SHELL_PROFILE=mobile' "$root/etc/denial/session.conf"
 grep -Fx 'Exec=/usr/bin/denial-session' "$root/usr/share/wayland-sessions/denial.desktop"
 grep -Fx 'DisplayServer=x11' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
 grep -Fx 'InputMethod=qtvirtualkeyboard' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
@@ -25,6 +26,17 @@ for file in /usr/bin/deniald /usr/bin/denialctl /usr/bin/sddm /usr/bin/sddm-gree
         exit 1
     fi
 done
+
+if [[ -f $root/etc/erhai/steinerd-top ]]; then
+    cmp "$root/etc/erhai/steinerd-top" "$root/usr/share/erhai/steinerd-top"
+    test -x "$root/usr/bin/steinerd"
+    test -x "$root/usr/bin/steinerctl"
+    test -s "$root/usr/share/dbus-1/system-services/org.steinerd.service"
+    test -s "$root/usr/lib/systemd/system/steinerd.service.d/50-erhai-sensors.conf"
+    test ! -e "$root/etc/erhai/enable-sensors"
+    test ! -e "$root/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf"
+    test ! -e "$root/var/lib/erhai/sensors/persist/registry"
+fi
 
 # Resolve the default display settings with a fresh, unprivileged state
 # directory. The print-only path never opens a DRM node.

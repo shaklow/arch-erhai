@@ -1,6 +1,6 @@
 pkgname=erhai-sensors
 pkgver=0.7.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Private Qualcomm Sensor Core stack for the OnePlus Pad 2 Pro'
 arch=('aarch64')
 url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
@@ -73,7 +73,7 @@ sha256sums=(
   '05181d130f1e3a3f4c368be606a627562f7abd972c5efff92a21d66d35a2fe51'
   '716d6bd6b34d2d753060c6b54c9a87e34fae75b724c763bf9ef487efa3621587'
   '19a4ae99b1b8af603fc789841025f9747bf445418d69ec7389e75adb6c8186bf'
-  '0b7353397807dde82e364b40cdcba971152100e1993dfe0d5742e996b16c1f2a'
+  '6f93d7f4c0c993197499ed4f66e7b6074eb42e2b3d4e4085196821206ff836aa'
   '4d3d3701f367cb14e913d566818c6cfb7ef8788cc1104d7781ad07a90b698299'
   '2dd07af5d94dac11171f4e461d3fb76400d121e22f122b3c227e5656fcf29fea'
   '1fd0eb8b6f1731ab49c55fd88f02a9eba8054f0082897a05a5f6a25d55d37d6f'
@@ -122,8 +122,12 @@ prepare() {
         -e '/^\[Unit\]$/a ConditionPathExists=/etc/erhai/enable-sensors\nConditionPathExists=/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf\nConditionDirectoryNotEmpty=/var/lib/erhai/sensors/persist/registry' \
         "$unit" > "arch-$unit"
   done
+  # Phonewave handles logind sleep itself when the native backend is selected.
+  sed -i '/^\[Unit\]$/a ConditionPathExists=|!/etc/erhai/steinerd-top\nConditionPathIsExecutable=|!/usr/bin/steinerd' \
+    arch-erhai-sensors-sleep.service
   # Leave Arch's stock discovery in place until the operator enables SSC.
   sed -e '/^GROUP=/i TEST!="/etc/erhai/enable-sensors", GOTO="erhai_sensors_end"\nTEST!="/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf", GOTO="erhai_sensors_end"\nTEST!="/var/lib/erhai/sensors/persist/registry", GOTO="erhai_sensors_end"' \
+      -e '/^ENV{IIO_SENSOR_PROXY_TYPE}=/i TEST=="/etc/erhai/steinerd-top", TEST=="/usr/bin/steinerd", ENV{IIO_SENSOR_PROXY_TYPE}="", TAG+="systemd", ENV{SYSTEMD_WANTS}+="steinerd.service", GOTO="erhai_sensors_end"' \
       -e 's/erhai-sensors-rpcd\.service iio-sensor-proxy\.service/erhai-sensors-gate.service iio-sensor-proxy.service/' \
       81-erhai-sensors.rules > arch-81-erhai-sensors.rules
 }
