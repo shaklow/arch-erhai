@@ -1,0 +1,115 @@
+name: Publish verified UniXNU package inputs
+
+on:
+  workflow_run:
+    workflows:
+      - Build the shared Erhai kernel for UniXNU
+      - Package and verify Arch for UniXNU
+      - Package the verified Erhai kernel
+      - Build Arch Linux ARM minimal rootfs
+    branches: [arch-erhai-unixnu]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful UniXNU Actions run to publish
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-unixnu-${{ github.event.workflow_run.id || inputs.build_run }}
+
+jobs:
+  publish:
+    if: github.repository == 'shaklow/arch-erhai' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the build and publish its package input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ github.event.workflow_run.id || inputs.build_run }}
+        run: |
+          set -euo pipefail
+          [[ $BUILD_RUN =~ ^[1-9][0-9]*$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")
+          revision=$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.head_repository.full_name == $repo and
+                   .head_branch == "arch-erhai-unixnu" and .conclusion == "success" and
+                   (.event == "push" or .event == "workflow_dispatch")) |
+            .head_sha | select(test("^[0-9a-f]{40}$"))
+          ' <<< "$run")
+          case $(jq -er .path <<< "$run") in
+            .github/workflows/build-kernel.yml|.github/workflows/package-kernel.yml)
+              group=kernel
+              artifact=arch-erhai-unixnu-pacman-packages
+              ;;
+            .github/workflows/build-rootfs.yml)
+              group=device
+              artifact=erhai-device-configuration-packages
+              ;;
+            *) echo "Unsupported source workflow"; exit 1 ;;
+          esac
+          attempt=$(jq -er .run_attempt <<< "$run")
+          tag="erhai-unixnu-packages-$group-$BUILD_RUN-$attempt"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag is already published"
+            exit 0
+          fi
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts" +            -X GET -f name="$artifact" --jq '[.artifacts[] | select(.expired == false)] | max_by(.id)')
+          id=$(jq -er .id <<< "$metadata")
+          digest=$(jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))' <<< "$metadata")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > build.zip
+          printf '%s  build.zip\n' "${digest#sha256:}" | sha256sum --check --strict
+
+          REVISION="$revision" BUILD_RUN="$BUILD_RUN" GROUP="$group" python3 - <<'PY' > manifest.json
+          import json
+          import os
+          import re
+          import shutil
+          import zipfile
+          from pathlib import PurePosixPath
+
+          packages = set()
+          group = os.environ["GROUP"]
+          with zipfile.ZipFile("build.zip") as source, zipfile.ZipFile("packages.zip", "w") as dest:
+              for entry in source.infolist():
+                  if entry.is_dir():
+                      continue
+                  path = PurePosixPath(entry.filename)
+                  name = path.name
+                  if (
+                      ".." in path.parts or path.is_absolute() or name in packages
+                      or not re.fullmatch(r"[a-zA-Z0-9_.+~:-]+\.pkg\.tar\.(?:zst|xz)", name)
+                      or name.startswith(("erhai-firmware-local-", "erhai-sensor-rom-local-"))
+                  ):
+                      raise ValueError(f"Unexpected package in the verified {group} build: {entry.filename}")
+                  with source.open(entry) as incoming, dest.open(name, "w") as outgoing:
+                      shutil.copyfileobj(incoming, outgoing)
+                  packages.add(name)
+          if not packages:
+              raise ValueError("The verified build has no packages")
+          print(json.dumps({
+              "revision": os.environ["REVISION"],
+              "build_run": int(os.environ["BUILD_RUN"]),
+              "packages": sorted(packages),
+          }))
+          PY
+          gh release create "$tag" packages.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$revision" --prerelease --latest=false \
+            --title "Arch Erhai UniXNU $group packages (run $BUILD_RUN)" --notes-file manifest.json
+
+      - name: Trigger the software repository signer
+        env:
+          GH_TOKEN: ${{ secrets.ERHAI_REPO_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z $GH_TOKEN ]]; then
+            echo "::warning::The package input is available for the manual erhai_only import."
+            exit 0
+          fi
+          if ! gh workflow run build.yml --repo shaklow/my-arch-repo --ref main -f erhai_only=true; then
+            echo "::warning::The software repository can import this input through erhai_only."
+          fi
