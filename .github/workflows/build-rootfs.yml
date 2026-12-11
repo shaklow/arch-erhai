@@ -1,6 +1,17 @@
 name: Build Arch Linux ARM minimal rootfs
 
 on:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths:
+      - packages/erhai-audio/**
+      - packages/erhai-cover/**
+      - packages/erhai-device/**
+      - packages/erhai-iris-vaapi/**
+      - packages/erhai-sddm/**
+      - packages/erhai-sensors/**
+      - packages/erhai-tuned/**
+      - packages/erhai-zram/**
   workflow_dispatch:
 
 permissions:

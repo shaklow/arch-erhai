@@ -10,4 +10,4 @@ The native ARM64 workflow enables the EFI stub, initrd support and BTF, and buil
 
 Use the [UniXNU installation guide](unixnu.md) for a fresh rootfs with the shared kernel as the sole installed release. Build `erhai-firmware-local` from the [v1.0.2 firmware manifest](package-migration.md) to include the stock Bluetooth firmware pair. `linux-erhai-headers-7.4.0-rc2-erhai-dev-arch-erhai-v102` is needed for building external modules.
 
-Record the ABL display handoff, cold boots, Bluetooth, USB-C and pen charging in the [hardware matrix](hardware-matrix.md) before publishing the kernel to the rolling repository.
+Record the ABL display handoff, cold boots, Bluetooth, USB-C and pen charging in the [hardware matrix](hardware-matrix.md) for physical-device acceptance. The signed feed tracks this build through the `linux-erhai` and `linux-erhai-headers` selectors.

@@ -30,7 +30,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。沿用已验证的 ARM64 软件包归档，其中包含 `erhai-boot-switch-0.6.3-1`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [ARM64 软件包](https://github.com/shaklow/arch-erhai/actions/runs/48056114081/artifacts/16166191165) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
+在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从签名的 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
 
 以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
 
@@ -87,7 +87,7 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 ## 更新内核与回退
 
-以后通过 `pacman -U` 安装新版本内核及其对应 headers。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
+启用签名软件源后，在 Arch 中安装 `linux-erhai`、`linux-erhai-headers`、`erhai-boot` 和 `erhai-boot-switch`。前两个元包选中当前内核和对应头文件。后续通过 `pacman -Syu` 更新。旧 UKI/rEFInd 安装需要按本指南配置 UniXNU 三系统布局。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
 
 内核构建应使用独立的 `KERNELRELEASE` 和对应的版本化包名。pacman 会阻止覆盖或删除菜单仍引用的内核包。
 
@@ -101,4 +101,4 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 ## 真机验收
 
-记录三系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 后再将迁移发布到滚动软件源。
+记录三系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。首次桌面检查使用官方 Mesa。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。
