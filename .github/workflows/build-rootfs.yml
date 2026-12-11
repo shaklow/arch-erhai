@@ -19,6 +19,7 @@ jobs:
           bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
           mkdir -p dist
           sudo tar --numeric-owner --xattrs --xattrs-include='*' --acls -xzf "$RUNNER_TEMP/alarm.tar.gz" -C "$bootstrap"
+          sudo chown root:root "$bootstrap"
           sudo unshare --mount --propagation private bash -eu -c '
             root=$1
             work=$2
@@ -50,7 +51,8 @@ jobs:
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/device-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- \
-              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/device-packages
+              /usr/bin/bash /work/scripts/build-packages.sh /work/dist/device-packages \
+                erhai-audio erhai-cover erhai-device erhai-iris-vaapi erhai-sddm erhai-sensors erhai-tuned erhai-zram
             sensor=("$root"/work/dist/device-packages/erhai-sensors-*.pkg.tar.*)
             chroot "$root" /usr/bin/pacman -U --noconfirm "${sensor[0]#"$root"}"
             private=/usr/lib/erhai/sensors

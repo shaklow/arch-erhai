@@ -94,6 +94,9 @@ jobs:
               kernel_packages+=("/work/dist/unixnu-packages/${archive##*/}")
             done
             chroot "$root" /usr/bin/pacman -U --noconfirm "${kernel_packages[@]}"
+            chroot "$root" /usr/bin/pacman -Qi linux-erhai linux-erhai-headers > "$work/build/kernel-selection.log"
+            grep -F "linux-erhai-$release=" "$work/build/kernel-selection.log"
+            grep -F "linux-erhai-headers-$release=" "$work/build/kernel-selection.log"
             test -s "$root/usr/lib/modules/$release/build/Module.symvers"
             test -s "$root/usr/lib/erhai/kernels/$release/modules.sha256"
 
@@ -150,7 +153,7 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" dist
           shopt -s nullglob
           packages=(dist/kernel-packages/*.pkg.tar.*)
-          test "${#packages[@]}" -eq 2
+          test "${#packages[@]}" -eq 4
           for package in "${packages[@]}"; do
             tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'
           done
