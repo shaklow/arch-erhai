@@ -1,6 +1,6 @@
 # Arch Erhai
 
-Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). This branch targets fresh Android, Arch and macOS installations using upstream Stage 0 and UniXNU. Use Denial Mobile linux-perpetua, OPD2413 firmware from Ubuntu Erhai and the existing Arch rootfs with official Mesa.
+Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and local OPD2413 firmware with UniXNU. Keep the minimal profile independent.
 
 ## Repositories and scope
 
@@ -8,14 +8,14 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 - The default branch runs `sync-ubuntu-upstream.yml`. Keep both workflow copies aligned. The script independently tracks Perpetua and Ubuntu firmware. Preview with `python3 scripts/sync-ubuntu-upstream.py`. Review updates after native checks. Preserve the package epoch and rotate the module release on each kernel change.
 - The fresh layout is `android-linux-macos` from the pinned upstream macOS `v0.7.0`. Use its installer to provision Stage 0, ESP and `macos_nvram`. Keep the four Arch boot files on the `linux_rootfs` ext4 filesystem. `linux` is the canonical one-shot PMIC SDAM2 mailbox ID and supplies Arch's installed-system detection. Select `linux-fallback` from the firmware menu. Follow [UniXNU provisioning](docs/unixnu.md) and review upstream update behavior whenever its pin changes.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
-- The desktop image uses the [Denial mobile shell](docs/desktop.md). Denial reads rotation from `erhai-steinerd`, with the same OPD2413 FastRPC file server as the private proxy. The local `steinerd-top` setting selects the native backend and its initial axis. Treat that axis and suspend behavior as candidates until logged on a device. [Sensor setup and fallback](docs/package-migration.md#sensor-setup) Keep the minimal image and standalone device packages usable without the desktop. Preserve upstream notices and record the origins of reused code and firmware. Leave firmware subject to redistribution terms outside release artifacts until those terms are verified.
+- The active desktop uses scripts/build-phonewave.sh, profiles/phonewave and packages/erhai-overrides. Keep Phonewave repo includes, service masks and official first-user setup. The SDDM profile is historical. Never publish private firmware, ROM data or calibration.
 - Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
 
 ## Build and test
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
-- The initial 160-package rootfs was downloaded, checksum-verified and smoke-tested under QEMU user-mode emulation. The [verified ARM64 rootfs run](https://github.com/shaklow/arch-erhai/actions/runs/46400942149) rebuilt from the signed package closure, checked a file-backed ext4 image and built nine device packages. It installed `erhai-sensors` in the build chroot, checked its private library linkage and built `erhai-cover 0.7.0-2`. Build the sensor ROM package locally and follow the activation steps in [the migration inventory](docs/package-migration.md).
-- The [native ARM64 desktop run](https://github.com/shaklow/arch-erhai/actions/runs/48720628253) built Denial `0.7.0` and `erhai-steinerd`, replayed the signed archive set, verified SDDM offscreen, and checked the 5 GiB ext4 image. The [ARM64 device-package run](https://github.com/shaklow/arch-erhai/actions/runs/48719418377) built and published `erhai-sensors 0.7.0-2` and `erhai-steinerd 0.1.0-1` via the existing signed feed. Record OPD2413 rotation, stylus alignment, ambient light and suspend results in the hardware matrix. [Desktop artifacts and provisioning](docs/desktop.md#verified-arm64-artifacts)
+- The minimal workflow builds the signed base twice and publishes erhai-overrides. Keep the upstream pin and archive digest together in its recipe, advance pkgrel for content changes.
+- Follow [desktop checks](docs/desktop.md). Test --profile phonewave and inspect the resolved package manifest. Verify both upstream hooks preserve repository order and Android slot management stays disabled.
 - See [Perpetua checks](docs/perpetua.md) for the pinned source, patches and check-only command. Historical Ubuntu and Omarchy audits are archived.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
 - The previous Ubuntu artifacts cannot validate Perpetua. Run native ARM64 and UniXNU workflows when requested, then verify publication and both boot entries. The migration only passed source, Kconfig, DTB and host tests.
@@ -30,8 +30,14 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 
 1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use local Ubuntu Erhai v1.0.2 firmware. Preserve a working fallback on upgrades.
 2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and PMIC SDAM2 access. Enable the Linux boot health service after the manual mailbox test succeeds.
-3. Use official Mesa for Denial and SDDM login checks. Record the three-system results in [the hardware matrix](docs/hardware-matrix.md) and update the documentation when hardware results are available.
+3. Verify first-user login, Denial Mesa, battery, auto-pairing, +x rotation, pen, local firmware, and three-system acceptance. Record hardware results separately.
 
 ## Analog audio handoff
 
-Apply the local patches to the locked Perpetua source through `scripts/build-kernel.sh`. Pair the candidate with `erhai-audio 0.7.0-2`. Future kernel updates must recheck the patch and USBSS charging behavior. The audio PKGBUILD check uses alsatplg and alsaucm to exercise the compiled graph and eight simulated DT, mixer and speaker combinations. Hardware acceptance is pending. [Provenance and setup](docs/package-migration.md#usb-c-analog-audio)
+Pair the OPD2413 kernel with erhai-overrides and alsa-ucm-phonewave. Keep the Pad3 topology and UCM alias aligned with the DT card name. Test impedance, speaker protection, USBSS and charging on hardware.
+
+## Phonewave validation
+
+- Run `python3 -m unittest discover -s tests`. All 26 tests passed during migration, including the mocked slot-selection tests.
+- See [desktop validation](docs/desktop.md#verified-arm64-artifacts) for the exact native commands and artifact. First attempt failed on /dev/fd after pacstrap. Re-mounting proc and dev for setup fixed it. Preserve the target's service masks before archiving.
+- If publication receives HTTP 403 on a historical workflow revision, verify the artifact SHA and the exact source run, use a lightweight input tag on that commit, and dispatch publish-unixnu.yml with that run ID. The workflow checks the existing tag before release. [Successful publication](https://github.com/shaklow/arch-erhai/actions/runs/49077049993).

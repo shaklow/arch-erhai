@@ -32,29 +32,31 @@ PY
 
 在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。新内核仍待 ARM64 编译和打包。发布前不要用旧软件包执行以下步骤。发布后从签名 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和对应版本的 Perpetua 内核实体包。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](perpetua.md) · [本地固件](package-migration.md)
 
-以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
+以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile phonewave`。60 GiB 对应上游固定的 Linux 系统分区。
 
 ```sh
 IMAGE="$PWD/arch-linux_rootfs.ext4"
 ROOT=$(mktemp -d)
-sudo "$ARCH_ERHAI/scripts/build-image.sh" "$ROOTFS" "$IMAGE" 60G --profile denial
+sudo "$ARCH_ERHAI/scripts/build-image.sh" "$ROOTFS" "$IMAGE" 60G --profile phonewave
 sudo mount -o loop "$IMAGE" "$ROOT"
 sudo install -d "$ROOT/root/erhai-packages"
 sudo install -m644 -t "$ROOT/root/erhai-packages" "$BOOT_PKG" "$SWITCH_PKG" "$KERNEL_PKG" "$FIRMWARE_PKG"
 sudo arch-chroot "$ROOT" pacman-key --init
 sudo arch-chroot "$ROOT" pacman-key --populate archlinuxarm
-if [[ -f "$ROOT/usr/share/erhai/repos/enable.sh" ]]; then
-    sudo arch-chroot "$ROOT" bash /usr/share/erhai/repos/enable.sh || exit 1
+if [[ -f "$ROOT/usr/share/erhai/myarchrepo.asc" ]]; then
+    sudo arch-chroot "$ROOT" pacman-key --add /usr/share/erhai/myarchrepo.asc /usr/share/phonewave-system/denial-repo-key.asc
+    sudo arch-chroot "$ROOT" pacman-key --lsign-key 38E378A8C6A8B675A7409D975E6CB40C1A5C6EF8 AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+    sudo arch-chroot "$ROOT" pacman-conf --repo-list
 fi
 sudo arch-chroot "$ROOT" pacman -Syu --needed python mkinitcpio systemd-ukify
 sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 ```
 
-新版 Denial 镜像在上一步配置签名的 `[myarchrepo]` 和官方 `[denial]`。旧镜像参见[一次性配置](desktop.md#rolling-updates)。不要额外启用完整的 `[denial-phone]`。
+新版使用 `[myarchrepo]`、`[denial]`、`[denial-phone]` 和 Arch Linux ARM 源。新装后使用官方首次开机向导创建用户，不要预建普通账户。仅最小版需自行创建登录用户。不要在旧版 SDDM 系统上直接打开手机源。请保留完整的旧 rootfs 备份，内核回退入口无法回滚用户空间。
 
-需要模拟耳机和板载音频时，在首次构建 initramfs 前安装设备包 `erhai-audio`。已配置签名软件源的镜像可执行 `sudo arch-chroot "$ROOT" pacman -Syu --needed erhai-audio`。请使用与耳机补丁配套的内核和 DTB。[音频检查](package-migration.md#usb-c-analog-audio)
+Phonewave 版已集成音频、传感器和蓝牙适配。不要安装旧版 erhai-audio、erhai-sensors 或 erhai-steinerd。若 EFI 没有提供 Android 槽位信息且 Android 在 B 槽，写入 `_b` 到镜像内的 `/etc/erhai/android-slot`。参考[设备适配和更新](desktop.md#rolling-updates)。
 
-先在镜像中设置一个可登录的本地用户。例如 `sudo arch-chroot "$ROOT" useradd -m -G wheel tester`，再用 `sudo arch-chroot "$ROOT" passwd tester` 设置密码。首次写入启动文件前执行以下命令。
+首次写入启动文件前执行以下命令。
 
 ```sh
 release=$(sed -n 's/^_release=//p' "$ARCH_ERHAI/packages/linux-erhai/PKGBUILD")

@@ -1,5 +1,7 @@
 # Device package migration
 
+> For the current [Phonewave profile](desktop.md), use the first-user wizard, Denial Mesa, official steinerd and erhai-overrides. SDDM, private sensor packages, GNOME, stock Arch Mesa and Ubuntu UCM refer to earlier profiles. Upstream currently disables system sleep.
+
 Build the device PKGBUILDs as an unprivileged user on Arch with `scripts/build-packages.sh dist/packages`. Pass individual recipe names to build a subset. Enable device services only in a provisioned Erhai test system.
 
 This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0/packaging) and Omarchy 4.5.0's packaged file list. Each port should keep a separate PKGBUILD and license notices. For scripts, check the interpreter, absolute paths, dependencies and unit ordering before running them. Arch systemd and udev vendor files belong under `/usr/lib`.

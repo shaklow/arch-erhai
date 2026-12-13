@@ -1,16 +1,16 @@
 # Arch Erhai
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `erhai`). This branch targets installations of Arch, Android and macOS using the UniXNU integration from upstream macOS `v0.7.0`. The Arch rootfs uses Arch Linux ARM's official Mesa packages, with a minimal profile and an optional Denial desktop.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) alongside Android and macOS via UniXNU v0.7.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 ## Installation and status
 
 Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The first candidate is `7.3.7-perpetua-erhai-1`. The kernel, matching DTB, initramfs and command line stay on ext4. Keep the previous installation as fallback until hardware acceptance. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
-Native ARM64 builds and offline package checks passed. Booting all three systems, handing off the display and switching systems still need testing on OPD2413. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware acceptance matrix](docs/hardware-matrix.md)
+Hardware acceptance is pending. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md)
 
 ## CI artifacts
 
-The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds nine device packages, including AudioReach, Iris VA-API and the opt-in sensor stack. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46400942149)
+The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.
 
 The previous Ubuntu build passed the [ARM64 checks](https://github.com/shaklow/arch-erhai/actions/runs/47632855144). Perpetua still requires native compilation, packaging and hardware validation. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
@@ -43,7 +43,7 @@ For an offline ext4 image, run `sudo scripts/build-image.sh dist/arch-erhai-mini
 
 ## Denial desktop
 
-The ARM64 desktop image boots Denial `0.7.0` with the mobile shell, the SDDM touch greeter and `erhai-steinerd`. Supply the tablet's stock sensor configuration and calibration locally before testing rotation and automatic brightness. The native workflow verified the signed package replay, the offscreen SDDM greeter and the ext4 image. [Rootfs](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489358811) · [5 GiB ext4 image](https://github.com/shaklow/arch-erhai/actions/runs/48720628253/artifacts/16489743445) · [Build and provisioning](docs/desktop.md)
+Use a fresh [Phonewave image](docs/desktop.md). Denial provides the first-user wizard, session, device services and applications. The full signed [denial-phone] feed replaces the three-package mirror. Keep the older SDDM profile isolated. [UniXNU setup](docs/unixnu.md)
 
 ## Development
 
