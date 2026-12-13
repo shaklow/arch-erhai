@@ -17,6 +17,22 @@ def verify(archive, profile="minimal"):
     links = {"./etc/systemd/system/multi-user.target.wants/NetworkManager.service": "NetworkManager.service"}
     arm64_binaries = {"./usr/bin/pacman"}
     config_lines = {}
+    masks = set()
+    if profile == "phonewave":
+        profile_dir = Path(__file__).resolve().parents[1] / "profiles/phonewave"
+        masks = {"./etc/systemd/system/" + unit for unit in
+                 (profile_dir / "masks").read_text().splitlines()}
+        required.update(masks)
+        links["./etc/systemd/system/multi-user.target.wants/denial.service"] = "denial.service"
+        arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/steinerd", "./usr/bin/hexagonrpcd"})
+        config_lines.update({
+            "./etc/systemd/system/denial.service.d/user.conf": b"User=denial-setup",
+            "./etc/pacman.conf": b"Include = /etc/pacman.d/myarchrepo.conf",
+            "./etc/pacman.d/denial.conf": b"[denial-phone]",
+            "./usr/share/erhai/steinerd/top": b"+x",
+        })
+        required.update({"./usr/lib/phonewave-system/first-user", "./usr/share/erhai/myarchrepo.asc",
+                         "./usr/lib/firmware/qcom/sm8750/OnePlus-Pad-2-Pro-tplg.bin"})
     if profile == "denial":
         links.update({
             "./etc/systemd/system/default.target": "graphical.target",
@@ -44,11 +60,20 @@ def verify(archive, profile="minimal"):
                     raise ValueError(f"invalid archive entry {name}")
                 if name == "./etc/pacman.d/gnupg" or name.startswith("./etc/ssh/ssh_host_"):
                     raise ValueError(f"unexpected generated key material {name}")
+                if profile == "phonewave" and name in {
+                    "./usr/bin/slot-success", "./usr/lib/slot-success/qbootctl",
+                    "./etc/systemd/system/display-manager.service",
+                }:
+                    raise ValueError(f"unexpected Phonewave entry {name}")
                 if name not in required:
                     continue
                 if name in found:
                     raise ValueError(f"duplicate archive entry {name}")
                 found.add(name)
+                if name in masks:
+                    if not member.issym() or member.linkname != "/dev/null":
+                        raise ValueError(f"unmasked unit {name}")
+                    continue
                 if name in links:
                     destination = normpath(PurePosixPath("/") / path.parent / member.linkname)
                     if not member.issym() or destination != f"/usr/lib/systemd/system/{links[name]}":
@@ -85,7 +110,7 @@ def verify(archive, profile="minimal"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--profile", choices=("minimal", "denial"), default="minimal")
+    parser.add_argument("--profile", choices=("minimal", "denial", "phonewave"), default="minimal")
     args = parser.parse_args()
     try:
         verify(args.archive, args.profile)

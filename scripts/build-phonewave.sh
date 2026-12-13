@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Fresh ext4 root for UniXNU. Never run Phonewave's Android installer.
+set -euo pipefail
+[[ $# == 2 && $EUID == 0 && $(uname -m) == aarch64 ]] || {
+    echo "Usage on ARM64 Arch as root: $0 OUTPUT LOCAL_ERHAI_OVERRIDES_PACKAGE" >&2
+    exit 2
+}
+project=$(cd "$(dirname "$0")/.." && pwd)
+profile=$project/profiles/phonewave
+keys=$project/profiles/denial/repos
+pkg=$(realpath -e "$2")
+mkdir -p "$1"
+out=$(realpath "$1")
+name=arch-erhai-phonewave-aarch64
+work=$(mktemp -d "$out/.phonewave.XXXXXXXX")
+cleanup() {
+    if findmnt -rn -o TARGET | awk -v p="$work/" 'index($0,p)==1 {f=1} END{exit !f}'; then
+        echo "Leaving active mounts under $work" >&2
+        return
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+root=$work/root
+mkdir "$root"
+mirror=${ARCH_ERHAI_MIRROR:-https://mi.us.mirror.archlinuxarm.org}
+[[ $mirror =~ ^https://[a-zA-Z0-9./:-]+$ ]]
+cd "$work"
+# Use the same upstream revision for the package lists and device files.
+recipe=$project/packages/erhai-overrides/PKGBUILD
+pin=$(sed -n 's/^_pin=//p' "$recipe")
+sha=$(sed -n "s/^sha256sums=('\\([0-9a-f]*\\)'.*/\\1/p" "$recipe")
+[[ $pin =~ ^[0-9a-f]{40}$ && $sha =~ ^[0-9a-f]{64}$ ]]
+curl -fsSL --retry 3 "https://codeload.github.com/denialwm/phonewave/tar.gz/$pin" -o upstream.tar.gz
+echo "$sha  upstream.tar.gz" | sha256sum --check
+tar xzf upstream.tar.gz "phonewave-$pin/image/packages" "phonewave-$pin/image/rootfs/etc/pacman.d"
+image=$work/phonewave-$pin/image
+mapfile -t packages < <(grep -hvE '^\s*(#|$)' "$image"/packages/{base,phonewave})
+mkdir -m700 keys
+pacman-key --gpgdir "$work/keys" --init
+pacman-key --gpgdir "$work/keys" --populate archlinuxarm
+pacman-key --gpgdir "$work/keys" --add "$keys/denial.asc"
+pacman-key --gpgdir "$work/keys" --lsign-key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+cat > build.conf <<CONF
+[options]
+Architecture = aarch64
+GPGDir = $work/keys
+SigLevel = Required DatabaseOptional
+ParallelDownloads = 5
+DisableSandbox
+Include = $profile/noextract.conf
+Include = $image/rootfs/etc/pacman.d/phonewave-noextract.conf
+Include = $image/rootfs/etc/pacman.d/denial.conf
+CONF
+for repo in core extra alarm aur; do
+    printf '\n[%s]\nServer = %s/$arch/$repo\n' "$repo" "$mirror" >>build.conf
+done
+mkdir -p "$root/etc/systemd/system"
+while read -r unit; do ln -s /dev/null "$root/etc/systemd/system/$unit"; done < "$profile/masks"
+pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio
+printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Optional\n' >local.conf
+[[ $(pacman --config "$work/local.conf" -Qqp "$pkg") == erhai-overrides ]]
+pacman --config "$work/local.conf" --root "$root" -U --noconfirm "$pkg"
+pacman --root "$root" -Dk
+pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
+printf 'Server = %s/$arch/$repo\n' "$mirror" > "$root/etc/pacman.d/mirrorlist"
+chroot "$root" /usr/lib/phonewave-system/pacman-repos
+chroot "$root" /usr/lib/phonewave-system/pacman-noextract
+install -m644 "$profile/myarchrepo.conf" "$profile/noextract.conf" "$root/etc/pacman.d/"
+sed -i '/^Include = \/etc\/pacman.d\/denial.conf$/i Include = /etc/pacman.d/myarchrepo.conf
+/^\[options\]$/a Include = /etc/pacman.d/noextract.conf' "$root/etc/pacman.conf"
+# The upstream hooks exit early when their original Include lines are present.
+install -Dm644 "$keys/myarchrepo.asc" "$root/usr/share/erhai/myarchrepo.asc"
+install -Dm644 /dev/stdin "$root/etc/systemd/system/pacman-keyring.service.d/erhai.conf" <<'UNIT'
+[Service]
+ExecStartPost=/usr/bin/pacman-key --add /usr/share/erhai/myarchrepo.asc
+ExecStartPost=/usr/bin/pacman-key --lsign-key 38E378A8C6A8B675A7409D975E6CB40C1A5C6EF8
+UNIT
+mapfile -t masks < "$profile/masks"
+for unit in "${masks[@]}"; do
+    systemctl --root="$root" disable "$unit" || true
+    systemctl --root="$root" mask "$unit"
+done
+# Presets normally run via a hook which can be absent on initial install.
+while read -r action unit; do
+    [[ $action == enable ]] || continue
+    grep -Fxq "$unit" "$profile/masks" && continue
+    systemctl --root="$root" enable "$unit"
+done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
+systemctl --root="$root" enable hexagonrpcd.service accessory-pair.service ufs-boot-lpm.service
+systemctl --root="$root" set-default multi-user.target
+chroot "$root" /usr/lib/phonewave-system/setup-session
+chroot "$root" passwd -l root
+echo LANG=C.UTF-8 > "$root/etc/locale.conf"
+echo arch-erhai > "$root/etc/hostname"
+: > "$root/etc/machine-id"
+rm -f "$root"/etc/ssh/ssh_host_* "$root"/var/lib/pacman/sync/* "$root"/var/cache/pacman/pkg/* "$root"/etc/pacman.conf.before-*
+rm -rf "$root/etc/pacman.d/gnupg"
+[[ $(chroot "$root" pacman-conf --repo-list | sed -n '1,3p') == $'myarchrepo\ndenial\ndenial-phone' ]]
+for unit in "${masks[@]}"; do
+    [[ $(readlink "$root/etc/systemd/system/$unit") == /dev/null ]]
+done
+[[ ! -e "$root/usr/bin/slot-success" && ! -e "$root/usr/lib/slot-success/qbootctl" ]]
+tar -C "$root" --numeric-owner --acls --xattrs --xattrs-include='*' --format=pax -cf - . |
+    zstd -T0 -q -o "$out/$name.tar.zst"
+cd "$out"
+sha256sum "$name.tar.zst" > "$name.sha256"

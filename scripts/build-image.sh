@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if ! [[ ($# == 3 || ($# == 5 && $4 == --profile && $5 == denial)) && $EUID == 0 && $3 =~ ^[1-9][0-9]*[MG]$ ]]; then
-    echo "Usage as root: $0 ROOTFS.tar.zst NEW_IMAGE.ext4 SIZE [--profile denial]" >&2
+if ! [[ ($# == 3 || ($# == 5 && $4 == --profile && $5 =~ ^(denial|phonewave)$)) && $EUID == 0 && $3 =~ ^[1-9][0-9]*[MG]$ ]]; then
+    echo "Usage as root: $0 ROOTFS.tar.zst NEW_IMAGE.ext4 SIZE [--profile denial|phonewave]" >&2
     exit 2
 fi
 
