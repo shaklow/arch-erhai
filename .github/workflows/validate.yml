@@ -17,7 +17,7 @@ jobs:
       - name: Check lock, scripts and patch inventory
         run: |
           python3 -m json.tool sources.lock >/dev/null
-          python3 -m py_compile scripts/*.py installer/erhai-plan
+          python3 -m py_compile scripts/*.py installer/erhai-plan installer/unixnu_dual.py
           find scripts boot packages \( -name '*.sh' -o -name PKGBUILD \) -print0 | xargs -0 -n1 bash -n
           bash -n charging/build.sh
           python3 -m py_compile charging/stage.py
@@ -28,3 +28,12 @@ jobs:
           systemd-analyze verify --man=no packages/erhai-overrides/erhai-charge.service
           python3 -m unittest discover -s tests
           git diff-tree --root --check HEAD
+      - name: Verify Android and Arch against the pinned UniXNU sources without a device
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm mtools
+          src="$RUNNER_TEMP/erhai-unixnu"
+          git init -q "$src"
+          git -C "$src" fetch --depth=1 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$(jq -r .unixnu.commit sources.lock)"
+          git -C "$src" checkout --detach FETCH_HEAD
+          python3 tests/unixnu_host.py "$src"

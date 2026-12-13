@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Private Android + Arch provisioning for OPD2413 with pinned UniXNU."""
+import argparse
+import base64
+from dataclasses import asdict, replace
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from types import SimpleNamespace
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+PIN = json.loads((ROOT / 'sources.lock').read_text())['unixnu']['commit']
+MENU = ROOT / 'boot/unixnu/unixnu-dual.toml'
+EFI = ('UniXNU.efi', 'Ext4Dxe.efi')
+GIB = 1 << 30
+
+
+def need(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def capture(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def upstream(repo):
+    need(capture('git', '-C', repo, 'rev-parse', 'HEAD') == PIN, 'Wrong UniXNU revision')
+    need(not capture('git', '-C', repo, 'status', '--porcelain', '--untracked-files=all'),
+         'Use a clean, dedicated upstream checkout')
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(repo / 'tools/installer'))
+    import main
+    import layout
+    return main, layout
+
+
+def plan(layout, stock, android_gib):
+    """Keep the protected prefix and userdata identity. Last partition takes the remainder."""
+    need(stock.sectors in layout.DISK_PRESETS.values(), 'Unrecognized 256/512 GB disk size')
+    need(layout.validate(stock) == 'stock', 'Fresh installation requires a stock GPT')
+    cfg = layout.CFG
+    need(android_gib >= cfg['android_gib'], 'Android userdata allocation too small')
+    sectors = GIB // layout.SECTOR
+    user = stock.part('userdata')
+    parts = stock.parts[:14] + [replace(user, last=user.first + android_gib * sectors - 1)]
+    first = layout.align(parts[-1].last + 1)
+    for name, count in (('linux_rootfs', cfg['linux_root_gib'] * sectors),
+                        (layout.ESP_NAME, sectors),
+                        (layout.NVRAM_NAME, cfg['macos_nvram_mib'] * layout.MIB // layout.SECTOR),
+                        ('linux_data', None)):
+        last = stock.last if count is None else first + count - 1
+        need(first == layout.align(first) and last <= stock.last and
+             (count or last - first + 1 >= 8 * sectors), 'Insufficient space for ' + name)
+        parts.append(layout.Partition(len(parts) + 1, first, last, name, layout.TYPES[name],
+                                      str(uuid.uuid4()).upper()))
+        first = last + 1
+    return replace(stock, parts=parts)
+
+
+def make_shim(repo, folder):
+    # Same shim as boot-build-kc.py in ESP mode, with no appended XNU payload.
+    config = tomllib.loads((repo / 'pins/firmware.lock.toml').read_text())['erhai']
+    fd = (folder / 'erhai-esp.fd').read_bytes()
+    need(len(fd) == config['size'], 'Unexpected UEFI FD size')
+    watchdog = SimpleNamespace(ramoops_base=config['ramoops_base'], bark=30000,
+                               bite=32000, sequence='bark,bite,control,ping')
+    tools = runpy.run_path(str(repo / 'tools/boot-build-diagnostics.py'))
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        prefix = tools['shim'](Path(tmp), len(fd), config, watchdog, main=repo / 'boot/darwin/shim.c')
+    shim = bytes(prefix) + fd
+    hook = runpy.run_path(str(repo / 'tools/boot-hook.py'))
+    need(hook['inspect_arm64_kernel'](shim)[2] == len(shim), 'Invalid BootShim size')
+    (folder / 'uefi.img').write_bytes(shim)
+
+
+def make_esp(folder):
+    image = folder / 'esp.fat'
+    run('mformat', '-i', image, '-C', '-F', '-S', '5', '-M', '4096', '-T', str(GIB // 4096),
+        '-h', '1', '-s', '1', '-c', '1', '-H', '0', '-v', 'MACOS_ESP', '::')
+    for directory in ('::/EFI', '::/EFI/UniXNU'):
+        run('mmd', '-i', image, directory)
+    for src, name in [(folder / name, name) for name in EFI] + [(MENU, 'unixnu.toml')]:
+        dest = '::/EFI/UniXNU/' + name
+        run('mcopy', '-i', image, src, dest)
+        need(subprocess.check_output(['mtype', '-i', image, dest]) == src.read_bytes(),
+             'ESP readback failed for ' + name)
+
+
+def build(args, api):
+    repo, folder = args.upstream, args.bundle
+    need(not folder.is_relative_to(ROOT) and not folder.is_relative_to(repo),
+         'Keep the private bundle outside both repositories')
+    with args.installer.open('rb') as stream:
+        head = stream.read(4096)
+        stream.seek(-64, os.SEEK_END)
+        need(head.startswith(b'ANDROID!') and b'erhai.installer=1' in head and stream.read(4) == b'AVBf',
+             'Expected upstream sealed RAM installer')
+    folder.mkdir(mode=0o700)
+    memory = folder / 'memory.json'
+    shutil.copyfile(args.memory_map, memory)
+    shutil.copyfile(args.installer, folder / 'installer.img')
+    for target, extra in [('stage0', []), ('firmware', ['--esp', '--memory-map', memory])]:
+        run(sys.executable, repo / 'tools/build', target, '--inputs', args.inputs.resolve(),
+            '--output', folder, *extra)
+    make_shim(repo, folder)
+    make_esp(folder)
+    files = {'installer': 'installer.img', 'stage0': 'stage0.bin', 'uefi_esp': 'uefi.img', 'esp': 'esp.fat'}
+    api.save_json(folder / 'install.json', dict(
+        layout='android-linux', revision=PIN, memory_sha256=api.memory_identity(json.loads(memory.read_text())),
+        files={role: dict(name=name, bytes=(folder / name).stat().st_size, sha256=sha(folder / name))
+               for role, name in files.items()}))
+
+
+def check_root(image, part):
+    need(image.is_file() and image.stat().st_size == part.size, 'Expected raw 60 GiB Arch ext4 image')
+    run('e2fsck', '-fn', image)
+    link = capture("debugfs", "-R", "stat /boot/erhai", image)
+    pointer = re.search(r'Fast link dest: "(\.erhai-unixnu/set-[-a-z0-9_]+)"', link)
+    need(pointer, "Missing Arch boot link")
+    for slot in ('current', 'fallback'):
+        path = "/boot/" + pointer[1] + "/" + slot
+        line = capture('debugfs', '-R', 'cat ' + path + '/cmdline', image)
+        roots = [word for word in line.split() if word.startswith('root=')]
+        need(roots == ['root=PARTUUID=' + part.guid.lower()] and 'rootfstype=ext4' in line.split(),
+             'Arch cmdline does not match this plan')
+        for item in ('dtb', 'vmlinuz', 'initrd.img'):
+            stat = capture('debugfs', '-R', 'stat ' + path + '/' + item, image)
+            need('Type: regular' in stat and re.search(r'\bSize:\s+[1-9]', stat), 'Missing ' + item)
+
+
+def check_trial(report):
+    value = re.search(r'^SDAM_B64=(\S+)$', report, re.M)
+    need(value and base64.b64decode(value[1], validate=True) == bytes(8),
+         'Arch has not cleared the boot guard. Do not commit boot_a.')
+
+
+def to_fastboot(app):
+    app.channel.reboot_bootloader()
+    need(app.fb.variable('current-slot') == 'a', 'Active slot changed')
+
+
+def verify_backup(app, record):
+    backup = app.work / 'backup'
+    need(record['serial'] == app.args.serial and record['table_sha256'] == sha(backup / 'table.txt')
+         and record['gpt_sha256'] == sha(backup / 'gpt.bin'), 'Backup mismatch')
+    need(set(record['android']) == {'boot_a', 'init_boot_a', 'vendor_boot_a'}, 'Incomplete backup')
+    for name, info in record['android'].items():
+        need(sha(backup / 'android' / (name + '.img')) == info['sha256'], 'Invalid Android backup')
+
+
+def prepare(app, api, layout):
+    app.connect()
+    app.check_memory()
+    table = plan(layout, app.table, app.args.android_gib)
+    api.show(table)
+    info = app.boot_info()
+    app.backup(info)
+    target = app.work / 'boot-target.img'
+    hook = runpy.run_path(str(api.HOOK_TOOL))
+    inputs = dict(stage0_path=app.file('stage0'), uefi_path=app.file('uefi_esp'))
+    hook['hook_boot_image'](android_path=app.work / 'backup/android/boot_a.img', output_path=target, **inputs)
+    ok, reason = hook['matches_stage0_and_uefi'](target.read_bytes(), **inputs)
+    need(ok and target.stat().st_size == info['boot_a']['bytes'], reason or 'Invalid boot size')
+    api.encode(app.file('esp'), app.work / 'esp.sparse', table.part(layout.ESP_NAME).first)
+    api.zero_image(app.work / 'nvram.sparse', table.part(layout.NVRAM_NAME).size)
+    api.save_json(app.work / 'dual.json', dict(
+        android_gib=app.args.android_gib, table=asdict(table), bundle=sha(app.bundle / 'install.json'),
+        hashes={name: sha(app.work / name) for name in ('boot-target.img', 'esp.sparse', 'nvram.sparse')}))
+    to_fastboot(app)
+    print('linux_rootfs PARTUUID=' + table.part('linux_rootfs').guid.lower())
+
+
+def load_plan(app, api, layout):
+    work = app.work
+    record = json.loads((work / 'backup/backup.json').read_text())
+    verify_backup(app, record)
+    state = json.loads((work / 'dual.json').read_text())
+    need(state['bundle'] == sha(app.bundle / 'install.json'), 'Bundle changed')
+    if app.args.action != 'restore':
+        for name in ('boot-target.img', 'esp.sparse', 'nvram.sparse'):
+            need(sha(work / name) == state['hashes'][name], 'Changed ' + name)
+    old = layout.parse((work / 'backup/table.txt').read_text())
+    need(old.guid == record['disk_guid'] and len(state['table']['parts']) == 19, 'Wrong saved disk')
+    new = plan(layout, old, state['android_gib'])
+    for i, saved in enumerate(state["table"]["parts"][15:], 15):
+        new.parts[i] = replace(new.parts[i], guid=str(uuid.UUID(saved["guid"])).upper())
+    need(asdict(new) == state['table'] and len({p.guid for p in new.parts}) == len(new.parts),
+         'Partition plan changed')
+    # The stock validator does not know this layout. Accept only the exact saved table.
+    api.validate = lambda t: 'android-linux' if t == new else layout.validate(t)
+    return record, old, new
+
+
+def trial(app, api, layout, record, old, new):
+    work = app.work
+    root = app.args.rootfs
+    check_root(root, new.part('linux_rootfs'))
+    sparse = work / 'linux-root.sparse'
+    need(not sparse.exists(), 'Trial already staged. Retain all backups.')
+    api.encode(root, sparse)
+    need(api.logical_size(sparse) == new.part('linux_rootfs').size, 'Invalid sparse root image')
+    app.connect()
+    app.check_memory()
+    need(app.table == old and app.boot_info() == record['current'], 'Device changed since preparation')
+    to_fastboot(app)
+    app.park_boot()
+    need(layout.parse(app.channel.run('installer-device inspect')) == old, 'GPT changed before write')
+    disk = layout.CFG['disk']
+    app.channel.run('blockdev --setrw ' + disk)
+    app.channel.run(shlex.join(layout.commands(old, new)))
+    need('No problems found' in app.channel.run('sgdisk --verify ' + disk), 'Invalid GPT')
+    need(layout.parse(app.channel.run('installer-device inspect')) == new, 'Unexpected GPT after write')
+    to_fastboot(app)
+    for part in new.parts[14:]:
+        need(int(app.fb.variable('partition-size:' + part.name), 16) == part.size,
+             'Stale fastboot partition ' + part.name)
+    for name in ('userdata', 'metadata', 'linux_data'):
+        app.fb.run('erase', name)
+    for name, path in ((layout.ESP_NAME, work / 'esp.sparse'), (layout.NVRAM_NAME, work / 'nvram.sparse'),
+                       ('linux_rootfs', sparse)):
+        app.fb.flash(name, path)
+    app.reconnect()
+    need(app.table == new, 'Wrong GPT before trial')
+    app.channel.run('installer-device clear-boot-state')
+    to_fastboot(app)
+    target = work / 'boot-target.img'
+    digest = sha(target)
+    need(digest == json.loads((work / 'dual.json').read_text())['hashes']['boot-target.img'],
+         'Boot image changed during staging')
+    app.fb.run('boot', target)
+    api.save_json(work / 'trial.json', {'sha256': digest, 'plan': sha(work / 'dual.json')})
+    print('Temporary boot only. Verify Arch and clear attempts before commit.')
+
+
+def finish(app, api, record, new):
+    target = app.work / 'boot-target.img'
+    trial_record = json.loads((app.work / 'trial.json').read_text())
+    need(trial_record == {'sha256': sha(target), 'plan': sha(app.work / 'dual.json')}, 'Trial mismatch')
+    app.connect()
+    app.check_memory()
+    need(app.table == new, 'Trial GPT changed')
+    info = app.boot_info()
+    need(info['boot_a']['sha256'] == sha(app.file('installer')) and
+         all(info[n] == record['current'][n] for n in api.TRIPLET if n != 'boot_a'),
+         'Boot partitions changed')
+    check_trial(app.channel.run('installer-device check-default-boot'))
+    to_fastboot(app)
+    app.state = {'verified_boot_sha256': trial_record['sha256']}
+    app.resume_command = lambda: 'Retry dual commit only after inspecting the saved backup'
+    app.flash_verified_boot(target)
+    print('Permanent boot_a verified. Tablet left in fastboot.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--upstream', type=Path, required=True)
+    parser.add_argument('--bundle', type=Path, required=True)
+    subs = parser.add_subparsers(dest='action', required=True)
+    builder = subs.add_parser('build')
+    for option in ('inputs', 'installer', 'memory-map'):
+        builder.add_argument('--' + option, type=Path, required=True)
+    for action in ('prepare', 'trial', 'commit', 'restore'):
+        cmd = subs.add_parser(action)
+        cmd.add_argument('--serial', required=True)
+        cmd.add_argument('--work', required=True, type=Path)
+        if action == 'prepare':
+            cmd.add_argument('--android-gib', type=int, required=True)
+        if action == 'trial':
+            cmd.add_argument('--rootfs', type=Path, required=True)
+        if action in ('trial', 'restore'):
+            cmd.add_argument('--erase-android', action='store_true', required=True)
+        if action == 'commit':
+            cmd.add_argument('--arch-booted', action='store_true', required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    args.upstream = args.upstream.resolve()
+    args.bundle = args.bundle.resolve()
+    api, layout = upstream(args.upstream)
+    if args.action == 'build':
+        return build(args, api)
+    args.work = args.work.resolve()
+    need(not args.work.is_relative_to(ROOT) and not args.work.is_relative_to(args.upstream),
+         'Place private backups outside source trees')
+    args.backup = args.work / 'backup'
+    args.port = args.android_backup = args.installer_image = args.next_boot = None
+    args.fastboot = 'fastboot'
+    args.execute = args.action == 'commit'
+    args.erase_android = getattr(args, 'erase_android', False)
+    app = api.Installer(args)
+    need(app.manifest['layout'] == 'android-linux' and app.manifest['revision'] == PIN,
+         'Expected a matching dual-system bundle')
+    app.verify_files(['installer', 'esp', 'uefi_esp', 'stage0'])
+    if args.action == 'prepare':
+        args.work.mkdir(mode=0o700)
+        return prepare(app, api, layout)
+    record, old, new = load_plan(app, api, layout)
+    if args.action == 'trial':
+        return trial(app, api, layout, record, old, new)
+    if args.action == 'commit':
+        return finish(app, api, record, new)
+    app.connect()
+    need(app.table in (old, new), 'Unrecognized recovery target')
+    app.restore_android()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        sys.exit(f'unixnu-dual: {exc}')
