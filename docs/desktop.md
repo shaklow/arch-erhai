@@ -27,7 +27,7 @@ Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pac
 
 ## Board integration and acceptance
 
-- Keep /usr/lib/modules on ext4. Mask slot-success, flashed and tail package installers, and duplicate RTC correction. NoExtract omits the Android slot writer. The first user is created through denial.service. SSH stays masked. Upstream disables sleep and uses lid close to lock. Do not claim suspend support.
+- Keep /usr/lib/modules on ext4. Mask slot-success, flashed and tail package installers, and duplicate RTC correction. NoExtract omits the Android slot writer. The first user is created through denial.service. SSH stays masked. Upstream disables sleep and uses lid close to lock. The [s2idle test profiles](#erhai-suspend) require explicit activation and hardware validation.
 - Use the official OnePlus-Pad3 topology and alsa-ucm-phonewave via aliases for the OPD2413 card name. Test speakers at low volume, microphones, USB-C headphones and DP. Avoid installing legacy erhai-audio.
 - The official hexagonrpcd helper reads Android super and persist for sensor data. On EFI it uses the reported Android slot, falling back to _a if unspecified, and tries the other slot if necessary. When both slots contain valid data, set /etc/erhai/android-slot to the known Android slot (_a or _b) before use. Check the sensor journal on-device. No stock files enter the image. The steinerd service sees the upstream +x hint for the running kernel. Check rotation, touch and pen together.
 - The official accessory-pair daemon may pair docked Bluetooth hardware automatically. Check keyboard, stylus, battery statistics, charging and idle temperature. Confirm Android and macOS still boot and the SDAM2 mailbox is unchanged by Phonewave.
@@ -50,3 +50,17 @@ Phonewave with `erhai-overrides 1-2` adds an optional command-line policy. Run `
 The pause policy follows [Ubuntu's pump exit strategy](https://github.com/yzddmr6/linux-sm8750/blob/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/erhai_pps.c#L1319-L1326) through [Perpetua's charge_types interface](https://github.com/denialwm/linux-perpetua/blob/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8/drivers/power/supply/sc8547_svooc.c#L1979-L2011). It preserves firmware protections and the kernel's low-battery override. Under heavy load the pack may discharge. Check actual battery current over time. A successful command verifies the requested settings only. No new PPS, UFCS or wattage profile is enabled.
 
 The boot service restores explicit settings from `/var/lib/erhai-charge` and retries while drivers initialize. Without saved settings it skips startup. Driver policy handles cable changes. Other desktop controls can change the live policy. Use one controller at a time. Inspect `journalctl -b -u erhai-charge.service` for restore failures. Run both reset commands above to return to defaults. Verify [board variants](erhai-variants.md) before fast-charge testing.
+
+## Erhai suspend
+
+Phonewave with `erhai-overrides 1-4` ships a disabled-by-default test policy. Run `erhai-sleep status` to see the selected profile and kernel sleep states. The profile describes the links on disk. Other drop-ins, inhibitors and the running session can affect actual behaviour.
+
+| Command | Effect after a reboot |
+|---|---|
+| `sudo erhai-sleep manual` | Allow manual s2idle. Keep the upstream lid policy. |
+| `sudo erhai-sleep enable` | Also request suspend on battery lid close, lock on external power, and ignore the lid when logind detects a dock or external display. |
+| `sudo erhai-sleep disable` | Remove the Erhai links and return to the upstream defaults. |
+
+The tool never suspends the tablet, restarts logind or reboots it. Reboot after changing profiles to load the lid policy consistently. The sleep configuration can affect manual requests immediately. The only managed links are `/etc/systemd/sleep.conf.d/90-erhai.conf` and `/etc/systemd/logind.conf.d/90-erhai.conf`. Local files at either path are preserved. Disable before uninstalling the package.
+
+Start with manual on a charged tablet, save work, disconnect power, and check `systemd-inhibit --list`. Test `systemctl suspend` and power-key wake with a recovery path available. Verify the lock screen and peripherals before enabling lid suspend. Neither profile enables hibernation, changes idle timeouts or modifies the power key. A desktop holding the low-level lid inhibitor owns the lid action. An external-power lock does not guarantee continued fast charging. Follow the [hardware matrix](hardware-matrix.md#cover-suspend-and-charging-baseline).

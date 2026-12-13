@@ -31,6 +31,9 @@ def verify(archive, profile="minimal"):
             "./etc/pacman.conf": b"Include = /etc/pacman.d/myarchrepo.conf",
             "./etc/pacman.d/denial.conf": b"[denial-phone]",
             "./usr/share/erhai/steinerd/top": b"+x",
+            "./usr/bin/erhai-sleep": b"#!/usr/bin/python3",
+            "./usr/lib/erhai/sleep.conf": b"MemorySleepMode=s2idle",
+            "./usr/lib/erhai/lid.conf": b"HandleLidSwitch=suspend",
             "./usr/bin/erhai-charge": b"#!/usr/bin/python3",
             "./usr/lib/systemd/system/erhai-charge.service": b"ExecStart=/usr/bin/python3 /usr/bin/erhai-charge restore",
         })
@@ -65,6 +68,8 @@ def verify(archive, profile="minimal"):
                     raise ValueError(f"unexpected generated key material {name}")
                 if profile == "phonewave" and name in {
                     "./usr/bin/slot-success", "./usr/lib/slot-success/qbootctl",
+                    "./etc/systemd/sleep.conf.d/90-erhai.conf",
+                    "./etc/systemd/logind.conf.d/90-erhai.conf",
                     "./etc/systemd/system/display-manager.service",
                 }:
                     raise ValueError(f"unexpected Phonewave entry {name}")
@@ -90,8 +95,8 @@ def verify(archive, profile="minimal"):
                         raise ValueError(f"{name} is missing a little-endian AArch64 ELF header")
                 if name in config_lines and config_lines[name] not in tar.extractfile(member).read().splitlines():
                     raise ValueError(f"missing expected setting in {name}")
-                if name == "./usr/bin/erhai-charge" and not member.mode & 0o111:
-                    raise ValueError("erhai-charge is not executable")
+                if name in {"./usr/bin/erhai-charge", "./usr/bin/erhai-sleep"} and not member.mode & 0o111:
+                    raise ValueError(f"{name} is not executable")
                 if name == "./usr/bin/sudo" and not member.mode & 0o4000:
                     raise ValueError("sudo is missing its setuid bit")
                 if name == "./etc/shadow":

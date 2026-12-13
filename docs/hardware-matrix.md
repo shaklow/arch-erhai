@@ -52,11 +52,13 @@ The archive retains the slot and SHA-256 of each file. Check the archive before 
 
 ## Cover, suspend and charging baseline
 
-The Perpetua DTB declares the cover Hall switch as `EV_SW`/`SW_LID`, with wake on cover-open. The Arch `erhai-cover` service handles touch and pen gating. The same switch event remains available to logind for suspend. The upstream power-key helper uses GNOME lock and backlight APIs and consumes a suspend marker before acting on a wake press. Check the logind policy and power-key wake behavior before adding a graphical power-key action.
+The Perpetua DTB declares the Hall switch as `EV_SW` / `SW_LID` with wake enabled. Check the [Erhai test profiles](desktop.md#erhai-suspend) in order. First verify the upstream lock-only default, then manual suspend, then battery lid suspend and cover-open wake. Check the lock screen after resume. On AC verify lock and continued charging. With an external display verify that lid close keeps the session running. Repeat after disabling the policy to confirm rollback. Test both the regular and candidate charging drivers separately.
 
 Record this state at idle and after resume. Repeat while unplugged, on USB power and attached to an external display. Save the kernel journal alongside the output to link PMIC GLINK, Type-C and power-supply changes to each test.
 
 ```sh
+erhai-sleep status
+systemd-analyze cat-config systemd/sleep.conf
 systemd-analyze cat-config systemd/logind.conf
 systemd-inhibit --list
 cat /sys/power/mem_sleep
