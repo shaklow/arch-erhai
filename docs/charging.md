@@ -22,6 +22,8 @@ bash charging/build.sh /path/to/linux-perpetua /path/to/output
 
 The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-plc2`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
 
+The [native plc2 build](https://github.com/shaklow/arch-erhai/actions/runs/49089204079) passed on 2026-12-13 after importing the IIO_CONSUMER namespace for SC8547A. The test archive is separate from the signed Perpetua packages. Runtime charging behaviour still requires supervised device tests.
+
 ## Controls and hardware acceptance
 
 Use `erhai-overrides 1-3` or later. The command `erhai-charge` reports the requested mode and the kernel's USB charge_contract. Settings are restored after reboot. A request readback alone cannot verify actual current.
