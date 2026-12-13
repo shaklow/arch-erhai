@@ -1,5 +1,7 @@
 # UniXNU 全新三系统安装
 
+只需要 Android 和 Arch 时，请使用[双系统安装流程](unixnu-dual.md)。两套安装包不能混用。
+
 适用于 OnePlus Pad 2 Pro OPD2413 的 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 mesa-denial，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
 
 ## 准备上游安装包

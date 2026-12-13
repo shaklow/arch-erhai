@@ -294,11 +294,13 @@ def main():
             cmd.add_argument('--arch-booted', action='store_true', required=True)
     args = parser.parse_args()
     os.umask(0o077)
+    os.environ['LC_ALL'] = 'C'
     args.upstream = args.upstream.resolve()
     args.bundle = args.bundle.resolve()
     api, layout = upstream(args.upstream)
     if args.action == 'build':
         return build(args, api)
+    need(re.fullmatch(r'[A-Za-z0-9_-]+', args.serial), 'Invalid fastboot serial')
     args.work = args.work.resolve()
     need(not args.work.is_relative_to(ROOT) and not args.work.is_relative_to(args.upstream),
          'Place private backups outside source trees')
@@ -308,6 +310,15 @@ def main():
     args.execute = args.action == 'commit'
     args.erase_android = getattr(args, 'erase_android', False)
     app = api.Installer(args)
+    try:
+        transact(app, api, layout)
+    finally:
+        if app.channel:
+            app.channel.close()
+
+
+def transact(app, api, layout):
+    args = app.args
     need(app.manifest['layout'] == 'android-linux' and app.manifest['revision'] == PIN,
          'Expected a matching dual-system bundle')
     app.verify_files(['installer', 'esp', 'uefi_esp', 'stage0'])

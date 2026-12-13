@@ -60,3 +60,38 @@ class DualTests(unittest.TestCase):
                     'Fast link dest: ".erhai-unixnu/set-test"', 'root=PARTUUID=other rootfstype=ext4']):
                 with self.assertRaisesRegex(ValueError, 'cmdline'):
                     dual.check_root(Path(root.name), part)
+
+    def test_interrupted_trial_never_flashes_permanent_boot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app, api, layout = MagicMock(), MagicMock(), MagicMock()
+            app.work = Path(folder)
+            app.table = old = object()
+            app.boot_info.return_value = {'boot_a': 'stock'}
+            app.fb.variable.return_value = 'a'
+            layout.parse.return_value = old
+            layout.commands.return_value = ['sgdisk', '/dev/sda']
+            layout.CFG = {'disk': '/dev/sda'}
+            api.logical_size.return_value = 42
+            new = MagicMock()
+            new.part.return_value.size = 42
+            record = {'current': app.boot_info.return_value}
+            app.channel.run.return_value = 'GPT verification failed'
+            with patch.object(dual, 'check_root'), self.assertRaisesRegex(ValueError, 'Invalid GPT'):
+                dual.trial(app, api, layout, record, old, new)
+            app.park_boot.assert_called_once()
+            app.fb.flash.assert_not_called()
+            app.flash_verified_boot.assert_not_called()
+            self.assertFalse((app.work / 'trial.json').exists())
+
+    def test_destructive_steps_require_separate_explicit_flags(self):
+        import sys
+        for action in ('trial', 'restore', 'commit'):
+            args = ['dual', '--upstream', '/tmp', '--bundle', '/tmp', action,
+                    '--serial', 'fixture', '--work', '/tmp/fake']
+            if action == 'trial':
+                args += ['--rootfs', '/tmp/root']
+            with patch.object(sys, 'argv', args), patch.object(sys, 'stderr'), \
+                    patch.object(dual, 'upstream') as repo, self.assertRaises(SystemExit) as error:
+                dual.main()
+            self.assertEqual(error.exception.code, 2)
+            repo.assert_not_called()
