@@ -32,6 +32,7 @@ jobs:
           sudo unshare --mount --propagation private bash -euo pipefail -c '
             root=$1
             work=$2
+            chown root:root "$root"
             mount --bind "$root" "$root"
             mount -t proc proc "$root/proc"
             mount --rbind /dev "$root/dev"

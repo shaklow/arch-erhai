@@ -56,7 +56,9 @@ for repo in core extra alarm aur; do
     printf '\n[%s]\nServer = %s/$arch/$repo\n' "$repo" "$mirror" >>build.conf
 done
 mkdir -p "$root/etc/systemd/system"
-while read -r unit; do ln -s /dev/null "$root/etc/systemd/system/$unit"; done < "$profile/masks"
+# No running systemd in the fresh target. Let pacman finish its enable
+# hook before masking the rescue services. Block Android slot writes up front.
+ln -s /dev/null "$root/etc/systemd/system/slot-success.service"
 pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio
 printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Optional\n' >local.conf
 [[ $(pacman --config "$work/local.conf" -Qqp "$pkg") == erhai-overrides ]]
@@ -64,8 +66,17 @@ pacman --config "$work/local.conf" --root "$root" -U --noconfirm "$pkg"
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
 printf 'Server = %s/$arch/$repo\n' "$mirror" > "$root/etc/pacman.d/mirrorlist"
-chroot "$root" /usr/lib/phonewave-system/pacman-repos
-chroot "$root" /usr/lib/phonewave-system/pacman-noextract
+# The upstream hooks use /dev/fd and /dev/stdin after pacstrap unmounts them.
+(
+    mount -t proc proc "$root/proc"
+    trap 'umount "$root/proc"' EXIT
+    mount --bind /dev "$root/dev"
+    trap 'umount "$root/dev"; umount "$root/proc"' EXIT
+    chroot "$root" /usr/lib/phonewave-system/pacman-repos
+    chroot "$root" /usr/lib/phonewave-system/pacman-noextract
+    chroot "$root" /usr/lib/phonewave-system/setup-session
+    chroot "$root" passwd -l root
+)
 install -m644 "$profile/myarchrepo.conf" "$profile/noextract.conf" "$root/etc/pacman.d/"
 sed -i '/^Include = \/etc\/pacman.d\/denial.conf$/i Include = /etc/pacman.d/myarchrepo.conf
 /^\[options\]$/a Include = /etc/pacman.d/noextract.conf' "$root/etc/pacman.conf"
@@ -89,8 +100,6 @@ while read -r action unit; do
 done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
 systemctl --root="$root" enable hexagonrpcd.service accessory-pair.service ufs-boot-lpm.service
 systemctl --root="$root" set-default multi-user.target
-chroot "$root" /usr/lib/phonewave-system/setup-session
-chroot "$root" passwd -l root
 echo LANG=C.UTF-8 > "$root/etc/locale.conf"
 echo arch-erhai > "$root/etc/hostname"
 : > "$root/etc/machine-id"
