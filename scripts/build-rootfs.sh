@@ -170,6 +170,8 @@ else
 fi
 
 if [[ $profile == denial ]]; then
+    # Ship only public keys. The target initializes its own keyring at provisioning.
+    install -Dm644 -t "$root/usr/share/erhai/repos" "$project"/profiles/denial/repos/{enable.sh,denial.asc,myarchrepo.asc}
     # Apply the local project packages after the signed Arch/Denial transaction.
     pacman --config "$work/local.conf" --root "$root" -U --noconfirm -- "${local_packages[@]}"
     packages+=("${local_names[@]}")

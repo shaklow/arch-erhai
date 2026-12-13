@@ -43,9 +43,14 @@ sudo install -d "$ROOT/root/erhai-packages"
 sudo install -m644 -t "$ROOT/root/erhai-packages" "$BOOT_PKG" "$SWITCH_PKG" "$KERNEL_PKG" "$FIRMWARE_PKG"
 sudo arch-chroot "$ROOT" pacman-key --init
 sudo arch-chroot "$ROOT" pacman-key --populate archlinuxarm
+if [[ -f "$ROOT/usr/share/erhai/repos/enable.sh" ]]; then
+    sudo arch-chroot "$ROOT" bash /usr/share/erhai/repos/enable.sh || exit 1
+fi
 sudo arch-chroot "$ROOT" pacman -Syu --needed python mkinitcpio systemd-ukify
 sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 ```
+
+新版 Denial 镜像在上一步配置签名的 `[myarchrepo]` 和官方 `[denial]`。旧镜像参见[一次性配置](desktop.md#rolling-updates)。不要额外启用完整的 `[denial-phone]`。
 
 需要模拟耳机和板载音频时，在首次构建 initramfs 前安装设备包 `erhai-audio`。已配置签名软件源的镜像可执行 `sudo arch-chroot "$ROOT" pacman -Syu --needed erhai-audio`。请使用与耳机补丁配套的内核和 DTB。[音频检查](package-migration.md#usb-c-analog-audio)
 

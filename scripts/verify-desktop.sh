@@ -13,6 +13,9 @@ grep -Fx 'DENIAL_SHELL_PROFILE=mobile' "$root/etc/denial/session.conf"
 grep -Fx 'Exec=/usr/bin/denial-session' "$root/usr/share/wayland-sessions/denial.desktop"
 grep -Fx 'DisplayServer=x11' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
 grep -Fx 'InputMethod=qtvirtualkeyboard' "$root/usr/lib/sddm/sddm.conf.d/erhai.conf"
+for file in enable.sh denial.asc myarchrepo.asc; do
+    test -s "$root/usr/share/erhai/repos/$file"
+done
 test -x "$root/usr/bin/Xwayland"
 test -x "$root/usr/bin/Xorg"
 test -f "$root/usr/lib/qt6/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so"

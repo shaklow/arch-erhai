@@ -38,3 +38,16 @@ cmp dist/desktop/arch-erhai-denial-aarch64.packages.txt \
 ```
 
 The desktop output is a userspace rootfs tarball and a file-backed ext4 filesystem. Supply the matching kernel, DTB and locally sourced firmware using the UniXNU installation guide. The root account is locked. Provision a named user with a local password before testing SDDM. Denial copies the display defaults into per-user state on first launch. For recovery, use a TTY or boot `systemd.unit=multi-user.target` to reach the provisioned login. [UniXNU and account provisioning](unixnu.md) · [Hardware acceptance](hardware-matrix.md)
+
+## Rolling updates
+
+The Denial image ships a setup script and two public keys. Provisioning runs it after the target initializes its own keyring. On an existing Arch Erhai desktop with a populated keyring, run the following once from the current arch-erhai-unixnu checkout.
+
+```sh
+sudo bash profiles/denial/repos/enable.sh
+sudo pacman -Syu
+```
+
+The helper preserves existing sections and saves the original pacman.conf as pacman.conf.before-erhai on the first edit. It verifies the bundled [myarchrepo key](https://github.com/shaklow/my-arch-repo/blob/e502874395913d3b4a73411772b2aca051bed60e/myarchrepo.gpg) and [Denial key](https://packages.denialwm.org/denial-repo-key.asc) before locally signing their fingerprints. New sections require signed databases and packages. The official [denial] repository supplies the shell and Flutter engine together. The build inputs remain pinned for replay.
+
+Use the [reviewed ARM64 packages](https://github.com/shaklow/my-arch-repo/blob/main/pkgs/denial-phone.json) from myarchrepo. Leave the full [denial-phone] repository disabled. Install only the packages you need, for example `sudo pacman -Syu battery-stats stylus-link weatherd`. Subsequent upgrades use `sudo pacman -Syu`. The system units battery-statsd.service and stylus-link.service are optional. Enable them only when testing the corresponding hardware. The weather service starts on user D-Bus requests. No peripheral behavior has been verified on OPD2413.
