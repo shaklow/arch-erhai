@@ -10,6 +10,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
 - Review [Erhai variants](docs/erhai-variants.md) before changing charging, firmware or memory assumptions. Run `bash scripts/audit-erhai-variants.sh` when refreshing OEM pins.
 - The active desktop uses scripts/build-phonewave.sh, profiles/phonewave and packages/erhai-overrides. Keep Phonewave repo includes, service masks and official first-user setup. The SDDM profile is historical. Never publish private firmware, ROM data or calibration.
+- Keep the [charging policy](docs/desktop.md#charging-on-opd2413) opt-in. Test charge_types and charge_behaviour against the pinned Perpetua ABI. Verify the signed battery current on hardware.
 - Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
 
 ## Build and test

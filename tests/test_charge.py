@@ -1,0 +1,82 @@
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location(
+    "charge", Path(__file__).resolve().parents[1] / "packages/erhai-overrides/charge.py")
+c = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(c)
+
+
+class ChargeTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for key in ("BAT", "PUMP", "USB", "STATE"):
+            path = Path(tmp.name) / key
+            path.mkdir()
+            setattr(c, key, path)
+        self.policy = c.BAT / "charge_behaviour"
+        self.pump = c.PUMP / "charge_types"
+        self.end = c.BAT / "charge_control_end_threshold"
+        self.policy.write_text("[auto] inhibit-charge force-discharge")
+        self.pump.write_text("Standard [Fast]")
+        self.end.write_text("100")
+        (c.PUMP / "online").write_text("0")
+
+    def test_restore_independent_preferences(self):
+        c.update("limit", 80)
+        c.update("pause")
+        self.policy.write_text("auto")
+        self.pump.write_text("Fast")
+        self.end.write_text("100")
+        c.update("restore")
+        self.assertEqual((c.read(self.pump), c.read(self.policy), c.read(self.end)),
+                         ("Standard", "inhibit-charge", "80"))
+        c.update("plc")
+        self.assertEqual((c.read(self.pump), c.read(self.policy)), ("Fast", "inhibit-charge"))
+        c.update("standard")
+        self.assertEqual((c.read(self.pump), c.read(self.policy)), ("Standard", "auto"))
+        c.update("auto")
+        self.assertEqual(c.read(self.end), "80")
+        c.update("limit", 100)
+        self.policy.write_text("inhibit-charge")
+        c.update("restore")
+        self.assertEqual(c.read(self.policy), "inhibit-charge")
+
+    @patch.object(c.time, "sleep")
+    def test_pump_timeout_rolls_back(self, sleep):
+        (c.PUMP / "online").write_text("1")
+        with self.assertRaisesRegex(OSError, "still online"):
+            c.update("pause")
+        self.assertEqual(c.read(self.pump), "Fast")
+        self.assertEqual(c.read(self.policy), "auto")
+        self.assertFalse((c.STATE / "mode").exists())
+
+    def test_no_partial_restore(self):
+        self.pump.unlink()
+        with self.assertRaises(FileNotFoundError):
+            c.apply("pause", 80)
+        self.assertEqual(c.read(self.end), "100")
+
+    def test_reject_invalid_or_conflicting_controls(self):
+        for limit in (0, 19, 101):
+            with self.assertRaises(ValueError):
+                c.update("limit", limit)
+        self.policy.write_text("auto [force-discharge]")
+        with self.assertRaises(ValueError):
+            c.update("pause")
+        self.assertEqual(c.read(self.pump), "Fast")
+        self.assertEqual(c.read(self.end), "100")
+
+    def test_signed_power(self):
+        (c.BAT / "voltage_now").write_text("4000000")
+        (c.BAT / "current_now").write_text("-1500000")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            c.show()
+        self.assertIn("Battery net -6.00 W", out.getvalue())

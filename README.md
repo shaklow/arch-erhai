@@ -8,6 +8,8 @@ Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/l
 
 Hardware acceptance is pending. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
 
+Phonewave includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits.
+
 ## CI artifacts
 
 The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.

@@ -31,3 +31,20 @@ Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pac
 - Use the official OnePlus-Pad3 topology and alsa-ucm-phonewave via aliases for the OPD2413 card name. Test speakers at low volume, microphones, USB-C headphones and DP. Avoid installing legacy erhai-audio.
 - The official hexagonrpcd helper reads Android super and persist for sensor data. On EFI it uses the reported Android slot, falling back to _a if unspecified, and tries the other slot if necessary. When both slots contain valid data, set /etc/erhai/android-slot to the known Android slot (_a or _b) before use. Check the sensor journal on-device. No stock files enter the image. The steinerd service sees the upstream +x hint for the running kernel. Check rotation, touch and pen together.
 - The official accessory-pair daemon may pair docked Bluetooth hardware automatically. Check keyboard, stylus, battery statistics, charging and idle temperature. Confirm Android and macOS still boot and the SDAM2 mailbox is unchanged by Phonewave.
+
+## Charging on OPD2413
+
+Phonewave with `erhai-overrides 1-2` adds an optional command-line policy. Run `erhai-charge` to read the USB type, SC8547 session, battery state, threshold and signed battery power. Voltage times current estimates net battery power. A positive reading means the battery is gaining charge. USB type does not identify every adapter protocol.
+
+| Command | Requested policy |
+|---|---|
+| `sudo erhai-charge pause` | Select Standard, wait up to five seconds for the SuperVOOC session to go offline, then request inhibit-charge. USB input stays available. |
+| `sudo erhai-charge plc` | Allow Fast with inhibit-charge. Perpetua can use pump bypass under load with a compatible adapter. Surplus current may still charge the pack. |
+| `sudo erhai-charge standard` | Allow battery charging with SuperVOOC disabled. Firmware-managed charging can still negotiate higher voltage. |
+| `sudo erhai-charge auto` | Restore Fast and automatic charging and forget the saved mode. |
+| `sudo erhai-charge limit 80` | Set an independent end threshold from 20 to 100 percent. The kernel controls hysteresis. |
+| `sudo erhai-charge limit 100` | Clear the saved limit and return full-charge control to firmware. |
+
+The pause policy follows [Ubuntu's pump exit strategy](https://github.com/yzddmr6/linux-sm8750/blob/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/erhai_pps.c#L1319-L1326) through [Perpetua's charge_types interface](https://github.com/denialwm/linux-perpetua/blob/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8/drivers/power/supply/sc8547_svooc.c#L1979-L2011). It preserves firmware protections and the kernel's low-battery override. Under heavy load the pack may discharge. Check actual battery current over time. A successful command verifies the requested settings only. No new PPS, UFCS or wattage profile is enabled.
+
+The boot service restores explicit settings from `/var/lib/erhai-charge` and retries while drivers initialize. Without saved settings it skips startup. Driver policy handles cable changes. Other desktop controls can change the live policy. Use one controller at a time. Inspect `journalctl -b -u erhai-charge.service` for restore failures. Run both reset commands above to return to defaults. Verify [board variants](erhai-variants.md) before fast-charge testing.

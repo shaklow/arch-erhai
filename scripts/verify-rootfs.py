@@ -24,12 +24,15 @@ def verify(archive, profile="minimal"):
                  (profile_dir / "masks").read_text().splitlines()}
         required.update(masks)
         links["./etc/systemd/system/multi-user.target.wants/denial.service"] = "denial.service"
+        links["./usr/lib/systemd/system/multi-user.target.wants/erhai-charge.service"] = "erhai-charge.service"
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/steinerd", "./usr/bin/hexagonrpcd"})
         config_lines.update({
             "./etc/systemd/system/denial.service.d/user.conf": b"User=denial-setup",
             "./etc/pacman.conf": b"Include = /etc/pacman.d/myarchrepo.conf",
             "./etc/pacman.d/denial.conf": b"[denial-phone]",
             "./usr/share/erhai/steinerd/top": b"+x",
+            "./usr/bin/erhai-charge": b"#!/usr/bin/python3",
+            "./usr/lib/systemd/system/erhai-charge.service": b"ExecStart=/usr/bin/python3 /usr/bin/erhai-charge restore",
         })
         required.update({"./usr/lib/phonewave-system/first-user", "./usr/share/erhai/myarchrepo.asc",
                          "./usr/lib/firmware/qcom/sm8750/OnePlus-Pad-2-Pro-tplg.bin"})
@@ -87,6 +90,8 @@ def verify(archive, profile="minimal"):
                         raise ValueError(f"{name} is missing a little-endian AArch64 ELF header")
                 if name in config_lines and config_lines[name] not in tar.extractfile(member).read().splitlines():
                     raise ValueError(f"missing expected setting in {name}")
+                if name == "./usr/bin/erhai-charge" and not member.mode & 0o111:
+                    raise ValueError("erhai-charge is not executable")
                 if name == "./usr/bin/sudo" and not member.mode & 0o4000:
                     raise ValueError("sudo is missing its setuid bit")
                 if name == "./etc/shadow":

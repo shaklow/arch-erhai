@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore saved Erhai charging policy
+ConditionPathExists=|/var/lib/erhai-charge/mode
+ConditionPathExists=|/var/lib/erhai-charge/limit
+StartLimitIntervalSec=120
+StartLimitBurst=12
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/bin/erhai-charge restore
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
