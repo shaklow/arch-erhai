@@ -4,7 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-VIDEO = Path(__file__).resolve().parents[1] / 'packages/erhai-overrides/video.py'
+VIDEO = Path(__file__).resolve().parents[1] / 'scripts/erhai-video.py'
 video = runpy.run_path(str(VIDEO))
 FRAME = '0, 0, 0, 1, 16, ' + 'a' * 32 + '\n'
 

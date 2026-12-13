@@ -19,7 +19,7 @@ This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://gith
 | P1 | `erhai-sensors`, `erhai-sensor-rom-local` | The private hexagonrpcd, libssc and iio-sensor-proxy builds use the Ubuntu source pins. The private proxy starts after an accelerometer sample check. The stock ROM configuration and per-unit registry are supplied locally. See the sensor setup below. |
 | P1 | `erhai-steinerd` | Pinned Phonewave service for the Denial session. It reads the same SSC hub over QRTR and exposes `org.steinerd.Sensors1`. The local axis setting selects it over the private iio-sensor-proxy. |
 | P1 | `erhai-tuned`, `erhai-zram` | Move Ubuntu's three TuneD profiles and tuned-ppd mapping out of `erhai-device-support`. The pinned balanced and performance profiles differ in boost and prime-core maximum frequency. Ship zram through zram-generator's vendor drop-in and keep the zstd kernel dependency. |
-| P1 | `erhai-video` | Phonewave uses [ffmpeg-denial and V4L2](video.md). The standalone VA-API recipe remains optional. Verify playback on OPD2413. |
+| P1 | Video decoding | Phonewave uses [ffmpeg-denial and V4L2](video.md). The standalone VA-API recipe remains optional. Verify playback on OPD2413. |
 | P1 | Denial profile, `erhai-sddm` | The [desktop build](desktop.md) installs Denial's signed aarch64 packages and paired engine with the project SDDM settings. SDDM discovers the Denial Wayland session through `denial-session`. Check greeter keyboard, touch handling, session start, logout and unlock before adding a theme. |
 | P2 | `erhai-camera`, `erhai-virtualization` | Build and verify ISP pipeline/tuning files and the Gunyah stack independently. |
 

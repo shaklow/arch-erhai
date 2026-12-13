@@ -4,21 +4,20 @@ The Phonewave desktop uses Denial's FFmpeg V4L2 M2M decoders. The pinned [Erhai 
 
 ## Installation and checks
 
-New desktop builds include mpv, GStreamer base, good and bad plugins and `erhai-video` from erhai-overrides 1-5. Existing Phonewave installs can add the players and update in one transaction. Firefox is optional.
+New desktop builds include mpv and the GStreamer base, good and bad plugins. The optional [diagnostic script](../scripts/erhai-video.py) runs from a checkout of the arch-erhai-unixnu branch. Upgrading erhai-overrides from 1-5 to 1-6 removes `/usr/bin/erhai-video` automatically. Existing Phonewave installs can add the players and update in one transaction. Firefox is optional.
 
 ```sh
 sudo pacman -Syu --needed erhai-overrides ffmpeg-denial mpv gst-plugins-base gst-plugins-good gst-plugins-bad
-erhai-video status
 ```
 
-Run as the logged-in user. Check for the private OPD2413 firmware at `/usr/lib/firmware/qcom/sm8750/erhai/vpu35_4v.mbn` and Iris video nodes. The firmware comes from local provisioning. Device numbers can vary. Decoder listings show compiled support or registered elements. Only testing a clip confirms decoding.
+From the repository root, run `python3 scripts/erhai-video.py status` as the logged-in user. Check for the private OPD2413 firmware at `/usr/lib/firmware/qcom/sm8750/erhai/vpu35_4v.mbn` and Iris video nodes. The firmware comes from local provisioning. Device numbers can vary. Decoder listings show compiled support or registered elements. Only testing a clip confirms decoding.
 
 Use a short local single-video MP4 or WebM with a known codec. Start with 1080p H.264, then repeat with HEVC, VP9, AV1 and 10-bit HEVC.
 
 ```sh
-erhai-video verify sample.mp4
-erhai-video mpv sample.mp4
-erhai-video gst sample.mp4
+python3 scripts/erhai-video.py verify sample.mp4
+python3 scripts/erhai-video.py mpv sample.mp4
+python3 scripts/erhai-video.py gst sample.mp4
 ```
 
 - `verify` explicitly selects a software decoder and the matching V4L2 decoder. It compares up to 60 decoded frames in order, converted to NV12 or P010. Missing devices, empty output and mismatches fail. This tests decoded pixels. Check timing and display separately.
