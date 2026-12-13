@@ -49,3 +49,11 @@ Run the first command only when setting up the native backend, so a calibrated a
 ### Private iio-sensor-proxy backend
 
 For the previous path, move `/etc/erhai/steinerd-top` out of the way and keep `/etc/erhai/enable-sensors`. Enable `erhai-sensors-sleep.service` for the private proxy's sleep coordination. On the next boot, udev selects the private proxy and its sample gate. Check `journalctl -b -u erhai-sensors-rpcd -u erhai-sensors-gate -u iio-sensor-proxy` and `/run/erhai-sensors/accel-gate.result`. To opt out of both Erhai backends, remove the `enable-sensors` marker before the next boot. No backend change requires reimporting the registry. Record results for the selected backend in the [hardware matrix](hardware-matrix.md).
+
+## USB-C analog audio
+
+Install `erhai-audio 0.7.0-2` alongside the [headset kernel and DTB](kernel-7.4-rc2.md#analog-headset-candidate). The device package is separate from the desktop rootfs. The topology is firmware loaded when the sound card starts. Select the new boot entry with matching modules before testing. The UCM profile uses the stock routes when the DT endpoint or the new mixer is missing.
+
+The [Phonewave audio graph](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/devices/erhai/audio) and [UCM controls](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/services/audio/ucm/ucm2/Qualcomm/sm8750/OnePlus-Pad3) are adapted to the Ubuntu sound card. MM1 stays on the speakers, MM2 remains reserved for DisplayPort, MM3 switches between the built-in microphones and the AMIC2 headset microphone on both channels. MM4 drives the analog headphone output at 48 kHz with the DSP gain capped at unity. The original speaker disable flag still applies. Digital USB headsets with a DAC use the USB audio driver independently.
+
+Start muted and increase volume gradually. Check `aplay -l`, `arecord -l`, `alsaucm -c hw:CARD dump text` (replace CARD with the internal card index), `alsactl monitor` and `wpctl status`. Confirm jack transitions before testing playback. Check the kernel log for MBHC read failures, SoundWire errors or repeated timeouts. The OPD2415 thresholds and button assignments require OPD2413 verification.

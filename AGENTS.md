@@ -31,3 +31,7 @@ Arch Linux ARM integration for the Chinese OnePlus Pad 2 Pro (erhai, OPD2413). T
 1. Follow [UniXNU provisioning](docs/unixnu.md). Use only the shared Ubuntu Erhai v1.0.2 kernel for the new installation. Supply the matching DTB and run the firmware hook with the v1.0.2 local package.
 2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and PMIC SDAM2 access. Enable the Linux boot health service after the manual mailbox test succeeds.
 3. Use official Mesa for Denial and SDDM login checks. Record the three-system results in [the hardware matrix](docs/hardware-matrix.md) and update the documentation when hardware results are available.
+
+## Analog audio handoff
+
+Keep the Ubuntu kernel pin and apply `kernel/erhai-headset.patch` through `scripts/build-kernel.sh`. Pair v102h1 with `erhai-audio 0.7.0-2`. Future kernel updates must recheck the patch and USBSS charging behavior. The audio PKGBUILD check uses alsatplg and alsaucm to exercise the compiled graph and eight simulated DT, mixer and speaker combinations. Hardware acceptance is pending. [Provenance and setup](docs/package-migration.md#usb-c-analog-audio)

@@ -47,6 +47,8 @@ sudo arch-chroot "$ROOT" pacman -Syu --needed python mkinitcpio systemd-ukify
 sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 ```
 
+需要模拟耳机和板载音频时，在首次构建 initramfs 前安装设备包 `erhai-audio`。已配置签名软件源的镜像可执行 `sudo arch-chroot "$ROOT" pacman -Syu --needed erhai-audio`。请使用与耳机补丁配套的内核和 DTB。[音频检查](package-migration.md#usb-c-analog-audio)
+
 先在镜像中设置一个可登录的本地用户。例如 `sudo arch-chroot "$ROOT" useradd -m -G wheel tester`，再用 `sudo arch-chroot "$ROOT" passwd tester` 设置密码。首次写入启动文件前执行以下命令。
 
 ```sh

@@ -1,10 +1,10 @@
 pkgname=erhai-audio
 pkgver=0.7.0
-pkgrel=1
+pkgrel=2
 pkgdesc='AudioReach topology and ALSA controls for the OnePlus Pad 2 Pro'
 arch=('any')
 url='https://github.com/yzddmr6/onepluspad-2pro-mainline'
-license=('BSD-3-Clause' 'GPL-2.0-only')
+license=('BSD-3-Clause' 'GPL-2.0-only' 'MIT')
 options=(!strip !debug)
 depends=('alsa-ucm-conf' 'alsa-utils' 'python')
 makedepends=('m4')
@@ -29,12 +29,17 @@ _files=(
   'LICENSE'
   'NOTICE'
 )
-source=()
+source=(headphones.m4 Headset.conf headset.py LICENSE.phonewave check-headset.py)
 for _file in "${_files[@]}"; do
   source+=("${_file##*/}::$_root/$_file")
 done
 noextract=('audioreach-topology-993a17dc.tar.gz')
 sha256sums=(
+  '10c1f1cc91016a547ccf0acf41481547a697674dc0e46df8cd7fc72d7a47a0de'
+  '961d220fa7a1d73f46fa61fdf7fc9daaf207c21426b60a4632355356a5d5a88a'
+  'f63cf7758dd905b45047d94bbe9292f87bc3c28c13da94adab3bee100117a6d5'
+  'b9a62cdf14abbf0025d9156a93ec99b218b4bf5fba7ae6304dceabba8a8cd628'
+  '233082dc46f29f86609473f946c0eb09fdd24080d7be00554e7fb4e4d810acaf'
   '668569f85562953124793d9a24cea377e24672f189801ce12107988c11d37c2f'
   '58e0fa0ab9702c5237b4bea1f0486bcc8af7470fafd2d4ad8d508754fd269b17'
   '567a98d73ba82291f73ce5071d20f8002019d363debfab3ccef982132ebac2c9'
@@ -57,6 +62,7 @@ prepare() {
   for path in "${_files[@]}"; do
     install -Dm644 "$srcdir/${path##*/}" "$srcdir/upstream/$path"
   done
+  python3 headset.py
 }
 
 build() {
@@ -75,11 +81,16 @@ builder.stage_audio(Path(sys.argv[2]), source / "packaging/audio/audioreach-topo
 PY
 }
 
+check() {
+  python3 check-headset.py
+}
+
 package() {
   cp -a "$srcdir/payload/." "$pkgdir/"
   install -d "$pkgdir/usr/bin"
   mv -T "$pkgdir/usr/sbin/erhai-audio-speaker" "$pkgdir/usr/bin/erhai-audio-speaker"
   rmdir "$pkgdir/usr/sbin"
+  install -Dm644 "$srcdir/LICENSE.phonewave" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.phonewave"
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$srcdir/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
   install -Dm644 "$pkgdir/usr/share/doc/erhai-audio/copyright" \
