@@ -1,0 +1,11 @@
+# Erhai thermal and power checks
+
+Run `python3 scripts/inspect-power.py` from this checkout on the tablet. Save snapshots on battery, on USB power and during normal sustained use. The script reads sysfs and queries systemd without changing settings. A missing reading can mean insufficient access or an unloaded driver.
+
+## What to check
+
+- Check that `chg-thermal` lists `qcom-battmgr-charge` and the cooling device reports a maximum state of 7. The [Erhai device tree](https://github.com/denialwm/linux-perpetua/blob/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts) uses a board thermistor. Battery and case temperatures can differ. The separate [charging candidate](charging.md#optional-graded-cooling-test) has its own policy.
+- Check the actual governor on each zone. The kernel defaults to step_wise. The battery zone requests user_space and includes a 60 °C hot trip and independent 68 °C critical trip. The 125 °C passive entry is a sentinel. These values are safety settings, never test targets.
+- The [Phonewave source](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69) mentions userspace thermal management. Review of the available services and [Arch build](https://github.com/shaklow/arch-erhai/actions/runs/49083086595) did not identify a dedicated governor process. If a zone reports user_space, identify its consumer on the device before changing policy. A service name alone cannot establish coverage.
+- Check that sched_ext reports enabled with Aleph2 as the active scheduler. Compare this with aleph2.service, BTF availability and the CPU frequency governor (default schedutil). Aleph2 controls task placement. CPU and device frequency cooling use separate kernel mechanisms.
+- Aleph2 defaults to balanced and offers a performance option at startup. The [Denial desktop](https://github.com/denialwm/denial/blob/b71fe87a53f8fdc8cec63164e7ea28a9a3faf182/packages/denial_flutter_sdk/lib/src/services/power_profile_service.dart) expects a power-profiles-daemon or tuned-ppd D-Bus provider. Neither was evident in the reviewed build. Leave desktop mode switching unclaimed until a provider and its effects on Erhai are verified.

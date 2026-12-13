@@ -33,8 +33,11 @@ def stage(root):
         dest = root / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    shutil.copyfile(HERE / "erhai_plc.h", root / "drivers/power/supply/erhai_plc.h")
-    subprocess.run(["git", "apply", HERE / "ubuntu-plc.patch"], cwd=root, check=True)
+    for header in ("erhai_plc.h", "erhai_thermal.h"):
+        shutil.copyfile(HERE / header, root / "drivers/power/supply" / header)
+    for patch in ("ubuntu-plc.patch", "cooling.patch"):
+        subprocess.run(["git", "apply", HERE / patch], cwd=root, check=True)
+
 
 
 if __name__ == "__main__":

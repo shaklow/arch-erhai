@@ -8,6 +8,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 
 | Check | Initial evidence and acceptance |
 | --- | --- |
+| Thermal and power | Record [power snapshots](power.md), zone bindings, scheduler and charge current. Evaluate plc2 separately with supervised tests. |
 | Device identity | Record OPD2413 model, RAM variant, ColorOS build, panel and touch family and UFS layout. Identify stock recovery and backups before requesting authority for device changes. |
 | Stage 0 and UniXNU v0.7.0 | Verify the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check touch, keyboard and language selection in the graphical picker, the installed-system bitmap, manual Arch fallback and Linux/macOS warm switching through PMIC SDAM2. |
 | Perpetua migration | Use `7.3.7-perpetua-erhai-1` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots. |
