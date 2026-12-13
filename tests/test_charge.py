@@ -80,3 +80,28 @@ class ChargeTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             c.show()
         self.assertIn("Battery net -6.00 W", out.getvalue())
+
+    def test_ubuntu_manager_owns_routes(self):
+        mode = c.USB / "erhai_mode"
+        mode.write_text("auto")
+        self.pump.unlink()
+        for action in ("plc", "pause", "standard", "auto", "plc"):
+            c.update(action)
+            self.assertEqual(c.read(mode), action)
+        mode.write_text("auto")
+        c.update("restore")
+        self.assertEqual(c.read(mode), "plc")
+        self.assertFalse(self.pump.exists())
+        self.assertEqual(c.read(self.policy), "auto")
+        (c.USB / "charge_contract").write_text("plc_active=0")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            c.show()
+        self.assertIn("Requested mode plc", out.getvalue())
+        self.assertIn("plc_active=0", out.getvalue())
+
+    def test_unknown_kernel_policy(self):
+        (c.USB / "erhai_mode").write_text("unknown")
+        with self.assertRaises(ValueError):
+            c.update("plc")
+        self.assertFalse((c.STATE / "mode").exists())

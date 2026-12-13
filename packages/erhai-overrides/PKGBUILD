@@ -1,6 +1,6 @@
 pkgname=erhai-overrides
 pkgver=1
-pkgrel=2
+pkgrel=3
 pkgdesc='OPD2413 integration for Phonewave on UniXNU'
 arch=(aarch64)
 url=https://github.com/shaklow/arch-erhai
@@ -10,7 +10,7 @@ conflicts=(erhai-sensors erhai-steinerd erhai-audio erhai-zram erhai-device erha
 makedepends=(alsa-utils m4)
 _pin=7fc169f5ae505829e17e30a3c6b4b44147abbb69
 source=("phonewave-$_pin.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_pin" stock-sensors.py charge.py erhai-charge.service)
-sha256sums=('a5f61f194949f1de23de1575e6186294b40a69c8cb94155fc318308684002646' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7754802322ce29da8e61108adca0a036272c98d7c5456dd8e48cc5395b3da584' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e')
+sha256sums=('a5f61f194949f1de23de1575e6186294b40a69c8cb94155fc318308684002646' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7766d377126524d70a6fa517b7223275a8d470f151544cf444a66a196731b1f6' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e')
 
 build() {
   local tp="$srcdir/phonewave-$_pin/devices/erhai/audio/topology"

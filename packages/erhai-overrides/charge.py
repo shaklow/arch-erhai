@@ -27,9 +27,12 @@ def read(path):
 
 
 def show():
+    hybrid = (USB / "erhai_mode").exists()
+    route = [("Requested mode", USB / "erhai_mode"), ("Contract", USB / "charge_contract")] if hybrid else [
+        ("SuperVOOC online", PUMP / "online"), ("Pump policy", PUMP / "charge_types")]
     for label, path in [
         ("USB", USB / "usb_type"), ("USB online", USB / "online"),
-        ("SuperVOOC online", PUMP / "online"), ("Pump policy", PUMP / "charge_types"),
+        *route,
         ("Battery", BAT / "status"), ("Capacity (%)", BAT / "capacity"),
         ("Behaviour", BAT / "charge_behaviour"),
         ("End threshold (%)", BAT / "charge_control_end_threshold"),
@@ -54,12 +57,19 @@ def apply(mode=None, limit=None):
     if mode is not None:
         if mode not in MODES:
             raise ValueError("unknown mode")
-        pump, behaviour = MODES[mode]
-        changes.extend([(PUMP / "charge_types", pump), (BAT / "charge_behaviour", behaviour)])
+        if (USB / "erhai_mode").exists():
+            # Candidate kernel arbitrates serial, UFCS and PPS under one lock.
+            changes.append((USB / "erhai_mode", mode))
+        else:
+            pump, behaviour = MODES[mode]
+            changes.extend([(PUMP / "charge_types", pump), (BAT / "charge_behaviour", behaviour)])
     # Snapshot before writing. Only the two documented charge policies are ours.
     old = {p: read(p) for p, _ in changes}
-    if mode and (old[BAT / "charge_behaviour"] not in ("auto", "inhibit-charge")
-                 or old[PUMP / "charge_types"] not in ("Standard", "Fast")):
+    if USB / "erhai_mode" in old and old[USB / "erhai_mode"] not in MODES:
+        raise ValueError("unknown kernel policy")
+    if PUMP / "charge_types" in old and (
+            old[BAT / "charge_behaviour"] not in ("auto", "inhibit-charge")
+            or old[PUMP / "charge_types"] not in ("Standard", "Fast")):
         raise ValueError("another charge policy is active")
     undo = []
     try:

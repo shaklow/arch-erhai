@@ -13,6 +13,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Perpetua migration | Use `7.3.7-perpetua-erhai-1` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots. |
 | Storage and networking | Use an ordinary dedicated file on the Linux filesystem for fio and check UFS errors after load and resume. Verify Wi-Fi join, stable addressing and reconnection, Bluetooth and SSH. |
 | Display and input | Start at 120 Hz. Verify internal/USB-C displays, touch mapping in each orientation, pen pressure, keyboard F-keys and hotplug, and cover input gating. |
+| Charging candidate | Follow [Ubuntu and PLC checks](charging.md). Verify QBG identity, idle and loaded pack current, thermal hold, USB mux release and recovery on each adapter. Pending. |
 | Charging policy | [Commands](desktop.md#charging-on-opd2413). Compare idle and loaded net battery current, temperature and SOC for Standard, pause, PLC and auto. Verify unplug, replug, cold boot, threshold, low-battery override and both resets. |
 | Suspend and charge | Record `s2idle` state and wake sources, 30 manual and 30 lid cycles, 100 DPMS cycles, timed idle suspend, unattended battery drain and resume after CPU/GPU/storage load. Include USB data, fast charge and external-display cases. |
 | Audio and sensors | Verify speaker, microphone, Bluetooth and USB/DP audio, and record stock speaker protection limitations. Verify all orientations, ambient light, and stopping and restarting sensor streams over sleep. |

@@ -1,0 +1,26 @@
+name: Build Erhai charging candidate
+on:
+  workflow_dispatch:
+  push:
+    tags: ["charging-test-*"]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison device-tree-compiler flex gcc libelf-dev libssl-dev kmod pahole zlib1g-dev zstd
+          git init linux
+          git -C linux fetch --depth=1 "$(jq -r .perpetua_kernel.repository sources.lock)" "$(jq -r .perpetua_kernel.commit sources.lock)"
+          bash charging/build.sh linux build
+          cd build
+          sha256sum charging-candidate.tar.zst > charging-candidate.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: erhai-charging-candidate
+          path: build/charging-candidate.*
+          if-no-files-found: error
