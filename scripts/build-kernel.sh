@@ -29,8 +29,19 @@ export KBUILD_BUILD_USER=arch-erhai KBUILD_BUILD_HOST=builder
 KBUILD_BUILD_TIMESTAMP=$(git -C "$source_dir" show -s --format=%cD "$commit")
 export KBUILD_BUILD_TIMESTAMP
 
+# Restore the caller's clean checkout even after a failed build.
+patch=$project/kernel/erhai-headset.patch
+git -C "$source_dir" apply --check "$patch"
+git -C "$source_dir" apply "$patch"
+stage=
+cleanup() {
+    if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
+    git -C "$source_dir" apply --reverse "$patch"
+}
+trap cleanup EXIT
+
 config_root=$source_dir/arch/arm64/configs
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-arch-erhai-v102)
+args=(-C "$source_dir" "O=$out" LOCALVERSION=-arch-erhai-v102h1)
 make "${args[@]}" defconfig
 "$source_dir/scripts/kconfig/merge_config.sh" -m -O "$out" "$out/.config" \
     "$config_root/sm8750-peripherals.config" "$config_root/sm8750-desktop.config" \
@@ -39,7 +50,13 @@ make "${args[@]}" defconfig
     --enable EFI --enable EFI_STUB --enable EFI_ARMSTUB_DTB_LOADER \
     --enable BLK_DEV_INITRD --disable LOCALVERSION_AUTO
 make "${args[@]}" olddefconfig
-for option in EFI EFI_STUB EFI_ARMSTUB_DTB_LOADER BLK_DEV_INITRD SCSI_UFSHCD SCSI_UFS_QCOM DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do
+for option in SND_SOC_WCD939X SND_SOC_WCD939X_SDW SND_SOC_WCD_MBHC TYPEC_MUX_WCD939X_USBSS; do
+    grep -Eq "^CONFIG_$option=(y|m)$" "$out/.config" || {
+        echo "Missing headset support CONFIG_$option." >&2
+        exit 1
+    }
+done
+for option in TYPEC EFI EFI_STUB EFI_ARMSTUB_DTB_LOADER BLK_DEV_INITRD SCSI_UFSHCD SCSI_UFS_QCOM DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do
     if ! grep -qx "CONFIG_$option=y" "$out/.config"; then
         echo "Kernel configuration did not enable CONFIG_$option." >&2
         exit 1
@@ -48,7 +65,6 @@ done
 make "${args[@]}" -j"${JOBS:-$(nproc)}" Image qcom/sm8750-erhai.dtb modules
 release=$(make -s "${args[@]}" kernelrelease)
 stage=$(mktemp -d "$out/.artifacts.XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
 image=$stage/kernel
 headers=$stage/headers
 mkdir -p -- "$image" "$headers"

@@ -4,7 +4,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `e
 
 ## Installation and status
 
-Arch builds one kernel from the shared `linux-sm8750` source pinned by Ubuntu Erhai v1.0.2. The current Arch build is `7.4.0-rc2-erhai-dev-arch-erhai-v102`. Arch packages its own kernel, modules and initramfs and puts the kernel, initramfs, matched device tree and command line on the ext4 Linux root. Both Arch menu entries initially point to that build. The fallback can select a different kernel after a later update. [Kernel notes](docs/kernel-7.4-rc2.md) · [UniXNU installation and rollback](docs/unixnu.md)
+Arch builds one kernel from the shared `linux-sm8750` source pinned by Ubuntu Erhai v1.0.2. The current Arch build is `7.4.0-rc2-erhai-dev-arch-erhai-v102h1`. Arch packages its own kernel, modules and initramfs and puts the kernel, initramfs, matched device tree and command line on the ext4 Linux root. Both Arch menu entries initially point to that build. The fallback can select a different kernel after a later update. [Kernel notes](docs/kernel-7.4-rc2.md) · [UniXNU installation and rollback](docs/unixnu.md)
 
 Native ARM64 builds and offline package checks passed. Booting all three systems, handing off the display and switching systems still need testing on OPD2413. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware acceptance matrix](docs/hardware-matrix.md)
 

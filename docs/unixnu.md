@@ -50,7 +50,7 @@ sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 先在镜像中设置一个可登录的本地用户。例如 `sudo arch-chroot "$ROOT" useradd -m -G wheel tester`，再用 `sudo arch-chroot "$ROOT" passwd tester` 设置密码。首次写入启动文件前执行以下命令。
 
 ```sh
-release=7.4.0-rc2-erhai-dev-arch-erhai-v102
+release=7.4.0-rc2-erhai-dev-arch-erhai-v102h1
 boot_tool="$ARCH_ERHAI/packages/erhai-boot/erhai-boot"
 sudo "$boot_tool" --root "$ROOT" configure-unixnu "$PARTUUID"
 sudo arch-chroot "$ROOT" env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \

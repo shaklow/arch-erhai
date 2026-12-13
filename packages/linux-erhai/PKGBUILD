@@ -1,7 +1,7 @@
 pkgbase=linux-erhai
 pkgver=7.4.0rc2
-pkgrel=1
-_release=7.4.0-rc2-erhai-dev-arch-erhai-v102
+pkgrel=2
+_release=7.4.0-rc2-erhai-dev-arch-erhai-v102h1
 pkgname=(linux-erhai linux-erhai-headers "linux-erhai-$_release" "linux-erhai-headers-$_release")
 pkgdesc='Shared Ubuntu Erhai v1.0.2 kernel for Arch Linux ARM'
 arch=('aarch64')

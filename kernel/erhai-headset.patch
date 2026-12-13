@@ -1,0 +1,546 @@
+--- a/arch/arm64/boot/dts/qcom/sm8750-erhai.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-erhai.dts
+@@ -206,7 +206,7 @@
+ 	};
+ 
+ 	wcd939x: audio-codec {
+-		compatible = "qcom,wcd9390-codec";
++		compatible = "qcom,wcd9395-codec", "qcom,wcd9390-codec";
+ 		#sound-dai-cells = <1>;
+ 
+ 		pinctrl-0 = <&wcd_reset_default>;
+@@ -219,12 +219,27 @@
+ 		vdd-mic-bias-supply = <&vreg_bob1>;
+ 		vdd-px-supply = <&vreg_l2i_1p2>;
+ 
++		qcom,hphl-jack-type-normally-closed;
++		qcom,ground-jack-type-normally-closed;
++		qcom,mbhc-buttons-vthreshold-microvolt = <130000 131000 253000 425000
++							  426000 426000 426000 426000>;
++		qcom,mbhc-headset-vthreshold-microvolt = <2600000>;
++		qcom,mbhc-headphone-vthreshold-microvolt = <112000>;
+ 		qcom,micbias1-microvolt = <2700000>;
+ 		qcom,micbias2-microvolt = <2700000>;
+ 		qcom,micbias3-microvolt = <2700000>;
+ 		qcom,micbias4-microvolt = <2700000>;
+ 		qcom,rx-device = <&wcd_rx>;
+ 		qcom,tx-device = <&wcd_tx>;
++
++		mode-switch;
++		orientation-switch;
++
++		port {
++			wcd_codec_headset_in: endpoint {
++				remote-endpoint = <&wcd_usbss_headset_out>;
++			};
++		};
+ 	};
+ 
+ 	/* Filled in by the bootloader, which needs the node to exist. */
+@@ -1559,6 +1574,14 @@
+ 
+ 				wcd_usbss_sbu_mux: endpoint {
+ 					remote-endpoint = <&pmic_glink_sbu>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				wcd_usbss_headset_out: endpoint {
++					remote-endpoint = <&wcd_codec_headset_in>;
+ 				};
+ 			};
+ 		};
+--- a/sound/soc/codecs/wcd-mbhc-v2.c
++++ b/sound/soc/codecs/wcd-mbhc-v2.c
+@@ -516,6 +516,17 @@
+ 	struct snd_soc_component *component = mbhc->component;
+ 	enum snd_jack_types jack_type;
+ 	bool detection_type;
++	int ret;
++
++	/* resume the codec and its SoundWire devices for the register access */
++	ret = pm_runtime_get_sync(component->dev);
++	if (ret < 0 && ret != -EACCES) {
++		dev_err_ratelimited(component->dev,
++				    "pm_runtime_get_sync failed in %s, ret %d\n",
++				    __func__, ret);
++		pm_runtime_put_noidle(component->dev);
++		return;
++	}
+ 
+ 	mutex_lock(&mbhc->lock);
+ 
+@@ -579,6 +590,7 @@
+ exit:
+ 	mbhc->in_swch_irq_handler = false;
+ 	mutex_unlock(&mbhc->lock);
++	pm_runtime_put_autosuspend(component->dev);
+ }
+ 
+ static irqreturn_t wcd_mbhc_mech_plug_detect_irq(int irq, void *data)
+--- a/sound/soc/codecs/wcd939x.c
++++ b/sound/soc/codecs/wcd939x.c
+@@ -197,6 +197,7 @@
+ 	struct irq_domain *virq;
+ 	struct regmap_irq_chip_data *irq_chip;
+ 	struct snd_soc_jack *jack;
++	struct mutex jack_lock;
+ 	unsigned long status_mask;
+ 	s32 micb_ref[WCD939X_MAX_MICBIAS];
+ 	s32 pullup_ref[WCD939X_MAX_MICBIAS];
+@@ -2033,26 +2034,49 @@
+ 	.btn7 = 0x78,
+ };
+ 
+-static void wcd939x_mbhc_get_result_params(struct snd_soc_component *component,
++/*
++ * One field of an MBHC result register, with the read error checked: the
++ * result registers are volatile and cannot be read while the TX device is
++ * suspended or not attached.
++ */
++static bool wcd939x_mbhc_read_result(struct snd_soc_component *component,
++				     unsigned int reg, unsigned int mask, int *val)
++{
++	struct wcd939x_priv *wcd939x = dev_get_drvdata(component->dev);
++	unsigned int v;
++
++	if (regmap_read(wcd939x->regmap, reg, &v)) {
++		dev_warn_ratelimited(component->dev,
++				     "MBHC result unreadable, impedance measurement stopped\n");
++		return false;
++	}
++	*val = (v & mask) >> __ffs(mask);
++	return true;
++}
++
++static bool wcd939x_mbhc_get_result_params(struct snd_soc_component *component,
+ 					   int32_t *zdet)
+ {
+ 	const struct zdet_param *zdet_param = &wcd939x_mbhc_zdet_param;
+ 	s32 x1, d1, denom;
+-	int val;
++	int val, lsb, msb;
+ 	s16 c1;
+ 	int i;
+ 
+ 	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
+ 				      WCD939X_MBHC_ZDET_ZDET_CHG_EN, true);
+ 	for (i = 0; i < WCD939X_ZDET_NUM_MEASUREMENTS; i++) {
+-		val = snd_soc_component_read_field(component, WCD939X_ANA_MBHC_RESULT_2,
+-						   WCD939X_MBHC_RESULT_2_Z_RESULT_MSB);
++		if (!wcd939x_mbhc_read_result(component, WCD939X_ANA_MBHC_RESULT_2,
++					      WCD939X_MBHC_RESULT_2_Z_RESULT_MSB, &val))
++			goto unreadable;
+ 		if (val & BIT(7))
+ 			break;
+ 	}
+ 	val = val << 8;
+-	val |= snd_soc_component_read_field(component, WCD939X_ANA_MBHC_RESULT_1,
+-					    WCD939X_MBHC_RESULT_1_Z_RESULT_LSB);
++	if (!wcd939x_mbhc_read_result(component, WCD939X_ANA_MBHC_RESULT_1,
++				      WCD939X_MBHC_RESULT_1_Z_RESULT_LSB, &lsb))
++		goto unreadable;
++	val |= lsb;
+ 	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
+ 				      WCD939X_MBHC_ZDET_ZDET_CHG_EN, false);
+ 	x1 = WCD939X_MBHC_GET_X1(val);
+@@ -2081,22 +2105,31 @@
+ ramp_down:
+ 	i = 0;
+ 	while (x1) {
+-		val = snd_soc_component_read_field(component, WCD939X_ANA_MBHC_RESULT_1,
+-						   WCD939X_MBHC_RESULT_1_Z_RESULT_LSB) << 8;
+-		val |= snd_soc_component_read_field(component, WCD939X_ANA_MBHC_RESULT_2,
+-						    WCD939X_MBHC_RESULT_2_Z_RESULT_MSB);
++		if (!wcd939x_mbhc_read_result(component, WCD939X_ANA_MBHC_RESULT_1,
++					      WCD939X_MBHC_RESULT_1_Z_RESULT_LSB, &lsb) ||
++		    !wcd939x_mbhc_read_result(component, WCD939X_ANA_MBHC_RESULT_2,
++					      WCD939X_MBHC_RESULT_2_Z_RESULT_MSB, &msb))
++			goto unreadable;
++		val = (msb << 8) | lsb;
+ 		x1 = WCD939X_MBHC_GET_X1(val);
+ 		i++;
+ 		if (i == WCD939X_ZDET_NUM_MEASUREMENTS)
+ 			break;
+ 	}
+-}
+-
+-static void wcd939x_mbhc_zdet_ramp(struct snd_soc_component *component,
++	return true;
++
++unreadable:
++	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
++				      WCD939X_MBHC_ZDET_ZDET_CHG_EN, false);
++	return false;
++}
++
++static bool wcd939x_mbhc_zdet_ramp(struct snd_soc_component *component,
+ 				   s32 *zl, int32_t *zr)
+ {
+ 	const struct zdet_param *zdet_param = &wcd939x_mbhc_zdet_param;
+ 	s32 zdet = 0;
++	bool valid;
+ 
+ 	snd_soc_component_write_field(component, WCD939X_MBHC_NEW_ZDET_ANA_CTL,
+ 				      WCD939X_ZDET_ANA_CTL_MAXV_CTL, zdet_param->ldo_ctl);
+@@ -2121,26 +2154,29 @@
+ 				      WCD939X_MBHC_ZDET_ZDET_L_MEAS_EN, true);
+ 	dev_dbg(component->dev, "%s: ramp for HPH_L, noff = %d\n",
+ 		__func__, zdet_param->noff);
+-	wcd939x_mbhc_get_result_params(component, &zdet);
++	valid = wcd939x_mbhc_get_result_params(component, &zdet);
+ 	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
+ 				      WCD939X_MBHC_ZDET_ZDET_L_MEAS_EN, false);
+ 
++	if (!valid)
++		return false;
+ 	*zl = zdet;
+ 
+ z_right:
+ 	if (!zr)
+-		return;
++		return true;
+ 
+ 	/* Start impedance measurement for HPH_R */
+ 	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
+ 				      WCD939X_MBHC_ZDET_ZDET_R_MEAS_EN, true);
+ 	dev_dbg(component->dev, "%s: ramp for HPH_R, noff = %d\n",
+ 		__func__, zdet_param->noff);
+-	wcd939x_mbhc_get_result_params(component, &zdet);
++	valid = wcd939x_mbhc_get_result_params(component, &zdet);
+ 	snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ZDET,
+ 				      WCD939X_MBHC_ZDET_ZDET_R_MEAS_EN, false);
+ 
+ 	*zr = zdet;
++	return valid;
+ }
+ 
+ static void wcd939x_wcd_mbhc_qfuse_cal(struct snd_soc_component *component,
+@@ -2159,14 +2195,26 @@
+ 		*z_val = ((*z_val) * 10000) / q1_cal;
+ }
+ 
+-static void wcd939x_wcd_mbhc_calc_impedance(struct snd_soc_component *component,
+-					    u32 *zl, uint32_t *zr)
++static void __wcd939x_wcd_mbhc_calc_impedance(struct snd_soc_component *component,
++					      u32 *zl, uint32_t *zr)
+ {
+ 	struct wcd939x_priv *wcd939x = dev_get_drvdata(component->dev);
+ 	unsigned int reg0, reg1, reg2, reg3, reg4;
+ 	int z_mono, z_diff1, z_diff2;
+ 	bool is_fsm_disable = false;
+ 	s32 z1l, z1r, z1ls;
++	bool valid;
++
++	/*
++	 * The result registers are volatile: while the TX device is
++	 * suspended or not attached the regmap is cache-only and every read
++	 * fails, which would run the measurement loops to their limits.
++	 */
++	if (regmap_read(wcd939x->regmap, WCD939X_ANA_MBHC_RESULT_2, &reg0)) {
++		dev_dbg(component->dev, "impedance not measured: MBHC result unreadable\n");
++		*zl = *zr = 0;
++		return;
++	}
+ 
+ 	reg0 = snd_soc_component_read(component, WCD939X_ANA_MBHC_BTN5);
+ 	reg1 = snd_soc_component_read(component, WCD939X_ANA_MBHC_BTN6);
+@@ -2204,7 +2252,8 @@
+ 	usleep_range(1000, 1010);
+ 
+ 	/* First get impedance on Left */
+-	wcd939x_mbhc_zdet_ramp(component, &z1l, NULL);
++	if (!wcd939x_mbhc_zdet_ramp(component, &z1l, NULL))
++		goto invalid;
+ 	if (z1l == WCD939X_ZDET_FLOATING_IMPEDANCE || z1l > WCD939X_ZDET_VAL_100K) {
+ 		*zl = WCD939X_ZDET_FLOATING_IMPEDANCE;
+ 	} else {
+@@ -2215,7 +2264,8 @@
+ 		__func__, *zl);
+ 
+ 	/* Start of right impedance ramp and calculation */
+-	wcd939x_mbhc_zdet_ramp(component, NULL, &z1r);
++	if (!wcd939x_mbhc_zdet_ramp(component, NULL, &z1r))
++		goto invalid;
+ 	if (z1r == WCD939X_ZDET_FLOATING_IMPEDANCE || z1r > WCD939X_ZDET_VAL_100K) {
+ 		*zr = WCD939X_ZDET_FLOATING_IMPEDANCE;
+ 	} else {
+@@ -2249,12 +2299,14 @@
+ 				      WCD939X_R_ATEST_HPH_GND_OVR, true);
+ 	snd_soc_component_write_field(component, WCD939X_HPH_PA_CTL2,
+ 				      WCD939X_PA_CTL2_HPHPA_GND_R, true);
+-	wcd939x_mbhc_zdet_ramp(component, &z1ls, NULL);
++	valid = wcd939x_mbhc_zdet_ramp(component, &z1ls, NULL);
+ 	snd_soc_component_write_field(component, WCD939X_HPH_PA_CTL2,
+ 				      WCD939X_PA_CTL2_HPHPA_GND_R, false);
+ 	snd_soc_component_write_field(component, WCD939X_HPH_R_ATEST,
+ 				      WCD939X_R_ATEST_HPH_GND_OVR, false);
+ 
++	if (!valid)
++		goto invalid;
+ 	z1ls /= 1000;
+ 	wcd939x_wcd_mbhc_qfuse_cal(component, &z1ls, 0);
+ 
+@@ -2271,14 +2323,17 @@
+ 			__func__);
+ 		wcd_mbhc_set_hph_type(wcd939x->wcd_mbhc, WCD_MBHC_HPH_MONO);
+ 	}
+-
++	goto zdet_complete;
++
++invalid:
++	*zl = *zr = 0;
++zdet_complete:
+ 	/* Enable surge protection again after impedance detection */
+ 	snd_soc_component_write_field(component, WCD939X_HPH_SURGE_EN,
+ 				      WCD939X_EN_EN_SURGE_PROTECTION_HPHR, true);
+ 	snd_soc_component_write_field(component, WCD939X_HPH_SURGE_EN,
+ 				      WCD939X_EN_EN_SURGE_PROTECTION_HPHL, true);
+ 
+-zdet_complete:
+ 	snd_soc_component_write(component, WCD939X_ANA_MBHC_BTN5, reg0);
+ 	snd_soc_component_write(component, WCD939X_ANA_MBHC_BTN6, reg1);
+ 	snd_soc_component_write(component, WCD939X_ANA_MBHC_BTN7, reg2);
+@@ -2298,6 +2353,30 @@
+ 	if (is_fsm_disable)
+ 		snd_soc_component_write_field(component, WCD939X_ANA_MBHC_ELECT,
+ 					      WCD939X_MBHC_ELECT_FSM_EN, true);
++}
++
++/*
++ * The measurement reads volatile result registers through the TX device's
++ * regmap: keep that device resumed for all of it. The codec's own runtime-PM
++ * reference does not pin it when the codec is already active.
++ */
++static void wcd939x_wcd_mbhc_calc_impedance(struct snd_soc_component *component,
++					    u32 *zl, uint32_t *zr)
++{
++	struct wcd939x_priv *wcd939x = dev_get_drvdata(component->dev);
++	int ret;
++
++	ret = pm_runtime_resume_and_get(wcd939x->txdev);
++	if (ret < 0 && ret != -EACCES) {
++		dev_dbg(component->dev, "impedance not measured: TX device not resumed (%d)\n", ret);
++		*zl = *zr = 0;
++		return;
++	}
++
++	__wcd939x_wcd_mbhc_calc_impedance(component, zl, zr);
++
++	if (ret >= 0)
++		pm_runtime_put_autosuspend(wcd939x->txdev);
+ }
+ 
+ static void wcd939x_mbhc_gnd_det_ctrl(struct snd_soc_component *component,
+@@ -2502,6 +2581,9 @@
+ {
+ 	struct wcd939x_priv *wcd939x = snd_soc_component_get_drvdata(component);
+ 
++	mutex_lock(&wcd939x->jack_lock);
++	wcd939x->jack = NULL;
++	mutex_unlock(&wcd939x->jack_lock);
+ 	wcd_mbhc_deinit(wcd939x->wcd_mbhc);
+ }
+ 
+@@ -3098,12 +3180,24 @@
+ {
+ 	struct wcd939x_priv *wcd = dev_get_drvdata(comp->dev);
+ 
+-	if (jack)
+-		return wcd_mbhc_start(wcd->wcd_mbhc, &wcd->mbhc_cfg, jack);
+-
+-	wcd_mbhc_stop(wcd->wcd_mbhc);
+-
+-	return 0;
++	int ret = 0;
++
++	mutex_lock(&wcd->jack_lock);
++	if (jack) {
++		ret = wcd_mbhc_start(wcd->wcd_mbhc, &wcd->mbhc_cfg, jack);
++		if (!ret) {
++			wcd->jack = jack;
++#if IS_ENABLED(CONFIG_TYPEC)
++			if (wcd->typec_mode == TYPEC_MODE_AUDIO)
++				ret = wcd_mbhc_typec_report_plug(wcd->wcd_mbhc);
++#endif
++		}
++	} else {
++		wcd->jack = NULL;
++		wcd_mbhc_stop(wcd->wcd_mbhc);
++	}
++	mutex_unlock(&wcd->jack_lock);
++	return ret;
+ }
+ 
+ static const struct snd_soc_component_driver soc_codec_dev_wcd939x = {
+@@ -3136,21 +3230,26 @@
+ 				 struct typec_mux_state *state)
+ {
+ 	struct wcd939x_priv *wcd939x = typec_mux_get_drvdata(mux);
+-	unsigned int previous_mode = wcd939x->typec_mode;
+-
+-	if (!wcd939x->wcd_mbhc)
+-		return -EINVAL;
+-
+-	if (wcd939x->typec_mode != state->mode) {
++	bool audio = state->mode == TYPEC_MODE_AUDIO;
++	int ret = 0;
++
++	mutex_lock(&wcd939x->jack_lock);
++	/* USBSS can probe before the machine driver has set up MBHC. */
++	if (wcd939x->jack && audio != (wcd939x->typec_mode == TYPEC_MODE_AUDIO)) {
++		struct device *dev = wcd939x->txdev;
++
++		ret = pm_runtime_resume_and_get(dev);
++		if (ret < 0)
++			goto out;
++		ret = audio ? wcd_mbhc_typec_report_plug(wcd939x->wcd_mbhc) :
++			      wcd_mbhc_typec_report_unplug(wcd939x->wcd_mbhc);
++		pm_runtime_put_autosuspend(dev);
++	}
++	if (!ret)
+ 		wcd939x->typec_mode = state->mode;
+-
+-		if (wcd939x->typec_mode == TYPEC_MODE_AUDIO)
+-			return wcd_mbhc_typec_report_plug(wcd939x->wcd_mbhc);
+-		else if (previous_mode == TYPEC_MODE_AUDIO)
+-			return wcd_mbhc_typec_report_unplug(wcd939x->wcd_mbhc);
+-	}
+-
+-	return 0;
++out:
++	mutex_unlock(&wcd939x->jack_lock);
++	return ret;
+ }
+ #endif /* CONFIG_TYPEC */
+ 
+@@ -3574,6 +3673,7 @@
+ 	dev_set_drvdata(dev, wcd939x);
+ 	mutex_init(&wcd939x->micb_lock);
+ 	wcd939x->common.dev = dev;
++	mutex_init(&wcd939x->jack_lock);
+ 	wcd939x->common.max_bias = 4;
+ 
+ 	ret = wcd939x_populate_dt_data(wcd939x, dev);
+--- a/drivers/usb/typec/mux/wcd939x-usbss.c
++++ b/drivers/usb/typec/mux/wcd939x-usbss.c
+@@ -203,6 +203,8 @@
+ 	bool dp_active;
+ 	/* D+/D- currently parked on the charge-pump crossbar (erhai VOOC) */
+ 	bool fc_routed;
++	bool suspended;
++	bool pending;
+ };
+ 
+ /*
+@@ -575,9 +577,16 @@
+ 		dev_info(&usbss->client->dev,
+ 			 "erhai usbss: switch_set orient=%d\n", orientation);
+ 
+-		ret = wcd939x_usbss_set(usbss);
+-	}
+-
++		if (usbss->suspended)
++			usbss->pending = true;
++		else
++			ret = wcd939x_usbss_set(usbss);
++	}
++
++	if (usbss->suspended) {
++		mutex_unlock(&usbss->lock);
++		return 0;
++	}
+ 	mutex_unlock(&usbss->lock);
+ 
+ 	if (ret)
+@@ -622,7 +631,10 @@
+ 		else
+ 			usbss->svid = 0; // No SVID
+ 
+-		ret = wcd939x_usbss_set(usbss);
++		if (usbss->suspended)
++			usbss->pending = true;
++		else
++			ret = wcd939x_usbss_set(usbss);
+ 	}
+ 
+ 	/*
+@@ -640,6 +652,10 @@
+ 			 "erhai usbss: alt-mode gone, dp_active released\n");
+ 	}
+ 
++	if (usbss->suspended) {
++		mutex_unlock(&usbss->lock);
++		return 0;
++	}
+ 	mutex_unlock(&usbss->lock);
+ 
+ 	if (ret)
+@@ -678,6 +694,11 @@
+ 	 * crossbar while DP is up, and restore the mux-programmed routing when
+ 	 * the charge path asks for the normal USB route back.
+ 	 */
++	if (usbss->suspended || (!usbss->svid && usbss->mode == TYPEC_MODE_AUDIO)) {
++		mutex_unlock(&usbss->lock);
++		mutex_unlock(&wcd939x_usbss_fc_lock);
++		return enable ? -EBUSY : 0;
++	}
+ 	if (usbss->dp_active) {
+ 		if (enable) {
+ 			ret = -EBUSY;
+@@ -929,6 +950,45 @@
+ 	typec_mux_put(usbss->codec);
+ }
+ 
++static int wcd939x_usbss_suspend(struct device *dev)
++{
++	struct wcd939x_usbss *usbss = dev_get_drvdata(dev);
++
++	mutex_lock(&usbss->lock);
++	usbss->suspended = true;
++	mutex_unlock(&usbss->lock);
++	return 0;
++}
++
++static int wcd939x_usbss_resume(struct device *dev)
++{
++	struct wcd939x_usbss *usbss = dev_get_drvdata(dev);
++	struct typec_mux_state state = {};
++	enum typec_orientation orientation;
++	bool notify = false;
++	int ret = 0;
++
++	mutex_lock(&usbss->lock);
++	usbss->suspended = false;
++	if (usbss->pending) {
++		ret = wcd939x_usbss_set(usbss);
++		usbss->pending = !!ret;
++		notify = !ret;
++		orientation = usbss->orientation;
++		state.mode = usbss->mode;
++	}
++	mutex_unlock(&usbss->lock);
++	if (notify) {
++		ret = typec_switch_set(usbss->codec_switch, orientation);
++		if (!ret)
++			ret = typec_mux_set(usbss->codec, &state);
++	}
++	return ret;
++}
++
++static DEFINE_SIMPLE_DEV_PM_OPS(wcd939x_usbss_pm_ops, wcd939x_usbss_suspend,
++				wcd939x_usbss_resume);
++
+ static const struct i2c_device_id wcd939x_usbss_table[] = {
+ 	{ .name = "wcd9390-usbss" },
+ 	{ }
+@@ -945,6 +1005,7 @@
+ 	.driver = {
+ 		.name = "wcd939x-usbss",
+ 		.of_match_table = wcd939x_usbss_of_table,
++		.pm = pm_sleep_ptr(&wcd939x_usbss_pm_ops),
+ 	},
+ 	.probe		= wcd939x_usbss_probe,
+ 	.remove		= wcd939x_usbss_remove,

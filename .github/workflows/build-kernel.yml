@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/build-kernel.yml
       - scripts/build-kernel.sh
+      - kernel/**
       - sources.lock
   workflow_dispatch:
   workflow_call:
