@@ -140,10 +140,10 @@ jobs:
               exit 1
             fi
             dual=/usr/share/erhai/unixnu-dual.toml
-            chroot "$root" /usr/bin/boot-switch list --config "$dual" > "$work/build/dual.log"
+            chroot "$root" /usr/bin/env BOOT_SWITCH_DT_DIR="$fixture/no-inventory" /usr/bin/boot-switch list --config "$dual" > "$work/build/dual.log"
             grep -Fxq "* linux" "$work/build/dual.log"
             grep -Fxq "  android" "$work/build/dual.log"
-            if grep -qi macos "$root$dual"; then exit 1; fi
+            if grep -qi macos "$work/build/dual.log"; then exit 1; fi
             truncate -s 128 "$root$fixture/sdam2"
             printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
             # Header at 0x44, one-shot request at 0x50.
