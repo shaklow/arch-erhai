@@ -20,8 +20,10 @@ class UnixnuBundleTests(unittest.TestCase):
             original = {
                 "format": 2,
                 "layout": "android-linux-macos",
-                "version": "0.7.0",
+                "version": "0.9.1",
                 "files": {
+                    "stage0": {"name": "stage0.bin"},
+                    "uefi_esp": {"name": "uefi-esp.img"},
                     "esp": {"name": "esp.fat"},
                     "ext4_dxe": {"name": "Ext4Dxe.efi"},
                     "uni_xnu_efi": {"name": "UniXNU.efi"},
@@ -32,9 +34,9 @@ class UnixnuBundleTests(unittest.TestCase):
                     },
                 },
             }
-            old = {**original, "version": "0.6.3"}
+            old = {**original, "version": "0.7.0"}
             manifest_path.write_text(json.dumps(old))
-            with self.assertRaisesRegex(ValueError, r"expected a macOS 0\.7\.0 installer bundle"):
+            with self.assertRaisesRegex(ValueError, r"expected a macOS 0\.9\.1 installer bundle"):
                 stage_menu(bundle)
             self.assertEqual(json.loads(manifest_path.read_text()), old)
             self.assertFalse((bundle / "unixnu-arch.toml").exists())

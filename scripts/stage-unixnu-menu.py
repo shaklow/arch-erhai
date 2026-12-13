@@ -10,7 +10,7 @@ import tempfile
 
 
 MENU = Path(__file__).resolve().parents[1] / "boot/unixnu/unixnu.toml"
-BUNDLE_VERSION = "0.7.0"
+BUNDLE_VERSION = json.loads((MENU.parents[2] / "sources.lock").read_text())["unixnu"]["ref"].removeprefix("v")
 
 
 def stage_menu(bundle):
@@ -21,7 +21,7 @@ def stage_menu(bundle):
     if manifest.get("version") != BUNDLE_VERSION:
         raise ValueError(f"expected a macOS {BUNDLE_VERSION} installer bundle")
     files = manifest["files"]
-    if not {"esp", "uni_xnu_efi", "ext4_dxe", "unixnu_toml"} <= files.keys():
+    if not {"esp", "stage0", "uefi_esp", "uni_xnu_efi", "ext4_dxe", "unixnu_toml"} <= files.keys():
         raise ValueError("bundle has an incomplete UniXNU installation")
     original = files["unixnu_toml"]
     if original["name"] not in ("unixnu.toml", "unixnu-arch.toml"):

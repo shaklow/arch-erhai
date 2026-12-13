@@ -141,6 +141,8 @@ jobs:
             fi
             truncate -s 128 "$root$fixture/sdam2"
             printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
+            # Header at 0x44, one-shot request at 0x50.
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" | grep -Fxq "offset=0x50"
             chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
             if chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/boot-switch-reject.log" 2>&1; then
               echo "boot-switch accepted an absent macOS target"

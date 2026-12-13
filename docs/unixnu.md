@@ -4,7 +4,7 @@
 
 ## 准备上游安装包
 
-使用上游 macOS `v0.7.0` 的固定提交 `48e16cb37eda89b6b2ef7d6f0d5a19e769ab04ea`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/INSTALL.md)
+使用上游 macOS `v0.9.1` 的固定提交 `aa23e8882080121b10217f15e56ccbdbbdb60450`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md)
 
 ```sh
 python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
@@ -12,7 +12,7 @@ python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
 
 脚本为安装包添加 `unixnu-arch.toml` 并更新对应的文件校验记录。上游安装器在临时 macOS 启动验证结束后将该菜单写到 ESP 的 `EFI/UniXNU/unixnu.toml`。安装完成前使用同一个安装包和工作目录续跑。
 
-从 `0.5.0` 或更早版本迁移到 `0.7.0` 需要全新安装。先单独备份 Android、Arch 和 macOS 的用户数据，再按上游说明预览安装，核对序列号和包含 8 MiB `macos_nvram` 的新布局。全新安装会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。已装 `0.6.x` 的设备可直接查阅[增量升级](#增量升级-macos-和-unixnu)。
+以下为全新安装流程。先单独备份 Android、Arch 和 macOS 的用户数据，再按上游说明预览安装，核对序列号和包含 8 MiB `macos_nvram` 的新布局。全新安装会重新分区并清空现有 Android 用户数据。成功后，从本次安装的工作目录读取新 `linux_rootfs` 的 PARTUUID。已有三系统请先查阅[增量升级](#增量升级-macos-和-unixnu)。
 
 ```sh
 PARTUUID=$(python3 - "$INSTALL_WORK/install-state.json" <<'PY'
@@ -93,7 +93,7 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 `linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
 
-在支持的横屏图形模式下，`v0.7.0` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
+在支持的横屏图形模式下，`v0.9.1` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
 
 ## 更新内核与回退
 
@@ -107,7 +107,7 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 ## 增量升级 macOS 和 UniXNU
 
-已装 `0.6.x` 的设备可用 `v0.7.0` 安装包运行上游 `tools/install update`。先预览计划，再按上游说明执行。安装器检查 Stage 0、板级 UEFI、macOS 系统卷和 Data 容量是否匹配。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.6.3-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.7.0/docs/INSTALL.md#升级)
+已安装 macOS 的设备可用 `v0.9.1` 安装包运行上游 `tools/install update`。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.9.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md#升级)
 
 ## 真机验收
 
