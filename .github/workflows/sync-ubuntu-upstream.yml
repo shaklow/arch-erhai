@@ -1,4 +1,4 @@
-name: Track Ubuntu Erhai releases
+name: Track Perpetua and Erhai firmware
 
 on:
   schedule:
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: arch-erhai-unixnu
-      - name: Check the official Ubuntu Erhai release
+      - name: Check Denial kernel and Ubuntu firmware
         id: sync
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,13 +48,13 @@ jobs:
             exit 0
           fi
           tag=$(jq -er .latest <<< "$result")
-          branch="automation/ubuntu-erhai-$tag"
+          branch="automation/perpetua-erhai-$tag"
           if [[ -n $(gh pr list --head "$branch" --base arch-erhai-unixnu --json number --jq '.[].number') ]]; then
             exit 0
           fi
 
           git diff --check
-          git add sources.lock scripts/build-kernel.sh packages/linux-erhai/PKGBUILD packages/erhai-firmware-local
+          git add sources.lock packages/linux-erhai/PKGBUILD packages/erhai-firmware-local
           if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
             git fetch --depth=1 origin "refs/heads/$branch"
             git diff --cached --exit-code FETCH_HEAD
@@ -65,7 +65,7 @@ jobs:
               exit "$status"
             fi
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m "Sync kernel and firmware from Ubuntu Erhai $tag"
+              commit -m "Sync Erhai kernel or firmware $tag"
             git push origin "HEAD:refs/heads/$branch"
             revision=$(git rev-parse HEAD)
           fi
@@ -101,12 +101,12 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/ubuntu-sync-pr.md" <<EOF
-          Update the kernel commit and local firmware manifest together from Ubuntu Erhai $RELEASE.
+          Review the Denial kernel and local Ubuntu firmware pins for $RELEASE.
 
           The [ARM64 kernel build and UniXNU package checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed. Review upstream hardware and firmware changes. Track physical-device validation separately from the ARM64 package checks.
           EOF
           if ! gh pr create --repo "$GITHUB_REPOSITORY" --base arch-erhai-unixnu --head "$UPDATE_BRANCH" \
-            --title "Sync kernel and firmware from Ubuntu Erhai $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"; then
+            --title "Sync Erhai kernel or firmware $RELEASE" --body-file "$RUNNER_TEMP/ubuntu-sync-pr.md"; then
             printf '[Open a PR for the verified update](%s/%s/compare/arch-erhai-unixnu...%s?expand=1)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$UPDATE_BRANCH" >> "$GITHUB_STEP_SUMMARY"
             exit 1
