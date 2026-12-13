@@ -8,6 +8,8 @@ Use a fresh rootfs. The previous SDDM image has different audio, FastRPC, sensor
 
 For later builds select a successful [desktop workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-desktop.yml?query=branch%3Aarch-erhai-unixnu) that produced `arch-erhai-phonewave-aarch64`. Extract the archive and run `sha256sum -c arch-erhai-phonewave-aarch64.sha256`. Check the included package manifest. The compressed root filesystem still needs the matching Perpetua kernel, UniXNU boot tools and local OPD2413 firmware. Follow [provisioning](unixnu.md). Desktop verification covers userspace and a file-backed test image only.
 
+See [Iris video decoding](video.md) for the Phonewave player packages, browser checks and frame comparison.
+
 ## Build
 
 Use a native aarch64 Arch Linux ARM environment with a populated Arch keyring, arch-install-scripts, base-devel, Python, alsa-utils, m4, curl and zstd. In a clean checkout, use an empty output directory.

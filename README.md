@@ -10,6 +10,7 @@ Hardware acceptance is pending. The fresh triple-boot layout repartitions storag
 
 Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Ubuntu charging and Denial PLC candidate](docs/charging.md) has a separate build and requires hardware validation.
 See [thermal and power checks](docs/power.md) for a read-only device inspection.
+See [Iris video decoding](docs/video.md) for FFmpeg, mpv, GStreamer and browser tests.
 
 ## CI artifacts
 
