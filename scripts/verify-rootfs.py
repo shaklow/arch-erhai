@@ -26,7 +26,12 @@ def verify(archive, profile="minimal"):
         links["./etc/systemd/system/multi-user.target.wants/denial.service"] = "denial.service"
         links["./usr/lib/systemd/system/multi-user.target.wants/erhai-charge.service"] = "erhai-charge.service"
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/steinerd", "./usr/bin/hexagonrpcd"})
+        arm64_binaries.update({"./usr/bin/" + binary for binary in
+                               ("ffmpeg", "ffprobe", "mpv", "gst-inspect-1.0", "gst-launch-1.0")})
+        required.update({"./usr/lib/gstreamer-1.0/libgstvideo4linux2.so",
+                         "./usr/lib/gstreamer-1.0/libgstvideoparsersbad.so"})
         config_lines.update({
+            "./usr/bin/erhai-video": b"#!/usr/bin/python3",
             "./etc/systemd/system/denial.service.d/user.conf": b"User=denial-setup",
             "./etc/pacman.conf": b"Include = /etc/pacman.d/myarchrepo.conf",
             "./etc/pacman.d/denial.conf": b"[denial-phone]",
@@ -95,7 +100,7 @@ def verify(archive, profile="minimal"):
                         raise ValueError(f"{name} is missing a little-endian AArch64 ELF header")
                 if name in config_lines and config_lines[name] not in tar.extractfile(member).read().splitlines():
                     raise ValueError(f"missing expected setting in {name}")
-                if name in {"./usr/bin/erhai-charge", "./usr/bin/erhai-sleep"} and not member.mode & 0o111:
+                if name in {"./usr/bin/erhai-charge", "./usr/bin/erhai-sleep", "./usr/bin/erhai-video"} and not member.mode & 0o111:
                     raise ValueError(f"{name} is not executable")
                 if name == "./usr/bin/sudo" and not member.mode & 0o4000:
                     raise ValueError("sudo is missing its setuid bit")

@@ -59,12 +59,18 @@ mkdir -p "$root/etc/systemd/system"
 # No running systemd in the fresh target. Let pacman finish its enable
 # hook before masking the rescue services. Block Android slot writes up front.
 ln -s /dev/null "$root/etc/systemd/system/slot-success.service"
-pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio
+pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio \
+    mpv gst-plugins-base gst-plugins-good gst-plugins-bad
 printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Optional\n' >local.conf
 [[ $(pacman --config "$work/local.conf" -Qqp "$pkg") == erhai-overrides ]]
 pacman --config "$work/local.conf" --root "$root" -U --noconfirm "$pkg"
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
+grep -q '^ffmpeg-denial ' "$out/$name.packages.txt"
+chroot "$root" ffmpeg -hide_banner -decoders > "$work/decoders"
+for codec in h264 hevc vp9 av1; do
+    grep -qw "${codec}_v4l2m2m" "$work/decoders"
+done
 printf 'Server = %s/$arch/$repo\n' "$mirror" > "$root/etc/pacman.d/mirrorlist"
 # The upstream hooks use /dev/fd and /dev/stdin after pacstrap unmounts them.
 (

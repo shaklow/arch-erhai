@@ -1,6 +1,6 @@
 pkgname=erhai-overrides
 pkgver=1
-pkgrel=4
+pkgrel=5
 pkgdesc='OPD2413 integration for Phonewave on UniXNU'
 arch=(aarch64)
 url=https://github.com/shaklow/arch-erhai
@@ -9,8 +9,8 @@ depends=(phonewave-system alsa-ucm-phonewave hexagonrpcd steinerd python)
 conflicts=(erhai-sensors erhai-steinerd erhai-audio erhai-zram erhai-device erhai-tuned erhai-sddm)
 makedepends=(alsa-utils m4)
 _pin=7fc169f5ae505829e17e30a3c6b4b44147abbb69
-source=("phonewave-$_pin.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_pin" stock-sensors.py charge.py erhai-charge.service sleep.py sleep.conf lid.conf)
-sha256sums=('a5f61f194949f1de23de1575e6186294b40a69c8cb94155fc318308684002646' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7766d377126524d70a6fa517b7223275a8d470f151544cf444a66a196731b1f6' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e' 'd9d954766633abce6281a1b53059441c359f1a7a65f2a65267b1845bb51b1b87' '68aeac192de1d951a8f00af1e1b45cf7b9b705da662c79d910321bc2a14ce508' '295555e5a4626b0fe91556e8440bae75479902d878245d171a8d529be00105cd')
+source=("phonewave-$_pin.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_pin" stock-sensors.py charge.py erhai-charge.service sleep.py sleep.conf lid.conf video.py)
+sha256sums=('a5f61f194949f1de23de1575e6186294b40a69c8cb94155fc318308684002646' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7766d377126524d70a6fa517b7223275a8d470f151544cf444a66a196731b1f6' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e' 'd9d954766633abce6281a1b53059441c359f1a7a65f2a65267b1845bb51b1b87' '68aeac192de1d951a8f00af1e1b45cf7b9b705da662c79d910321bc2a14ce508' '295555e5a4626b0fe91556e8440bae75479902d878245d171a8d529be00105cd' 'd9168d1f97f20df681d44d142bbf386ebba7dcb8b4772e5d72f75b3974d55913')
 
 build() {
   local tp="$srcdir/phonewave-$_pin/devices/erhai/audio/topology"
@@ -34,6 +34,7 @@ package() {
   done
   install -Dm644 "$tail/steinerd/top" "$share/erhai/steinerd/top"
   install -Dm644 stock-sensors.py "$lib/erhai/stock-sensors.py"
+  install -Dm755 video.py "$pkgdir/usr/bin/erhai-video"
   install -Dm755 sleep.py "$pkgdir/usr/bin/erhai-sleep"
   install -Dm644 sleep.conf lid.conf -t "$lib/erhai"
   install -Dm755 charge.py "$pkgdir/usr/bin/erhai-charge"
