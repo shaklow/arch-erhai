@@ -6,7 +6,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) alon
 
 Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The first candidate is `7.3.7-perpetua-erhai-1`. The kernel, matching DTB, initramfs and command line stay on ext4. Keep the previous installation as fallback until hardware acceptance. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
-Hardware acceptance is pending. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md)
+Hardware acceptance is pending. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
 
 ## CI artifacts
 

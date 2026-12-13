@@ -2,6 +2,8 @@
 
 > For the current [Phonewave profile](desktop.md), use the first-user wizard, Denial Mesa, official steinerd and erhai-overrides. SDDM, private sensor packages, GNOME, stock Arch Mesa and Ubuntu UCM refer to earlier profiles. Upstream currently disables system sleep.
 
+Review [Erhai variants](erhai-variants.md) and identify the stock gauge and charging profile before testing fast charging.
+
 Physical-device testing is deferred. Ubuntu already reports results for its own ABL-based system. Each row below needs independent evidence for Arch with the selected boot path and matching device packages.
 
 | Check | Initial evidence and acceptance |
