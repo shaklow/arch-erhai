@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+check_only=false
+if [[ ${1-} == --check-only ]]; then
+    check_only=true
+    shift
+fi
 if [[ $# != 2 ]]; then
-    echo "Usage: $0 LINUX_CHECKOUT OUTPUT_DIRECTORY" >&2
+    echo "Usage: $0 [--check-only] LINUX_CHECKOUT OUTPUT_DIRECTORY" >&2
     exit 2
 fi
 
@@ -10,10 +15,10 @@ project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source_dir=$(realpath -- "$1")
 mkdir -p -- "$2"
 out=$(realpath -- "$2")
-commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ubuntu_kernel"]["commit"])' "$project/sources.lock")
+commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["perpetua_kernel"]["commit"])' "$project/sources.lock")
 if [[ $(git -C "$source_dir" rev-parse HEAD) != "$commit" ||
       -n $(git -C "$source_dir" status --porcelain --untracked-files=no) ]]; then
-    echo "Use a clean Ubuntu kernel checkout at $commit." >&2
+    echo "Use a clean Perpetua kernel checkout at $commit." >&2
     exit 1
 fi
 if [[ $out == "$source_dir" || $out == "$source_dir/"* ]]; then
@@ -30,40 +35,36 @@ KBUILD_BUILD_TIMESTAMP=$(git -C "$source_dir" show -s --format=%cD "$commit")
 export KBUILD_BUILD_TIMESTAMP
 
 # Restore the caller's clean checkout even after a failed build.
-patch=$project/kernel/erhai-headset.patch
-git -C "$source_dir" apply --check "$patch"
-git -C "$source_dir" apply "$patch"
+patches=("$project"/kernel/{opd2413,pogo,erhai-headset}.patch)
+git -C "$source_dir" apply --check "${patches[@]}"
+git -C "$source_dir" apply "${patches[@]}"
 stage=
 cleanup() {
     if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
-    git -C "$source_dir" apply --reverse "$patch"
+    git -C "$source_dir" apply --reverse "${patches[@]}"
 }
 trap cleanup EXIT
 
-config_root=$source_dir/arch/arm64/configs
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-arch-erhai-v102h1)
-make "${args[@]}" defconfig
-"$source_dir/scripts/kconfig/merge_config.sh" -m -O "$out" "$out/.config" \
-    "$config_root/sm8750-peripherals.config" "$config_root/sm8750-desktop.config" \
-    "$config_root/erhai-firstboot.config"
-"$source_dir/scripts/config" --file "$out/.config" \
-    --enable EFI --enable EFI_STUB --enable EFI_ARMSTUB_DTB_LOADER \
-    --enable BLK_DEV_INITRD --disable LOCALVERSION_AUTO
-make "${args[@]}" olddefconfig
-for option in SND_SOC_WCD939X SND_SOC_WCD939X_SDW SND_SOC_WCD_MBHC TYPEC_MUX_WCD939X_USBSS; do
-    grep -Eq "^CONFIG_$option=(y|m)$" "$out/.config" || {
-        echo "Missing headset support CONFIG_$option." >&2
-        exit 1
-    }
-done
-for option in TYPEC EFI EFI_STUB EFI_ARMSTUB_DTB_LOADER BLK_DEV_INITRD SCSI_UFSHCD SCSI_UFS_QCOM DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do
-    if ! grep -qx "CONFIG_$option=y" "$out/.config"; then
-        echo "Kernel configuration did not enable CONFIG_$option." >&2
-        exit 1
-    fi
-done
-make "${args[@]}" -j"${JOBS:-$(nproc)}" Image qcom/sm8750-erhai.dtb modules
-release=$(make -s "${args[@]}" kernelrelease)
+release=$(sed -n 's/^_release=//p' "$project/packages/linux-erhai/PKGBUILD")
+[[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-[0-9]+$ ]]
+args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${release#*-}")
+source "$project/kernel/configure.sh"
+[[ $(make -s "${args[@]}" kernelrelease) == "$release" ]] || {
+    echo "Unexpected kernel release, expected $release" >&2
+    exit 1
+}
+dtb=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["perpetua_kernel"]["dtb"])' "$project/sources.lock")
+[[ $dtb == qcom/sm8750-oneplus-erhai.dtb ]]
+if $check_only; then
+    cpp -nostdinc -I "$source_dir/include" -undef -D__DTS__ -x assembler-with-cpp \
+        "$source_dir/arch/arm64/boot/dts/${dtb%.dtb}.dts" |
+        dtc -I dts -O dtb -o "$out/erhai-check.dtb" -
+    bash "$project/kernel/check-dtb.sh" "$out/erhai-check.dtb"
+    printf 'Configuration and board checks passed for %s\n' "$release"
+    exit 0
+fi
+make "${args[@]}" -j"${JOBS:-$(nproc)}" Image "$dtb" modules
+bash "$project/kernel/check-dtb.sh" "$out/arch/arm64/boot/dts/$dtb"
 stage=$(mktemp -d "$out/.artifacts.XXXXXXXX")
 image=$stage/kernel
 headers=$stage/headers
@@ -71,7 +72,7 @@ mkdir -p -- "$image" "$headers"
 make "${args[@]}" INSTALL_MOD_PATH="$image" INSTALL_MOD_STRIP=1 modules_install
 rm -f -- "$image/lib/modules/$release/build" "$image/lib/modules/$release/source"
 install -m 0644 "$out/arch/arm64/boot/Image" "$image/Image"
-install -m 0644 "$out/arch/arm64/boot/dts/qcom/sm8750-erhai.dtb" "$image/sm8750-erhai.dtb"
+install -m 0644 "$out/arch/arm64/boot/dts/$dtb" "$image/sm8750-erhai.dtb"
 install -m 0644 "$out/.config" "$image/config"
 printf '%s\n' "$release" > "$image/kernelrelease"
 
@@ -82,10 +83,10 @@ ERHAI_HEADERS_DEST=$headers make "${args[@]}" run-command \
 install -m 0644 "$out/.config" "$out/System.map" "$headers/"
 printf '%s\n' "$release" > "$headers/kernelrelease"
 
-tar -C "$image" -cf - . | zstd -q -T0 -o "$stage/ubuntu-kernel-arm64.tar.zst"
-tar -C "$headers" -cf - . | zstd -q -T0 -o "$stage/ubuntu-kernel-headers-arm64.tar.zst"
+tar -C "$image" -cf - . | zstd -q -T0 -o "$stage/perpetua-kernel-arm64.tar.zst"
+tar -C "$headers" -cf - . | zstd -q -T0 -o "$stage/perpetua-kernel-headers-arm64.tar.zst"
 (
     cd -- "$stage"
-    sha256sum ubuntu-kernel{,-headers}-arm64.tar.zst > SHA256SUMS
+    sha256sum perpetua-kernel{,-headers}-arm64.tar.zst > SHA256SUMS
 )
-mv -- "$stage"/ubuntu-kernel{,-headers}-arm64.tar.zst "$stage/SHA256SUMS" "$out/"
+mv -- "$stage"/perpetua-kernel{,-headers}-arm64.tar.zst "$stage/SHA256SUMS" "$out/"

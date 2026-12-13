@@ -40,23 +40,24 @@ jobs:
       - name: Install the native toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex gcc libelf-dev libssl-dev kmod pahole zlib1g-dev zstd
+          sudo apt-get install -y bc bison device-tree-compiler flex gcc libelf-dev libssl-dev kmod pahole zlib1g-dev zstd
       - name: Check out the locked kernel revision
         run: |
-          url=$(jq -r .ubuntu_kernel.repository sources.lock)
-          commit=$(jq -r .ubuntu_kernel.commit sources.lock)
+          url=$(jq -r .perpetua_kernel.repository sources.lock)
+          commit=$(jq -r .perpetua_kernel.commit sources.lock)
           git init linux
           git -C linux fetch --depth=1 "$url" "$commit"
           git -C linux checkout --detach "$commit"
       - name: Build kernel, DTB, modules and external-module headers
         run: |
+          python3 tests/audio/verify-impedance.py linux
           scripts/build-kernel.sh linux build/kernel
           readelf --wide --section-headers build/kernel/vmlinux | grep -F ' .BTF '
           git rev-parse HEAD > build/kernel/BUILD_REVISION
       - name: Build an external module with the packaged headers
         run: |
           mkdir -p build/kernel-headers build/module-smoke
-          tar --zstd -xf build/kernel/ubuntu-kernel-headers-arm64.tar.zst -C build/kernel-headers
+          tar --zstd -xf build/kernel/perpetua-kernel-headers-arm64.tar.zst -C build/kernel-headers
           printf 'obj-m := erhai_check.o\n' > build/module-smoke/Makefile
           printf '#include <linux/module.h>\nMODULE_LICENSE("GPL");\n' > build/module-smoke/erhai_check.c
           make -C build/kernel-headers ARCH=arm64 M="$PWD/build/module-smoke" modules
@@ -64,10 +65,10 @@ jobs:
             "$(cat build/kernel-headers/kernelrelease)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ubuntu-erhai-kernel-arm64
+          name: perpetua-erhai-kernel-arm64
           path: |
-            build/kernel/ubuntu-kernel-arm64.tar.zst
-            build/kernel/ubuntu-kernel-headers-arm64.tar.zst
+            build/kernel/perpetua-kernel-arm64.tar.zst
+            build/kernel/perpetua-kernel-headers-arm64.tar.zst
             build/kernel/SHA256SUMS
             build/kernel/BUILD_REVISION
           if-no-files-found: error

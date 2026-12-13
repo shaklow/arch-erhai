@@ -30,7 +30,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。从签名的 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和 Ubuntu Erhai v1.0.2 的共用内核。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](kernel-7.4-rc2.md) · [本地固件](package-migration.md)
+在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。新内核仍待 ARM64 编译和打包。发布前不要用旧软件包执行以下步骤。发布后从签名 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和对应版本的 Perpetua 内核实体包。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](perpetua.md) · [本地固件](package-migration.md)
 
 以下示例使用 Denial rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile denial`。60 GiB 对应上游固定的 Linux 系统分区。
 
@@ -52,7 +52,8 @@ sudo arch-chroot "$ROOT" bash -c 'pacman -U /root/erhai-packages/*.pkg.tar.*'
 先在镜像中设置一个可登录的本地用户。例如 `sudo arch-chroot "$ROOT" useradd -m -G wheel tester`，再用 `sudo arch-chroot "$ROOT" passwd tester` 设置密码。首次写入启动文件前执行以下命令。
 
 ```sh
-release=7.4.0-rc2-erhai-dev-arch-erhai-v102h1
+release=$(sed -n 's/^_release=//p' "$ARCH_ERHAI/packages/linux-erhai/PKGBUILD")
+sudo test -s "$ROOT/usr/lib/erhai/kernels/$release/kernelrelease" || exit 1
 boot_tool="$ARCH_ERHAI/packages/erhai-boot/erhai-boot"
 sudo "$boot_tool" --root "$ROOT" configure-unixnu "$PARTUUID"
 sudo arch-chroot "$ROOT" env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
@@ -64,7 +65,7 @@ sudo umount "$ROOT"
 sudo e2fsck -fn "$IMAGE"
 ```
 
-首次安装的 Arch 只有 v1.0.2 内核，两个 Arch 菜单项初始都指向它。卸载镜像后，使用上游稀疏镜像转换器。`MACOS_PROJECT` 为上游检出目录，`DEVICE_SERIAL` 为已经核对的平板 fastboot 序列号。
+首次安装的 Arch 只有 Perpetua 内核，两个 Arch 菜单项初始都指向它。卸载镜像后，使用上游稀疏镜像转换器。`MACOS_PROJECT` 为上游检出目录，`DEVICE_SERIAL` 为已经核对的平板 fastboot 序列号。
 
 ```sh
 python3 - "$MACOS_PROJECT" "$IMAGE" "$PWD/linux_rootfs.img" <<'PY'
@@ -83,7 +84,7 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs
 fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 ```
 
-`linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 v1.0.2 内核。
+`linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
 
 在支持的横屏图形模式下，`v0.7.0` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
 

@@ -4,7 +4,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (`OPD2413`, `e
 
 ## Installation and status
 
-Arch builds one kernel from the shared `linux-sm8750` source pinned by Ubuntu Erhai v1.0.2. The current Arch build is `7.4.0-rc2-erhai-dev-arch-erhai-v102h1`. Arch packages its own kernel, modules and initramfs and puts the kernel, initramfs, matched device tree and command line on the ext4 Linux root. Both Arch menu entries initially point to that build. The fallback can select a different kernel after a later update. [Kernel notes](docs/kernel-7.4-rc2.md) · [UniXNU installation and rollback](docs/unixnu.md)
+Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The first candidate is `7.3.7-perpetua-erhai-1`. The kernel, matching DTB, initramfs and command line stay on ext4. Keep the previous installation as fallback until hardware acceptance. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
 Native ARM64 builds and offline package checks passed. Booting all three systems, handing off the display and switching systems still need testing on OPD2413. The fresh triple-boot layout repartitions storage and erases Android user data. Back up the device before following the installation guide. [Hardware acceptance matrix](docs/hardware-matrix.md)
 
@@ -12,7 +12,7 @@ Native ARM64 builds and offline package checks passed. Booting all three systems
 
 The native ARM64 workflow builds the minimal rootfs, rebuilds it from the exported signed package set, checks a file-backed ext4 image and builds nine device packages, including AudioReach, Iris VA-API and the opt-in sensor stack. [Rootfs and device packages](https://github.com/shaklow/arch-erhai/actions/runs/46400942149)
 
-The native ARM64 kernel workflow verified BTF and an external module build against the packaged headers. The UniXNU packaging workflow checks both split-file entries, pacman's removal guard, the installed-system inventory and the SDAM2 protocol. The `v0.7.0` installation uses Ubuntu Erhai v1.0.2 and `erhai-boot-switch-0.6.3-1` from the signed ARM64 repository. The graphical picker comes from upstream's updated `UniXNU.efi`. [Kernel verification](https://github.com/shaklow/arch-erhai/actions/runs/47632855144) · [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [Actions artifacts](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu)
+The previous Ubuntu build passed the [ARM64 checks](https://github.com/shaklow/arch-erhai/actions/runs/47632855144). Perpetua still requires native compilation, packaging and hardware validation. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
 The ARM64 Mesa baseline `1:26.3.1-3.1`, A8xx runtime-unroll candidate `1:26.3.1-3.2` and A8xx exact-width SSBO candidate `1:26.3.1-3.3` passed a pacman upgrade and offline EGL and Vulkan checks. Each archive contains its four related packages and their SHA-256 checksums. [Mesa baseline](https://github.com/shaklow/arch-erhai/actions/runs/46402172365/artifacts/15370279128) · [Runtime-unroll candidate](https://github.com/shaklow/arch-erhai/actions/runs/46408989021/artifacts/15374976676) · [Exact-width SSBO candidate](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482) · [Build details](docs/mesa-audit.md)
 
@@ -22,9 +22,9 @@ The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-re
 
 Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, which `my-arch-repo` signs and indexes. The `linux-erhai` and `linux-erhai-headers` selectors track the current kernel. [Publishing workflow](https://github.com/shaklow/arch-erhai/actions/workflows/publish-unixnu.yml)
 
-## Ubuntu upstream updates
+## Upstream updates
 
-**Track Ubuntu Erhai releases** checks for a newer official release every day from the GitHub default branch. For a newer release it pins the kernel commit and local firmware manifest together, runs the native ARM64 build and UniXNU package checks, and opens a PR against `arch-erhai-unixnu` after they pass. Maintainers review the PR. Use **Run workflow** with `preview` enabled to check for updates without writing a branch. [Workflow and run history](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) · [Source pins](sources.lock)
+[Track Perpetua and Erhai firmware](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) checks the Denial kernel branch and Ubuntu firmware releases daily. It validates candidate updates on ARM64 before opening a PR for review. Use the preview input to inspect the proposed changes.
 
 ## Build the minimal root filesystem
 

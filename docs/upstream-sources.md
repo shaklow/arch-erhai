@@ -1,10 +1,11 @@
 # Upstream sources
 
-[sources.lock](../sources.lock) pins the source commits, kernel bases and checked binary inputs. The UniXNU test branch uses the Ubuntu Erhai v1.0.2 kernel and firmware. The original v0.7.0 inputs remain the provenance for userspace packages derived from that release.
+[sources.lock](../sources.lock) pins the source commits, kernel bases and checked binary inputs. The UniXNU test branch uses Denial Mobile with local Ubuntu Erhai firmware. The original v0.7.0 inputs remain the provenance for userspace packages derived from that release.
 
 | Input | Role and evidence |
 | --- | --- |
-| [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Shared Linux kernel for the UniXNU build, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
+| [denialwm/linux-perpetua](https://github.com/denialwm/linux-perpetua) | Active kernel. See [board differences](perpetua.md). |
+| [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Previous kernel, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
 | [Ubuntu Erhai v1.0.2 firmware manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/firmware-manifest.json) | Source for the 99 locally packaged firmware files, including the stock OPD2413 Bluetooth pair. |
 | [yzddmr6/onepluspad-2pro-mainline v0.7.0](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0) | OPD2413 hardware integration. `kernel/source.json` links the kernel revision and `packaging/` contains user-space sources, build metadata and provenance. |
 | [yzddmr6/linux-sm8750-erhai erhai-v0.7.0](https://github.com/yzddmr6/linux-sm8750-erhai/tree/erhai-v0.7.0) | First Ubuntu candidate. The tag resolves to `e69430234491e2a02e6898cedbf02c57f296fbd1` and is based on stable Linux 7.2.15. |

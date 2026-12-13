@@ -5,6 +5,14 @@
     "ref": "v0.7.0",
     "commit": "9482a3ddf853f59e39ba28c90ef1144ff3fe0687"
   },
+  "perpetua_kernel": {
+    "repository": "https://github.com/denialwm/linux-perpetua.git",
+    "ref": "perpetua/v7.3",
+    "commit": "0c4e7e76fc3d54fdea38b6994f89443a24aa73b8",
+    "base": "c75c928bb4af01748aa107d9fb254e7ac79c49a9",
+    "base_version": "7.3.7",
+    "dtb": "qcom/sm8750-oneplus-erhai.dtb"
+  },
   "ubuntu_kernel": {
     "repository": "https://github.com/yzddmr6/linux-sm8750.git",
     "ref": "main",
