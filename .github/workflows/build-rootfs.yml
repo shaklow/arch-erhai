@@ -4,15 +4,9 @@ on:
   push:
     branches: [arch-erhai-unixnu]
     paths:
-      - packages/erhai-audio/**
-      - packages/erhai-cover/**
-      - packages/erhai-device/**
-      - packages/erhai-iris-vaapi/**
-      - packages/erhai-sddm/**
-      - packages/erhai-sensors/**
-      - packages/erhai-steinerd/**
-      - packages/erhai-tuned/**
-      - packages/erhai-zram/**
+      - packages/erhai-overrides/**
+      - .github/workflows/build-rootfs.yml
+      - scripts/build-rootfs.sh
   workflow_dispatch:
 
 permissions:
@@ -54,9 +48,7 @@ jobs:
             # alpm account. Package signatures still use the populated keyring.
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
             chroot "$root" /usr/bin/pacman -Syu --noconfirm \
-              arch-install-scripts python fakeroot alsa-utils m4 gcc meson ninja pkgconf \
-              libva libdrm libglvnd mesa patch glib2-devel libgudev libqmi polkit protobuf-c protobuf \
-              iio-sensor-proxy gawk rust
+              arch-install-scripts python base-devel alsa-utils m4
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist --export-packages
             chroot "$root" /usr/bin/bash /work/scripts/build-rootfs.sh /work/dist/rebuild \
               --package-dir /work/dist/package-bundle
@@ -64,19 +56,13 @@ jobs:
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/device-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/device-packages \
-                erhai-audio erhai-cover erhai-device erhai-iris-vaapi erhai-sddm erhai-sensors erhai-steinerd erhai-tuned erhai-zram
-            sensor=("$root"/work/dist/device-packages/erhai-sensors-*.pkg.tar.*)
-            steiner=("$root"/work/dist/device-packages/erhai-steinerd-*.pkg.tar.*)
-            chroot "$root" /usr/bin/pacman -U --noconfirm "${sensor[0]#"$root"}" "${steiner[0]#"$root"}"
-            test -x "$root/usr/bin/steinerd"
-            test -x "$root/usr/bin/steinerctl"
-            private=/usr/lib/erhai/sensors
-            chroot "$root" /usr/bin/ldd "$private/libexec/iio-sensor-proxy" | \
-              grep -F "libssc.so.2 => $private/lib/libssc.so.2"
-            chroot "$root" /usr/bin/ldd "$private/bin/hexagonrpcd" | \
-              grep -F "libhexagonrpc.so.0.5 => $private/lib/libhexagonrpc.so.0.5"
-            test ! -e "$root/etc/erhai/enable-sensors"
-            test ! -e "$root/usr/share/erhai-sensors/hexagonrpcd/sensors/sns_reg.conf"
+                erhai-overrides
+            pkg=("$root"/work/dist/device-packages/erhai-overrides-*.pkg.tar.*)
+            test "${#pkg[@]}" -eq 1
+            test "$(chroot "$root" pacman -Qqp "${pkg[0]#"$root"}")" = erhai-overrides
+            tar -tf "${pkg[0]}" > "$work/dist/overrides.files"
+            grep -Fxq usr/lib/firmware/qcom/sm8750/OnePlus-Pad-2-Pro-tplg.bin "$work/dist/overrides.files"
+            grep -Fxq usr/share/erhai/steinerd/top "$work/dist/overrides.files"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           scripts/verify-rootfs.py dist/arch-erhai-minimal-aarch64.tar.zst
