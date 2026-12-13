@@ -1107,3 +1107,8 @@ index a4d20f6..5771448 100644
  		sc->btb.battery = devm_iio_channel_get(sc->dev, "battery-connector");
  		if (IS_ERR(sc->btb.battery))
  			return dev_err_probe(sc->dev, PTR_ERR(sc->btb.battery), "battery connector ADC\n");
+@@ -4114,3 +4173,4 @@ module_i2c_driver(sc8547a_driver);
++MODULE_IMPORT_NS("IIO_CONSUMER");
+ MODULE_FIRMWARE("oneplus/erhai/ufcs-auth.bin");
+ MODULE_DESCRIPTION("Southchip SC8547A charge pump / VOOC PHY driver");
+ MODULE_LICENSE("GPL");
