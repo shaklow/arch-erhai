@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（`OPD2413`，代号 `erhai`）的 Arch Linux ARM 项目。当前以 UniXNU 为引导，支持 Arch、Android 和 macOS 的三系统方案，实机验收仍在进行。Arch 提供最小根文件系统和可选的 Denial 桌面，使用 Arch Linux ARM 的官方 Mesa。 [UniXNU 测试分支](https://github.com/shaklow/arch-erhai/tree/arch-erhai-unixnu) · [English development notes](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md)
+面向一加平板 2 Pro 国行版（`OPD2413`，代号 `erhai`）的 Arch Linux ARM 项目。当前以 UniXNU 为引导，支持 Arch、Android 和 macOS 的三系统方案，实机验收仍在进行。默认桌面使用 Denial Mobile 官方软件源、Phonewave 服务及其 Mesa。保留最小 Arch 镜像。旧 SDDM 系统请备份后全新安装。 [UniXNU 测试分支](https://github.com/shaklow/arch-erhai/tree/arch-erhai-unixnu) · [English development notes](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md)
 
 ## 安装和验证状态
 
@@ -17,7 +17,7 @@ Arch 内核源码已迁移到 Denial Mobile 的 `linux-perpetua`，首个候选�
 
 ## 跟踪上游
 
-GitHub Actions 每天分别检查 Denial 的内核分支和 Ubuntu Erhai 的固件发布。候选更新通过 ARM64 编译和 UniXNU 打包检查后提交 PR，等待审核。 [跟踪工作流](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml)
+桌面和设备服务通过官方签名源随 `pacman -Syu` 更新。国行适配集中在 `erhai-overrides`。GitHub Actions 每天分别检查 Denial 的内核分支和 Ubuntu Erhai 的固件发布。候选更新通过 ARM64 编译和 UniXNU 打包检查后提交 PR，等待审核。 [跟踪工作流](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml)
 
 ## 上游项目和历史资料
 

@@ -98,8 +98,13 @@ jobs:
               "packages": sorted(packages),
           }))
           PY
+          target=(--target "$revision")
+          if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>/dev/null); then
+            test "$(jq -er '.object.sha' <<< "$ref")" = "$revision"
+            target=(--verify-tag)
+          fi
           gh release create "$tag" packages.zip --repo "$GITHUB_REPOSITORY" \
-            --target "$revision" --prerelease --latest=false \
+            "${target[@]}" --prerelease --latest=false \
             --title "Arch Erhai UniXNU $group packages (run $BUILD_RUN)" --notes-file manifest.json
 
       - name: Trigger the software repository signer
