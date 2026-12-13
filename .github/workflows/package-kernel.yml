@@ -156,6 +156,12 @@ jobs:
           test "${#packages[@]}" -eq 4
           for package in "${packages[@]}"; do
             tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'
+            # Actions forbids colons in paths. Keep the pacman epoch inside the package.
+            if [[ $package == *:* ]]; then
+              target=${package/:/_epoch_}
+              test ! -e "$target"
+              mv -- "$package" "$target"
+            fi
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
