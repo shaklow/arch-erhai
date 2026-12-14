@@ -1,6 +1,6 @@
 pkgname=erhai-boot
 pkgver=0.1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Versioned boot deployment and kernel fallback for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/shaklow/arch-erhai'
@@ -10,7 +10,7 @@ depends=('python' 'mkinitcpio' 'systemd' 'systemd-ukify' 'util-linux')
 optdepends=('erhai-firmware-local: OPD2413 firmware for on-device boot generation')
 source=(
   'erhai-boot' '50-erhai-retain-kernels.hook' '95-erhai-install-uki.hook'
-  'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'LICENSE'
+  'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'unixnu-linux.toml' 'LICENSE'
 )
 sha256sums=(
   '83e3bbb92522f7012f5d5e290dd8aea7b92122f6cf83ed8ee7e3f4261ab25d74'
@@ -22,6 +22,7 @@ sha256sums=(
   '666ac337b056e4028f9cac844b9f66be8f76172805a311e5e954a5d3d5a2741d'
   'df307679b31280499bf92c195eb273151ec2981aca196f350f9d7004a631b492'
   'c9946376b2a971268c03990e51156175e2bebc223399f32fa1fc446ef93f15bc'
+  '977131448139155d933a3ccdd61c52ad26473157bf3d05b95af275f8b4574540'
   'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010'
 )
 
@@ -30,6 +31,6 @@ package() {
   install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" "$srcdir/"*.hook
   install -Dm755 -t "$pkgdir/usr/lib/erhai/uki" "$srcdir/"*.sh
   install -Dm644 -t "$pkgdir/usr/lib/erhai/uki" "$srcdir/mkinitcpio.conf" "$srcdir/os-release"
-  install -Dm644 -t "$pkgdir/usr/share/erhai" "$srcdir/unixnu.toml" "$srcdir/unixnu-dual.toml"
+  install -Dm644 -t "$pkgdir/usr/share/erhai" "$srcdir/unixnu.toml" "$srcdir/unixnu-dual.toml" "$srcdir/unixnu-linux.toml"
   install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

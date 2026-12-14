@@ -154,6 +154,17 @@ jobs:
               exit 1
             fi
             grep -F "is not installed" "$work/build/boot-switch-reject.log"
+            printf "\\000\\000\\000\\010" > "$root$BOOT_SWITCH_DT_DIR/chosen/erhai,installed-os"
+            single=/usr/share/erhai/unixnu-linux.toml
+            grep -Fxq "timeout = 0" "$root$single"
+            chroot "$root" /usr/bin/boot-switch list --config "$single" > "$work/build/linux.log"
+            grep -Fxq "* linux" "$work/build/linux.log"
+            if grep -Eqi "android|macos" "$work/build/linux.log"; then exit 1; fi
+            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/linux-reject.log" 2>&1; then
+              echo "boot-switch accepted an absent Android target"
+              exit 1
+            fi
+            grep -F "is not installed" "$work/build/linux-reject.log"
             chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" |
               grep -Fxq "mailbox=03fc000000000000"
           ' bash "$bootstrap" "$PWD"
