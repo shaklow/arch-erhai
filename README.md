@@ -34,11 +34,12 @@ export ARCH_ERHAI="$PWD"
 
 ## 构建与验证
 
-`7.3.7-perpetua-erhai-1` 已通过 [ARM64 原生编译](https://github.com/shaklow/arch-erhai/actions/runs/49087368827/job/150995906402) 和 [UniXNU 打包检查](https://github.com/shaklow/arch-erhai/actions/runs/49187442631)。[离线测试](https://github.com/shaklow/arch-erhai/actions/runs/49192437324) 覆盖单、双系统模拟引导、三系统安装器的更新与恢复流程、分区规划及 ext4 扩容。平板上的启动、硬件功能和数据保留仍需按[实机验收清单](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/hardware-matrix.md)验证。
+`7.3.7-perpetua-erhai-2` 已通过 [ARM64 原生编译](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151434267269) 和 [UniXNU 打包检查](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151439966939)。[离线测试](https://github.com/shaklow/arch-erhai/actions/runs/49192437324) 覆盖单、双系统模拟引导、三系统安装器的更新与恢复流程、分区规划及 ext4 扩容。平板上的启动、硬件功能和数据保留仍需按[实机验收清单](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/hardware-matrix.md)验证。
 
 | 项目 | 获取与说明 |
 | --- | --- |
 | 内核、头文件、启动工具和国行适配包 | [签名 ARM64 软件源](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [内核适配说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/perpetua.md) |
+| 可选 Iris 视频加速 | [VA-API 驱动、GStreamer 播放与硬编码检查](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/video.md#optional-iris-va-support) |
 | Phonewave 桌面根文件系统 | [构建记录与下载](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/desktop.md#verified-arm64-artifacts) |
 | 最小根文件系统 | [构建说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md#build-the-minimal-root-filesystem) |
 | OPD2413 本地固件 | [从 Ubuntu Erhai v1.0.2 构建私有包](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/package-migration.md#current-phonewave-packages) |

@@ -4,6 +4,8 @@ on:
   workflow_run:
     workflows:
       - Build the shared Erhai kernel for UniXNU
+      # GitHub still registers build-kernel.yml under its original name.
+      - Build Ubuntu Erhai candidate kernel
       - Package and verify Arch for UniXNU
       - Package the verified Erhai kernel
       - Build Arch Linux ARM minimal rootfs
