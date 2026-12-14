@@ -27,8 +27,8 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 - Follow [desktop checks](docs/desktop.md). Test --profile phonewave and inspect the resolved package manifest. Verify both upstream hooks preserve repository order and Android slot management stays disabled.
 - See [Perpetua checks](docs/perpetua.md) for the pinned source, patches and check-only command. Historical Ubuntu and Omarchy audits are archived.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
-- The previous Ubuntu artifacts cannot validate Perpetua. Run native ARM64 and UniXNU workflows when requested, then verify publication and both boot entries. The migration only passed source, Kconfig, DTB and host tests.
-- Verify the local Omarchy boot patch and compressed ESP with `python3 scripts/verify-boot-reference.py BOOTPATCH ESP`. It uses `mtools` and checks the locked inputs and ARM64 EFI binaries before the [first-boot and recovery sequence](docs/hardware-matrix.md#first-boot-and-recovery-sequence).
+- The previous Ubuntu artifacts cannot validate Perpetua. Run native ARM64 and UniXNU workflows when requested, then verify publication and both boot entries. Perpetua passed [native compilation and package checks](docs/perpetua.md). Hardware acceptance is pending.
+- For historical boot comparisons only, verify the local Omarchy boot patch and compressed ESP with `python3 scripts/verify-boot-reference.py BOOTPATCH ESP`. It uses `mtools` and checks the locked inputs and ARM64 EFI binaries independently of the [UniXNU acceptance sequence](docs/hardware-matrix.md#first-boot-and-recovery-sequence).
 - The [ARM64 Mesa run](https://github.com/shaklow/arch-erhai/actions/runs/46402172365) built and installed the four `1:26.3.1-3.1` test packages together. It verified surfaceless EGL, Freedreno ICD loading and llvmpipe enumeration. Extract the artifact's tar and verify `SHA256SUMS` before using the package set.
 - The [ARM64 A8xx candidate run](https://github.com/shaklow/arch-erhai/actions/runs/46408989021) passed 37 focused NIR tests and built and installed the four `1:26.3.1-3.2` packages. Build its recipe with `scripts/stage-mesa.sh --a8xx-runtime-unroll BUILD_DIR`. Compare on-device compute output and performance against `1:26.3.1-3.1`.
 - The ARM64 exact-width SSBO candidate `1:26.3.1-3.3` passed 42 focused NIR tests and the four-package pacman upgrade. Stage the recipe with `scripts/stage-mesa.sh --a8xx-typed-ssbo BUILD_DIR`. Extract the artifact's tar and check `SHA256SUMS` before using the packages. [ARM64 run](https://github.com/shaklow/arch-erhai/actions/runs/46416426562) · [Verified archive](https://github.com/shaklow/arch-erhai/actions/runs/46416426562/artifacts/15377958482)
@@ -38,7 +38,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 ## Handoff
 
 1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use local Ubuntu Erhai v1.0.2 firmware. Preserve a working fallback on upgrades.
-2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and PMIC SDAM2 access. Enable the Linux boot health service after the manual mailbox test succeeds.
+2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and PMIC SDAM2 access. Phonewave lacks display-manager.service. Clear attempts manually after verified Arch login. Only test erhai-boot-healthy.service with a compatible display manager.
 3. Verify first-user login, Denial Mesa, battery, auto-pairing, +x rotation, pen, local firmware, and three-system acceptance. Record hardware results separately.
 
 ## Analog audio handoff
@@ -47,6 +47,6 @@ Pair the OPD2413 kernel with erhai-overrides and alsa-ucm-phonewave. Keep the Pa
 
 ## Phonewave validation
 
-- Run `python3 -m unittest discover -s tests`. All 26 tests passed during migration, including the mocked slot-selection tests.
+- Run `python3 -m unittest discover -s tests`. The [unified-root run](https://github.com/shaklow/arch-erhai/actions/runs/49190225622) also exercises the patched upstream installer and offline ext4 growth.
 - See [desktop validation](docs/desktop.md#verified-arm64-artifacts) for the exact native commands and artifact. First attempt failed on /dev/fd after pacstrap. Re-mounting proc and dev for setup fixed it. Preserve the target's service masks before archiving.
 - If publication receives HTTP 403 on a historical workflow revision, verify the artifact SHA and the exact source run, use a lightweight input tag on that commit, and dispatch publish-unixnu.yml with that run ID. The workflow checks the existing tag before release. [Successful publication](https://github.com/shaklow/arch-erhai/actions/runs/49077049993).

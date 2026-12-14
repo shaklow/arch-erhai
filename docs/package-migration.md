@@ -2,7 +2,18 @@
 
 > For the current [Phonewave profile](desktop.md), use the first-user wizard, Denial Mesa, official steinerd and erhai-overrides. SDDM, private sensor packages, GNOME, stock Arch Mesa and Ubuntu UCM refer to earlier profiles. Upstream currently disables system sleep.
 
-Build the device PKGBUILDs as an unprivileged user on Arch with `scripts/build-packages.sh dist/packages`. Pass individual recipe names to build a subset. Enable device services only in a provisioned Erhai test system.
+## Current Phonewave packages
+
+Follow [Phonewave setup](desktop.md) and [Arch root preparation](unixnu.md#准备-arch-根文件系统). Use the signed kernel, boot tools and erhai-overrides. Build only the local firmware as an unprivileged Arch user from the pinned Ubuntu v1.0.2 checkout. Keep the output private.
+
+```bash
+ERHAI_FIRMWARE_PACKAGING=/absolute/path/to/ubuntu-v1.0.2/packaging \
+  scripts/build-packages.sh dist/local-packages erhai-firmware-local
+```
+
+## Historical migration inventory
+
+The priorities below describe porting work across earlier profiles. Installing the entire inventory would mix incompatible desktop, firmware and device services. Pass individual recipe names to build a subset. Enable device services only in a provisioned Erhai test system.
 
 This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0/packaging) and Omarchy 4.5.0's packaged file list. Each port should keep a separate PKGBUILD and license notices. For scripts, check the interpreter, absolute paths, dependencies and unit ordering before running them. Arch systemd and udev vendor files belong under `/usr/lib`.
 
@@ -25,7 +36,9 @@ This inventory comes from Ubuntu `v0.7.0`'s [source packaging tree](https://gith
 
 Translate Debian dependencies to pacman names and versions. Use standard systemd and tmpfiles/sysusers mechanisms where possible. Trace `preinst`, `postinst`, `prerm` and `postrm` before reproducing lifecycle behavior. Keep state files and per-user Denial preferences outside package-owned paths.
 
-## Sensor setup
+## Legacy sensor setup
+
+Only for the archived SDDM profile. Phonewave uses [upstream hexagonrpcd and steinerd](desktop.md#board-integration-and-acceptance).
 
 Build the open-source stack along with the other device packages. To build the local ROM configuration package, supply the `packaging/sensors` directory of the locked Ubuntu `v0.7.0` checkout. The recipe verifies the size and SHA-256 of all 157 files before including them in the package.
 
@@ -54,7 +67,11 @@ For the previous path, move `/etc/erhai/steinerd-top` out of the way and keep `/
 
 ## USB-C analog audio
 
-Install `erhai-audio 0.7.0-2` alongside the [headset kernel and DTB](perpetua.md). The device package is separate from the desktop rootfs. The topology is firmware loaded when the sound card starts. Select the new boot entry with matching modules before testing. The UCM profile uses the stock routes when the DT endpoint or the new mixer is missing.
+On Phonewave use `alsa-ucm-phonewave`, the OnePlus-Pad3 topology and the card aliases in `erhai-overrides`. Use the [Perpetua kernel and matching DTB](perpetua.md). Start muted and verify the [headset checklist](hardware-matrix.md) at low volume. Keep the old `erhai-audio` package off this profile.
+
+### Legacy Ubuntu audio port
+
+For the previous Ubuntu-based profile only. Install `erhai-audio 0.7.0-2` alongside the [headset kernel and DTB](perpetua.md). The device package is separate from the desktop rootfs. The topology is firmware loaded when the sound card starts. Select the new boot entry with matching modules before testing. The UCM profile uses the stock routes when the DT endpoint or the new mixer is missing.
 
 The [Phonewave audio graph](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/devices/erhai/audio) and [UCM controls](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/services/audio/ucm/ucm2/Qualcomm/sm8750/OnePlus-Pad3) are adapted to the Ubuntu sound card. MM1 stays on the speakers, MM2 remains reserved for DisplayPort, MM3 switches between the built-in microphones and the AMIC2 headset microphone on both channels. MM4 drives the analog headphone output at 48 kHz with the DSP gain capped at unity. The original speaker disable flag still applies. Digital USB headsets with a DAC use the USB audio driver independently.
 

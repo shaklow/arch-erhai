@@ -4,6 +4,7 @@
 
 | Input | Role and evidence |
 | --- | --- |
+| [UniXNU v0.9.1](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/aa23e8882080121b10217f15e56ccbdbbdb60450) | The single and dual installers use a clean checkout. Triple boot requires [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
 | [denialwm/linux-perpetua](https://github.com/denialwm/linux-perpetua) | Active kernel. See [board differences](perpetua.md). |
 | [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Previous kernel, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
 | [Ubuntu Erhai v1.0.2 firmware manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/firmware-manifest.json) | Source for the 99 locally packaged firmware files, including the stock OPD2413 Bluetooth pair. |
@@ -12,10 +13,13 @@
 | [TheMojoMan/oneplus-erhai-omarchy 4.5.0](https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/tag/4.5.0) | Omarchy boot reference. The release ships the boot patch ZIP and installer, while the tagged tree contains Arch packages including kernel `7.3.4-5`. |
 | [TheMojoMan/oneplus-erhai-linux](https://github.com/TheMojoMan/oneplus-erhai-linux/tree/2ed689f10eecdd5f6c8b4247e113213e75f80053) | Source comparison tree on the 7.3.4 line. This branch snapshot was committed after the Omarchy 4.5.0 package build. The package's exact source SHA has yet to be established. |
 | [Murkiness4095/arch-sheng](https://github.com/Murkiness4095/arch-sheng/tree/ef04aa7f809a0716d28b2d9a819dba40cd61fb29) | Reference for native aarch64 pacstrap, package layout and release signing. Its U-Boot configuration, boot hooks and greetd profile are Sheng-specific. |
-| [Denial v0.7.0](https://github.com/denialwm/denial/tree/v0.7.0) | ARM64 profile reference. The upstream package includes the Wayland session. The paired Flutter engine ABI is `3.47.5.denial4`. |
-| [Phonewave `80488fe`](https://github.com/denialwm/phonewave/tree/80488fed16ef80c2052df0d89a530c2c4bdcc8bb/services/sensors/steinerd) | Source of `erhai-steinerd`. The OPD2413 and OPD2415 ODM sensor lists and nine named JSON files have matching Git blob hashes. Only the client and its first-test display axis are carried over. Supply OPD2413 ROM and per-unit calibration locally. |
-| [SDDM v0.21.0](https://github.com/sddm/sddm/tree/v0.21.0) | SDDM session and greeter reference. Confirm the actual package in the Arch Linux ARM transaction before testing login. |
+| [Phonewave `7fc169f`](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/image) | Current [desktop source](../packages/erhai-overrides/PKGBUILD). Builds use upstream package lists, signed repositories and the first-user wizard. |
+| [Denial v0.7.0](https://github.com/denialwm/denial/tree/v0.7.0) | Historical ARM64 profile reference. The upstream package includes the Wayland session. The paired Flutter engine ABI is `3.47.5.denial4`. |
+| [Phonewave `80488fe`](https://github.com/denialwm/phonewave/tree/80488fed16ef80c2052df0d89a530c2c4bdcc8bb/services/sensors/steinerd) | Historical source of the standalone `erhai-steinerd` package. The OPD2413 and OPD2415 ODM sensor lists and nine named JSON files have matching Git blob hashes. Only the client and its first-test display axis are carried over. Supply OPD2413 ROM and per-unit calibration locally. |
+| [SDDM v0.21.0](https://github.com/sddm/sddm/tree/v0.21.0) | Archived greeter reference. Phonewave uses denial.service. |
 | [Arch Linux ARM keyring](https://github.com/archlinuxarm/archlinuxarm-keyring/tree/91e6b11698f8df66042d56aaa56fbe9c9263847d) | The signed bootstrap was verified against the recorded build-system key fingerprint. |
+
+## Historical boot and desktop comparisons
 
 The author's Ubuntu installer release dated October 19 and Omarchy 4.5.0 contain byte-identical `ERHAI_UEFI.fd` and `Mu-erhai.img` payloads. The Android v4 image embeds the FD at offset 112 in the inflated kernel and follows the gzip member with a DTB. The gzip timestamp is June 1, 2026. The decompressed firmware contains the Project Silicium, `erhai` and `Pad 3` strings. `scripts/verify-boot-reference.py` verifies the relationship between the boot image and the locked standalone FD. [Ubuntu installer release](https://github.com/TheMojoMan/oneplus-erhai-ubuntu/releases/tag/installer-20261018) · [Omarchy 4.5.0 release](https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/tag/4.5.0)
 

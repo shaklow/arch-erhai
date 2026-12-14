@@ -16,19 +16,21 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 | Device identity | Record OPD2413 model, RAM variant, ColorOS build, panel and touch family and UFS layout. Identify stock recovery and backups before requesting authority for device changes. |
 | Stage 0 and UniXNU v0.9.1 | Verify the three cold-boot paths, Ext4Dxe reads, live DTB and ABL display handoff. Check touch, keyboard and language selection in the graphical picker, the installed-system bitmap, manual Arch fallback and Linux/macOS warm switching through PMIC SDAM2. |
 | Perpetua migration | Use `7.3.7-perpetua-erhai-1` with its matching DTB and modules. Require TTY login, root on the chosen UFS PARTUUID, network, three cold boots and three warm boots. |
-| Storage and networking | Use an ordinary dedicated file on the Linux filesystem for fio and check UFS errors after load and resume. Verify Wi-Fi join, stable addressing and reconnection, Bluetooth and SSH. |
+| Storage and networking | Run fio on a dedicated test file on the Linux filesystem. Check UFS errors, Wi-Fi, Bluetooth and networking after load and resume. Phonewave masks SSH by default. |
 | Display and input | Start at 120 Hz. Verify internal/USB-C displays, touch mapping in each orientation, pen pressure, keyboard F-keys and hotplug, and cover input gating. |
 | Charging candidate | Follow [Ubuntu and PLC checks](charging.md). Verify QBG identity, idle and loaded pack current, thermal hold, USB mux release and recovery on each adapter. Pending. |
 | Charging policy | [Commands](desktop.md#charging-on-opd2413). Compare idle and loaded net battery current, temperature and SOC for Standard, pause, PLC and auto. Verify unplug, replug, cold boot, threshold, low-battery override and both resets. |
 | Suspend and charge | Record `s2idle` state and wake sources, 30 manual and 30 lid cycles, 100 DPMS cycles, timed idle suspend, unattended battery drain and resume after CPU/GPU/storage load. Include USB data, fast charge and external-display cases. |
 | Audio and sensors | Verify speaker, microphone, Bluetooth and USB/DP audio, and record stock speaker protection limitations. Verify all orientations, ambient light, and stopping and restarting sensor streams over sleep. |
 | USB-C analog headset | [Setup](package-migration.md#usb-c-analog-audio). Check both orientations, boot with headset attached, TRS and CTIA TRRS, stereo separation, headset recording, speaker mute and internal mic recovery, buttons and impedance readings. Repeat insertion and removal during sleep, then test USB, charge, DP and digital audio. Record jack events and PM logs. |
-| Adreno compute | Compare Mesa `3.1`, `3.2` and `3.3` on the same kernel. Check aligned and unaligned storage-buffer addresses, descriptor arrays and dynamic offsets, exact `vec3` results and robustness2. Record GPU errors and compare output before measuring performance. |
-| Denial sensors | Confirm the axis with `steinerctl raw accel 25` and check that Denial rotates the internal panel. Tap each corner and draw with the pen in all four orientations. Check rotation lock, screen off/on and sleep/resume. Enable Denial's automatic brightness and verify the panel responds to ambient light. Record whether `steinerd` releases and reclaims sensor streams while the FastRPC file server stays up. [Setup and rollback](package-migration.md#denial-sensor-backend) |
-| Desktop | Use the [Denial desktop image](desktop.md) with stock Mesa first. Verify SDDM touch and on-screen password entry, Denial Wayland login, logout back to the greeter, lock and unlock, suspend and resume, and usable scale and touch mapping. Record the DRM connector and mode before setting display defaults. Check Fcitx5 input in Wayland and Xwayland applications. |
-| Update and recovery | Verify the four boot files and matching modules. Check that the v0.9.1 incremental update preserves the existing Arch menu and user data on a compatible v0.6.x installation. Check ColorOS OTA recovery and Arch kernel fallback when a later kernel is available. |
+| Adreno compute | Establish a baseline on mesa-denial. Compare the [archived Mesa experiments](mesa-audit.md) only in a separate test environment. Check alignment, dynamic offsets, vec3 and robustness2 before comparing performance. |
+| Denial sensors | Follow [Phonewave integration](desktop.md#board-integration-and-acceptance). Check hexagonrpcd and steinerd, rotation lock, auto-brightness, touch and pen at each corner across four orientations. Repeat after screen off and resume. |
+| Desktop | Verify [Phonewave](desktop.md) first-user setup and denial.service, Wayland login, touch input, locking, unlock and resume. Record scaling, DRM connector and mode. |
+| Update and recovery | Verify the four boot files and matching modules. On triple boot test [patched macOS updates](unixnu.md#增量升级-macos-和-unixnu) on both supported partition layouts. Check fallback after installing a second kernel. Avoid ColorOS OTA and relocking with modified boot partitions. |
 
 ## Read-only collection
+
+The optional legacy planner examines existing partitions. Use the chosen UniXNU installer to generate the new partition plan and PARTUUID.
 
 Save `installer/erhai-plan probe` as JSON when ADB is available. Run `installer/erhai-plan doctor` on that file. The `plan` subcommand takes the root and ESP PARTUUIDs of existing test partitions and reports the proposed selection. Supply the recorded `sfdisk --json` output with `--layout` to confirm each selected PARTUUID, GPT type and byte geometry. Repeat `--layout` when the root and ESP are on different UFS LUNs. UEFI visibility and the filesystems still require device checks.
 
@@ -38,14 +40,14 @@ From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURC
 
 ## First boot and recovery sequence
 
-1. Record the exact device and Android build, current Android slot, readable partition map, and the stock boot files for the slot under test. Verify the archive below. Keep the matching stock images and a copy of the partition map available from a separate machine.
-2. At the authorized device session, follow [UniXNU provisioning](unixnu.md), confirm the new root PARTUUID and bootloader recovery access, then verify the Android and macOS entries before Arch.
-3. Boot the shared v1.0.2 kernel and record UEFI logs, DTB and ABL display handoff, and display state. Verify stock Bluetooth firmware selection, USB-C operation in both orientations, and pen charging.
-4. Record `sudo boot-switch dump` and `sudo boot-switch boot-stage` from Arch. Exercise `boot-switch` from Arch and macOS, then verify the graphical boot health service clears the counters. With a future kernel revision, verify both menu entries after a live pacman update and exercise [`erhai-boot rollback`](unixnu.md#更新内核与回退).
+1. Record the device, ColorOS build, active slot and original GPT. Back up personal data separately. Retain the installer’s own work directory, private bundle and original boot images off-device.
+2. Follow the selected [Arch only](unixnu-linux.md), [Android + Arch](unixnu-dual.md) or [triple-boot](unixnu.md) procedure. Verify fastboot recovery access and the new root PARTUUID. Test only the OS entries in that layout.
+3. Boot the matching Perpetua kernel and record UEFI logs, DTB and ABL display handoff. Verify local Ubuntu Erhai v1.0.2 firmware, Bluetooth, both USB-C orientations and pen charging.
+4. Record `sudo boot-switch list`, `sudo boot-switch dump` and `sudo boot-switch boot-stage`. After a successful Arch login and root verification, run `sudo boot-switch clear-attempts` and confirm a zero mailbox with `sudo boot-switch dump`. Phonewave lacks the display-manager.service required by erhai-boot-healthy.service. Follow the trial and commit gates in the chosen guide. After an upgrade test both kernel slots and [rollback](unixnu.md#更新内核与回退).
 
 ## Offline backup files
 
-The installer can archive existing local copies of `boot_a.img`, `init_boot_a.img` and `vendor_boot_a.img`, or their slot B equivalents, with the saved JSON partition table. Supply observations for the same device and Android build.
+The optional `erhai-plan` archive below is for offline inspection only. UniXNU restore requires its own backup directory and installation records. Current single and dual installers require active slot A. Use observations and original images from the same tablet and build.
 
 ```sh
 installer/erhai-plan backup observations.json --slot a --images ./stock-images \

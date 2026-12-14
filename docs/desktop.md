@@ -8,6 +8,8 @@ Use a fresh rootfs. The previous SDDM image has different audio, FastRPC, sensor
 
 For later builds select a successful [desktop workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-desktop.yml?query=branch%3Aarch-erhai-unixnu) that produced `arch-erhai-phonewave-aarch64`. Extract the archive and run `sha256sum -c arch-erhai-phonewave-aarch64.sha256`. Check the included package manifest. The compressed root filesystem still needs the matching Perpetua kernel, UniXNU boot tools and local OPD2413 firmware. Follow [provisioning](unixnu.md). Desktop verification covers userspace and a file-backed test image only.
 
+The 12 GiB image below is a build check. For installation, use the [60 GiB base image](unixnu.md#准备-arch-根文件系统) and the PARTUUID from your chosen installer.
+
 See [Iris video decoding](video.md) for the Phonewave player packages, browser checks and frame comparison.
 
 ## Build
@@ -25,14 +27,14 @@ sudo scripts/build-image.sh dist/arch-erhai-phonewave-aarch64.tar.zst dist/test.
 
 ## Rolling updates
 
-Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools and erhai-overrides. Upstream maintains phonewave-system, phonewave-image, the session, Mesa, Bluetooth, audio routing, scheduling and applications. Run `sudo pacman -Syu` after provisioning. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The local firmware stays private. There is no per-package phone mirror.
+Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools and erhai-overrides. Upstream maintains phonewave-system, phonewave-image, the session, Mesa, Bluetooth, audio routing, scheduling and applications. Install the [kernel selector packages](unixnu.md#更新内核与回退) after provisioning so `sudo pacman -Syu` can pull new release-specific kernels. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The local firmware stays private. There is no per-package phone mirror.
 
 ## Board integration and acceptance
 
 - Keep /usr/lib/modules on ext4. Mask slot-success, flashed and tail package installers, and duplicate RTC correction. NoExtract omits the Android slot writer. The first user is created through denial.service. SSH stays masked. Upstream disables sleep and uses lid close to lock. The [s2idle test profiles](#erhai-suspend) require explicit activation and hardware validation.
 - Use the official OnePlus-Pad3 topology and alsa-ucm-phonewave via aliases for the OPD2413 card name. Test speakers at low volume, microphones, USB-C headphones and DP. Avoid installing legacy erhai-audio.
 - The official hexagonrpcd helper reads Android super and persist for sensor data. On EFI it uses the reported Android slot, falling back to _a if unspecified, and tries the other slot if necessary. When both slots contain valid data, set /etc/erhai/android-slot to the known Android slot (_a or _b) before use. Check the sensor journal on-device. No stock files enter the image. The steinerd service sees the upstream +x hint for the running kernel. Check rotation, touch and pen together.
-- The official accessory-pair daemon may pair docked Bluetooth hardware automatically. Check keyboard, stylus, battery statistics, charging and idle temperature. Confirm Android and macOS still boot and the SDAM2 mailbox is unchanged by Phonewave.
+- The official accessory-pair daemon may pair docked Bluetooth hardware automatically. Check keyboard, stylus, battery statistics, charging and idle temperature. Confirm all installed systems still boot. Phonewave starts denial.service without display-manager.service. After verifying the Arch login and root partition, run `sudo boot-switch clear-attempts` and verify the zero mailbox with `sudo boot-switch dump`.
 
 ## Charging on OPD2413
 
