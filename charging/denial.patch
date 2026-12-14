@@ -21,7 +21,7 @@ index 1395413..f1bae3e 100644
  obj-$(CONFIG_BATTERY_BARBET)	+= barbet_battery.o
 +obj-$(CONFIG_OPLUS_UFCS_CLASS) += ufcs/
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
-index c46cc60..7a8072e 100644
+index c46cc60..1d46038 100644
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
 @@ -14,6 +14,7 @@
@@ -32,15 +32,16 @@ index c46cc60..7a8072e 100644
  #include <linux/property.h>
  #include <linux/reboot.h>
  #include <linux/soc/qcom/pdr.h>
-@@ -389,6 +390,7 @@ struct qcom_battmgr_oplus {
+@@ -389,6 +390,8 @@ struct qcom_battmgr_oplus {
  	bool src_probed;
  	bool reattaching;
  	bool input_suspended;
 +	u32 ufcs_cap;
++	bool ufcs_abort;
  	u32 value;
  	/* The host's charge voltage limit in mV, 0 for the firmware's own. */
  	u32 voltage_mv;
-@@ -2013,6 +2015,8 @@ static int qcom_battmgr_oplus_set_charging(struct qcom_battmgr *battmgr)
+@@ -2013,6 +2016,8 @@ static int qcom_battmgr_oplus_set_charging(struct qcom_battmgr *battmgr)
   */
  static int qcom_battmgr_oplus_set_input_limit(struct qcom_battmgr *battmgr, u32 limit_ua)
  {
@@ -49,7 +50,7 @@ index c46cc60..7a8072e 100644
  	if (battmgr->variant == OPLUS_BATTMGR_SM8750)
  		return qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_SET,
  						     USB_INPUT_CURR_LIMIT, limit_ua);
-@@ -2332,6 +2336,56 @@ static const struct power_supply_desc oplus_sm8750_gauge_usb_psy_desc = {
+@@ -2332,6 +2337,62 @@ static const struct power_supply_desc oplus_sm8750_gauge_usb_psy_desc = {
  		     BIT(POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID),
  };
  
@@ -79,18 +80,24 @@ index c46cc60..7a8072e 100644
 +		return b->oplus.input_suspended ? 0 :
 +			qcom_battmgr_oplus_set_input_limit(b, ERHAI_PROBE_UA);
 +	}
-+	if ((action == ERHAI_CLAIM) == !!b->oplus.ufcs_cap ||
++	if (action == ERHAI_CLAIM && !b->oplus.ufcs_cap)
++		WRITE_ONCE(b->oplus.ufcs_abort, false);
++	if (READ_ONCE(b->oplus.ufcs_abort) ||
++	    (action == ERHAI_CLAIM) == !!b->oplus.ufcs_cap ||
 +	    !b->service_up || b->oplus.input_suspended || b->oplus.otg_state ||
 +	    b->oplus.reattaching || b->charge_limit.state || !b->oplus.charging ||
 +	    b->oplus.behaviour != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO ||
 +	    qcom_battmgr_oplus_charge_held(b))
 +		return -EBUSY;
 +	ret = qcom_battmgr_oplus_charger_type(b, &type);
-+	if (ret || qcom_battmgr_oplus_usb_type(type) != POWER_SUPPLY_USB_TYPE_DCP)
++	/* Firmware HVDCP codes also map to DCP for display. Exclude them. */
++	if (ret || type != POWER_SUPPLY_USB_TYPE_DCP)
 +		return ret ?: -ENOLINK;
 +	ret = qcom_battmgr_oplus_vbus_collapsed(b, &collapsed);
 +	if (ret || collapsed)
 +		return ret ?: -EAGAIN;
++	if (READ_ONCE(b->oplus.ufcs_abort) || READ_ONCE(b->oplus.otg_state))
++		return -EAGAIN;
 +	if (action == ERHAI_CHECK)
 +		return 0;
 +	if (action == ERHAI_LOAD)
@@ -106,7 +113,16 @@ index c46cc60..7a8072e 100644
  static const u8 sm8350_wls_prop_map[] = {
  	[POWER_SUPPLY_PROP_ONLINE] = WLS_ONLINE,
  	[POWER_SUPPLY_PROP_VOLTAGE_NOW] = WLS_VOLT_NOW,
-@@ -3500,6 +3554,8 @@ static void qcom_battmgr_oplus_otg_worker(struct work_struct *work)
+@@ -2489,6 +2550,8 @@ static void qcom_battmgr_notification(struct qcom_battmgr *battmgr,
+ 				schedule_work(&battmgr->oplus_cid_work);
+ 			return;
+ 		case NOTIF_OPLUS_UFCS_DISABLE_MOS:
++			WRITE_ONCE(battmgr->oplus.ufcs_abort, true);
++			power_supply_changed(battmgr->usb_psy);
+ 			return;
+ 		}
+ 	}
+@@ -3500,6 +3563,8 @@ static void qcom_battmgr_oplus_otg_worker(struct work_struct *work)
  	}
  
  	mutex_lock(&battmgr->lock);
@@ -115,7 +131,7 @@ index c46cc60..7a8072e 100644
  	if (battmgr->oplus.otg_state) {
  		ret = qcom_battmgr_request_property(battmgr, set_op, boost_prop, 2000);
  		if (ret)
-@@ -3634,7 +3690,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
+@@ -3634,7 +3699,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
  
  	mutex_lock(&battmgr->lock);
  	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET, USB_VOLT_NOW, 0);
@@ -124,7 +140,7 @@ index c46cc60..7a8072e 100644
  		goto out;
  	/* A repeated plug event finds the contract already raised. */
  	raised = battmgr->usb.voltage_now >= OPLUS_PD_9V_MIN_UV;
-@@ -3645,7 +3701,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
+@@ -3645,7 +3710,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
  		mutex_unlock(&battmgr->lock);
  		msleep(100);
  		mutex_lock(&battmgr->lock);
@@ -133,7 +149,7 @@ index c46cc60..7a8072e 100644
  			goto out;
  		if (qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
  						  USB_VOLT_NOW, 0))
-@@ -3749,7 +3805,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
+@@ -3749,7 +3814,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
  	for (i = 0; i < ARRAY_SIZE(qcom_battmgr_oplus_input_steps_ma) &&
  		    (i == 0 || steps[i - 1] < limit_ma); i++) {
  		mutex_lock(&battmgr->lock);
@@ -142,7 +158,7 @@ index c46cc60..7a8072e 100644
  			goto out;
  		ret = qcom_battmgr_oplus_set_input_limit(battmgr,
  							 min(steps[i], limit_ma) * 1000);
-@@ -3776,7 +3832,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
+@@ -3776,7 +3841,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
  		return 0;
  
  	mutex_lock(&battmgr->lock);
@@ -151,6 +167,14 @@ index c46cc60..7a8072e 100644
  		ret = qcom_battmgr_oplus_set_input_limit(battmgr, steps[i - 1] * 1000);
  out:
  	mutex_unlock(&battmgr->lock);
+@@ -3947,6 +4012,7 @@ static void qcom_battmgr_pdr_notify(void *priv, int state)
+ 		return;
+ 	}
+ 
++	WRITE_ONCE(battmgr->oplus.ufcs_abort, true);
+ 	battmgr->service_up = false;
+ 
+ 	/* A stopped firmware never answers: fail the waiter now. */
 diff --git a/drivers/power/supply/sc8547_charger.c b/drivers/power/supply/sc8547_charger.c
 index 9e1de8c..721ae27 100644
 --- a/drivers/power/supply/sc8547_charger.c
@@ -197,7 +221,7 @@ index 9e1de8c..721ae27 100644
  			       unsigned int mode)
  {
 diff --git a/drivers/power/supply/sc8547_svooc.c b/drivers/power/supply/sc8547_svooc.c
-index 1e4b08b..43af837 100644
+index 1e4b08b..9724fcd 100644
 --- a/drivers/power/supply/sc8547_svooc.c
 +++ b/drivers/power/supply/sc8547_svooc.c
 @@ -23,6 +23,8 @@
@@ -219,7 +243,16 @@ index 1e4b08b..43af837 100644
  	struct device *dev;
  	struct sc8547 *main;
  	struct sc8547 *second;
-@@ -1834,6 +1839,7 @@ static void svooc_done(struct sc8547_svooc *sv)
+@@ -1019,6 +1024,8 @@ static int svooc_receive(struct sc8547_svooc *sv, u8 rx, u8 flags)
+ 		return ret;
+ 	sv->last_rx = jiffies;
+ 	sv->frames++;
++	/* A later silent retry cannot supersede a SuperVOOC reply. */
++	sv->ufcs_tried = true;
+ 	ret = oplus_svooc_handle(&sv->proto, &req, get_random_u16(), &payload);
+ 	if (ret < 0)
+ 		return ret;
+@@ -1834,6 +1841,7 @@ static void svooc_done(struct sc8547_svooc *sv)
  	mutex_lock(&sv->lock);
  	retry_at = sv->stopped_at + msecs_to_jiffies(SVOOC_RETRY_MS);
  	if (!online) {
@@ -227,7 +260,7 @@ index 1e4b08b..43af837 100644
  		sv->state = SVOOC_IDLE;
  		sv->error = 0;
  		sv->retries = 0;
-@@ -1881,11 +1887,16 @@ static void svooc_done(struct sc8547_svooc *sv)
+@@ -1881,11 +1889,16 @@ static void svooc_done(struct sc8547_svooc *sv)
  		mod_delayed_work(system_highpri_wq, &sv->work, 0);
  }
  
@@ -244,7 +277,7 @@ index 1e4b08b..43af837 100644
  	mutex_lock(&sv->lock);
  	state = sv->state;
  	mutex_unlock(&sv->lock);
-@@ -1919,8 +1930,10 @@ static int svooc_supply_changed(struct notifier_block *nb, unsigned long event,
+@@ -1919,8 +1932,10 @@ static int svooc_supply_changed(struct notifier_block *nb, unsigned long event,
  	}
  	if (data != sv->usb || READ_ONCE(sv->stopping))
  		return NOTIFY_DONE;
@@ -256,7 +289,7 @@ index 1e4b08b..43af837 100644
  	if (READ_ONCE(sv->state) == SVOOC_IDLE || READ_ONCE(sv->state) == SVOOC_DONE)
  		mod_delayed_work(system_highpri_wq, &sv->work, 0);
  	return NOTIFY_OK;
-@@ -1989,6 +2002,8 @@ static int svooc_set_property(struct power_supply *psy,
+@@ -1989,6 +2004,8 @@ static int svooc_set_property(struct power_supply *psy,
  		return -EINVAL;
  	mutex_lock(&sv->lock);
  	sv->mode = val->intval;
@@ -265,7 +298,7 @@ index 1e4b08b..43af837 100644
  	if (sv->mode == POWER_SUPPLY_CHARGE_TYPE_FAST && sv->state == SVOOC_DONE &&
  	    !sv->error)
  		sv->state = SVOOC_IDLE;
-@@ -2022,6 +2037,8 @@ static int svooc_status_show(struct seq_file *s, void *data)
+@@ -2022,6 +2039,8 @@ static int svooc_status_show(struct seq_file *s, void *data)
  	const struct sc8547_sample *m = &sv->sample[0], *c = &sv->sample[1];
  
  	mutex_lock(&sv->lock);
@@ -274,7 +307,7 @@ index 1e4b08b..43af837 100644
  	seq_printf(s, "state %s error %d frames %u irqs %u rx %02x flags %02x model %02x\n",
  		   svooc_state_names[sv->state], sv->error, sv->frames, sv->irqs,
  		   sv->rx, sv->flags, sv->proto.model);
-@@ -2089,6 +2106,14 @@ static void svooc_halt(struct sc8547_svooc *sv, int error, const char *why)
+@@ -2089,6 +2108,14 @@ static void svooc_halt(struct sc8547_svooc *sv, int error, const char *why)
  {
  	WRITE_ONCE(sv->stopping, true);
  	cancel_delayed_work_sync(&sv->work);
@@ -289,7 +322,30 @@ index 1e4b08b..43af837 100644
  	mutex_lock(&sv->lock);
  	if (why)
  		sv->why = why;
-@@ -2443,6 +2468,9 @@ static int svooc_probe(struct auxiliary_device *adev,
+@@ -2357,6 +2384,22 @@ static void svooc_get_strategy(struct sc8547_svooc *sv)
+ 	sv->use_ffc = device_property_read_bool(dev, "oneplus,svooc-fast-full-charge");
+ }
+ 
++static ssize_t ufcs_session_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct sc8547_svooc *sv = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%s\n", !sv->ufcs ? "disabled" :
++			  READ_ONCE(sv->ufcs_live) ? "active" :
++			  READ_ONCE(sv->ufcs_owned) ? "transition" : "idle");
++}
++static DEVICE_ATTR_RO(ufcs_session);
++
++static struct attribute *erhai_attrs[] = {
++	&dev_attr_ufcs_session.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(erhai);
++
+ static int svooc_probe(struct auxiliary_device *adev,
+ 		       const struct auxiliary_device_id *id)
+ {
+@@ -2443,6 +2486,9 @@ static int svooc_probe(struct auxiliary_device *adev,
  	sv->psy = devm_power_supply_register(dev, &svooc_psy_desc, &cfg);
  	if (IS_ERR(sv->psy))
  		return dev_err_probe(dev, PTR_ERR(sv->psy), "Cannot register supply\n");
@@ -299,7 +355,17 @@ index 1e4b08b..43af837 100644
  	device_init_wakeup(dev, true);
  	sv->debugfs = debugfs_create_dir(dev_name(dev), NULL);
  	debugfs_create_file("status", 0444, sv->debugfs, sv, &svooc_status_fops);
-@@ -2496,6 +2524,11 @@ static int svooc_suspend(struct device *dev)
+@@ -2462,6 +2508,9 @@ static int svooc_probe(struct auxiliary_device *adev,
+ 	if (ret)
+ 		return ret;
+ 	dev_set_drvdata(dev, sv);
++	ret = devm_device_add_groups(dev, erhai_groups);
++	if (ret)
++		return ret;
+ 	mod_delayed_work(system_highpri_wq, &sv->work, 0);
+ 	return 0;
+ }
+@@ -2496,6 +2545,11 @@ static int svooc_suspend(struct device *dev)
  
  	sv->slept = state >= SVOOC_IDENTIFY && state < SVOOC_STOPPING;
  	svooc_halt(sv, -EAGAIN, "system sleep");
