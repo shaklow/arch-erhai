@@ -10,6 +10,12 @@ FRAME = '0, 0, 0, 1, 16, ' + 'a' * 32 + '\n'
 
 
 class VideoTest(unittest.TestCase):
+    def setUp(self):
+        # Simulated frame counts must not look like device evidence in CI.
+        output = patch('builtins.print')
+        output.start()
+        self.addCleanup(output.stop)
+
     def test_empty_or_bad_frames(self):
         for data in ('# metadata only', '0, broken'):
             with self.assertRaises(ValueError):

@@ -8,7 +8,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via 
 - [Android + Arch](docs/unixnu-dual.md) uses the experimental stock-only installer. It builds the boot components without a macOS system image. Arch is the default.
 - [Android + Arch + macOS](docs/unixnu.md) uses the [patched UniXNU installer](scripts/prepare-unixnu.sh) for both installation and macOS updates. macOS is the default.
 
-Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-1`. The kernel, matching DTB, initramfs and command line stay on ext4. Both boot entries initially use the same kernel. A distinct fallback becomes available after a kernel upgrade. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
+Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-2`. The kernel, matching DTB, initramfs and command line stay on ext4. Both boot entries initially use the same kernel. A distinct fallback becomes available after a kernel upgrade. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
 New installs share one ext4 partition across Arch, applications and home directories. The 60 GiB base image expands offline before flashing. Updates preserve existing split layouts. On unified triple-boot systems, use the patched installer for every macOS update. [Offline installation, upgrade and recovery checks](https://github.com/shaklow/arch-erhai/actions/runs/49190225622)
 
@@ -16,13 +16,13 @@ Hardware acceptance is pending. All three installation paths repartition storage
 
 Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Ubuntu charging and Denial PLC candidate](docs/charging.md) has a separate build and requires hardware validation.
 See [thermal and power checks](docs/power.md) for a read-only device inspection.
-See [Iris video decoding](docs/video.md) for FFmpeg, mpv, GStreamer and browser tests.
+Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-iris-va-support) adds GStreamer playback and H.264 and HEVC encoder checks.
 
 ## CI artifacts
 
 The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.
 
-Perpetua passed the [native ARM64 build](https://github.com/shaklow/arch-erhai/actions/runs/49087368827/job/150995906402) and [UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/49089702893). The [signed index](https://github.com/shaklow/my-arch-repo/actions/runs/49089889238) selects `1:7.3.7-1`. Physical boot and device validation are pending. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
+Perpetua passed the [native ARM64 build](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151434267269) and [UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151439966939). The [signed index](https://github.com/shaklow/my-arch-repo/actions/runs/49226922526) selects `1:7.3.7-2`. Physical boot and device validation are pending. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
 ### Historical Mesa experiments
 
