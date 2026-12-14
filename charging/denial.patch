@@ -1,0 +1,314 @@
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index c0c29cc..bac45b9 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -238,6 +238,8 @@ config OPLUS_SVOOC_KUNIT_TEST
+ 	help
+ 	  Unit tests for the SuperVOOC adapter protocol library.
+ 
++source "drivers/power/supply/ufcs/Kconfig"
++
+ config CHARGER_SC8547
+ 	tristate "Southchip SC8547A/SC8547D charge pump"
+ 	depends on I2C
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 1395413..f1bae3e 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -147,3 +147,4 @@ obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
+ obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
+ obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
+ obj-$(CONFIG_BATTERY_BARBET)	+= barbet_battery.o
++obj-$(CONFIG_OPLUS_UFCS_CLASS) += ufcs/
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index c46cc60..7a8072e 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -14,6 +14,7 @@
+ #include <linux/of.h>
+ #include <linux/of_device.h>
+ #include <linux/power_supply.h>
++#include "erhai_ufcs.h"
+ #include <linux/property.h>
+ #include <linux/reboot.h>
+ #include <linux/soc/qcom/pdr.h>
+@@ -389,6 +390,7 @@ struct qcom_battmgr_oplus {
+ 	bool src_probed;
+ 	bool reattaching;
+ 	bool input_suspended;
++	u32 ufcs_cap;
+ 	u32 value;
+ 	/* The host's charge voltage limit in mV, 0 for the firmware's own. */
+ 	u32 voltage_mv;
+@@ -2013,6 +2015,8 @@ static int qcom_battmgr_oplus_set_charging(struct qcom_battmgr *battmgr)
+  */
+ static int qcom_battmgr_oplus_set_input_limit(struct qcom_battmgr *battmgr, u32 limit_ua)
+ {
++	if (battmgr->oplus.ufcs_cap && limit_ua > battmgr->oplus.ufcs_cap)
++		return -EBUSY;
+ 	if (battmgr->variant == OPLUS_BATTMGR_SM8750)
+ 		return qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_SET,
+ 						     USB_INPUT_CURR_LIMIT, limit_ua);
+@@ -2332,6 +2336,56 @@ static const struct power_supply_desc oplus_sm8750_gauge_usb_psy_desc = {
+ 		     BIT(POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID),
+ };
+ 
++/* Serialize the UFCS input vote with PD, OTG and the ordinary AICL worker. */
++int erhai_ufcs_input(struct power_supply *psy, enum erhai_input action)
++{
++	struct qcom_battmgr *b;
++	u32 type, collapsed, limit = ERHAI_PROBE_UA;
++	int ret;
++
++	if (psy->desc != &oplus_sm8750_gauge_usb_psy_desc &&
++	    psy->desc != &sm8350_usb_psy_desc)
++		return -ENODEV;
++	b = power_supply_get_drvdata(psy);
++	if (b->variant != OPLUS_BATTMGR_SM8750)
++		return -ENODEV;
++	guard(mutex)(&b->lock);
++	if (action == ERHAI_RELEASE) {
++		b->oplus.ufcs_cap = 0;
++		schedule_work(&b->oplus_charging_work);
++		if (b->oplus.otg_state)
++			schedule_work(&b->oplus_otg_work);
++		return 0;
++	}
++	if (action == ERHAI_DRAIN) {
++		b->oplus.ufcs_cap = ERHAI_PROBE_UA;
++		return b->oplus.input_suspended ? 0 :
++			qcom_battmgr_oplus_set_input_limit(b, ERHAI_PROBE_UA);
++	}
++	if ((action == ERHAI_CLAIM) == !!b->oplus.ufcs_cap ||
++	    !b->service_up || b->oplus.input_suspended || b->oplus.otg_state ||
++	    b->oplus.reattaching || b->charge_limit.state || !b->oplus.charging ||
++	    b->oplus.behaviour != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO ||
++	    qcom_battmgr_oplus_charge_held(b))
++		return -EBUSY;
++	ret = qcom_battmgr_oplus_charger_type(b, &type);
++	if (ret || qcom_battmgr_oplus_usb_type(type) != POWER_SUPPLY_USB_TYPE_DCP)
++		return ret ?: -ENOLINK;
++	ret = qcom_battmgr_oplus_vbus_collapsed(b, &collapsed);
++	if (ret || collapsed)
++		return ret ?: -EAGAIN;
++	if (action == ERHAI_CHECK)
++		return 0;
++	if (action == ERHAI_LOAD)
++		limit = ERHAI_UFCS_MA * 1000;
++	b->oplus.ufcs_cap = limit;
++	ret = qcom_battmgr_oplus_set_input_limit(b, limit);
++	if (ret)
++		b->oplus.ufcs_cap = action == ERHAI_CLAIM ? 0 : ERHAI_PROBE_UA;
++	return ret;
++}
++EXPORT_SYMBOL_GPL(erhai_ufcs_input);
++
+ static const u8 sm8350_wls_prop_map[] = {
+ 	[POWER_SUPPLY_PROP_ONLINE] = WLS_ONLINE,
+ 	[POWER_SUPPLY_PROP_VOLTAGE_NOW] = WLS_VOLT_NOW,
+@@ -3500,6 +3554,8 @@ static void qcom_battmgr_oplus_otg_worker(struct work_struct *work)
+ 	}
+ 
+ 	mutex_lock(&battmgr->lock);
++	if (battmgr->oplus.otg_state && battmgr->oplus.ufcs_cap)
++		goto out;
+ 	if (battmgr->oplus.otg_state) {
+ 		ret = qcom_battmgr_request_property(battmgr, set_op, boost_prop, 2000);
+ 		if (ret)
+@@ -3634,7 +3690,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
+ 
+ 	mutex_lock(&battmgr->lock);
+ 	ret = qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET, USB_VOLT_NOW, 0);
+-	if (ret || battmgr->oplus.input_suspended)
++	if (ret || battmgr->oplus.input_suspended || battmgr->oplus.ufcs_cap)
+ 		goto out;
+ 	/* A repeated plug event finds the contract already raised. */
+ 	raised = battmgr->usb.voltage_now >= OPLUS_PD_9V_MIN_UV;
+@@ -3645,7 +3701,7 @@ static bool qcom_battmgr_oplus_pd_9v(struct qcom_battmgr *battmgr)
+ 		mutex_unlock(&battmgr->lock);
+ 		msleep(100);
+ 		mutex_lock(&battmgr->lock);
+-		if (battmgr->oplus.input_suspended)
++		if (battmgr->oplus.input_suspended || battmgr->oplus.ufcs_cap)
+ 			goto out;
+ 		if (qcom_battmgr_request_property(battmgr, BATTMGR_USB_PROPERTY_GET,
+ 						  USB_VOLT_NOW, 0))
+@@ -3749,7 +3805,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
+ 	for (i = 0; i < ARRAY_SIZE(qcom_battmgr_oplus_input_steps_ma) &&
+ 		    (i == 0 || steps[i - 1] < limit_ma); i++) {
+ 		mutex_lock(&battmgr->lock);
+-		if (battmgr->oplus.input_suspended)
++		if (battmgr->oplus.input_suspended || battmgr->oplus.ufcs_cap)
+ 			goto out;
+ 		ret = qcom_battmgr_oplus_set_input_limit(battmgr,
+ 							 min(steps[i], limit_ma) * 1000);
+@@ -3776,7 +3832,7 @@ static int qcom_battmgr_oplus_ramp_input(struct qcom_battmgr *battmgr)
+ 		return 0;
+ 
+ 	mutex_lock(&battmgr->lock);
+-	if (!battmgr->oplus.input_suspended)
++	if (!battmgr->oplus.input_suspended && !battmgr->oplus.ufcs_cap)
+ 		ret = qcom_battmgr_oplus_set_input_limit(battmgr, steps[i - 1] * 1000);
+ out:
+ 	mutex_unlock(&battmgr->lock);
+diff --git a/drivers/power/supply/sc8547_charger.c b/drivers/power/supply/sc8547_charger.c
+index 9e1de8c..721ae27 100644
+--- a/drivers/power/supply/sc8547_charger.c
++++ b/drivers/power/supply/sc8547_charger.c
+@@ -18,6 +18,7 @@
+ #include <linux/mutex.h>
+ #include <linux/power/sc8547.h>
+ #include <linux/power_supply.h>
++#include "erhai_ufcs.h"
+ #include <linux/property.h>
+ #include <linux/regmap.h>
+ #include <linux/slab.h>
+@@ -43,7 +44,7 @@
+ #define SC8547_DEVICE_ID	0x36
+ #define SC8547A_PHY_CTRL	0x3a
+ #define SC8547_OTG		0x3b
+-#define SC8547_MAX_REGISTER	0x3c
++#define SC8547_MAX_REGISTER	0xeb
+ 
+ #define SC8547A_ID		0x67
+ #define SC8547D_ID		0x49
+@@ -200,6 +201,23 @@ static int sc8547_stop_locked(struct sc8547 *cp)
+ 	return regmap_update_bits(cp->regmap, SC8547_MODE, SC8547_MODE_WATCHDOG, 0);
+ }
+ 
++/* Reset only the master while both converters are disabled. */
++int sc8547_ufcs_reset(struct sc8547 *cp)
++{
++	int ret;
++
++	guard(mutex)(&cp->lock);
++	if (cp->enabled || cp->variant != &sc8547a_variant)
++		return -EBUSY;
++	ret = sc8547_stop_locked(cp);
++	if (!ret)
++		ret = sc8547_init(cp);
++	if (!ret)
++		usleep_range(10000, 11000);
++	return ret;
++}
++EXPORT_SYMBOL_GPL(sc8547_ufcs_reset);
++
+ static int sc8547_fault_health(unsigned int status, unsigned int protection,
+ 			       unsigned int mode)
+ {
+diff --git a/drivers/power/supply/sc8547_svooc.c b/drivers/power/supply/sc8547_svooc.c
+index 1e4b08b..43af837 100644
+--- a/drivers/power/supply/sc8547_svooc.c
++++ b/drivers/power/supply/sc8547_svooc.c
+@@ -23,6 +23,8 @@
+ #include <linux/power/oplus_svooc.h>
+ #include <linux/power/sc8547.h>
+ #include <linux/power_supply.h>
++#include "erhai_ufcs.h"
++#include "ufcs/sc8547a_ufcs.h"
+ #include <linux/property.h>
+ #include <linux/random.h>
+ #include <linux/regmap.h>
+@@ -266,6 +268,9 @@ struct svooc_battery {
+ };
+ 
+ struct sc8547_svooc {
++	struct sc8547a_ufcs_phy ufcs_phy;
++	struct ufcs_dev *ufcs;
++	bool ufcs_tried, ufcs_owned, ufcs_exited, ufcs_live, ufcs_abort;
+ 	struct device *dev;
+ 	struct sc8547 *main;
+ 	struct sc8547 *second;
+@@ -1834,6 +1839,7 @@ static void svooc_done(struct sc8547_svooc *sv)
+ 	mutex_lock(&sv->lock);
+ 	retry_at = sv->stopped_at + msecs_to_jiffies(SVOOC_RETRY_MS);
+ 	if (!online) {
++		sv->ufcs_tried = false;
+ 		sv->state = SVOOC_IDLE;
+ 		sv->error = 0;
+ 		sv->retries = 0;
+@@ -1881,11 +1887,16 @@ static void svooc_done(struct sc8547_svooc *sv)
+ 		mod_delayed_work(system_highpri_wq, &sv->work, 0);
+ }
+ 
++#include "erhai_ufcs.inc"
++
+ static void svooc_work(struct work_struct *work)
+ {
+ 	struct sc8547_svooc *sv = container_of(work, struct sc8547_svooc, work.work);
+ 	enum svooc_state state;
+ 
++	if (erhai_try(sv))
++		return;
++
+ 	mutex_lock(&sv->lock);
+ 	state = sv->state;
+ 	mutex_unlock(&sv->lock);
+@@ -1919,8 +1930,10 @@ static int svooc_supply_changed(struct notifier_block *nb, unsigned long event,
+ 	}
+ 	if (data != sv->usb || READ_ONCE(sv->stopping))
+ 		return NOTIFY_DONE;
+-	if (!svooc_get(sv->usb, POWER_SUPPLY_PROP_ONLINE, &online) && !online)
++	if (!svooc_get(sv->usb, POWER_SUPPLY_PROP_ONLINE, &online) && !online) {
++		WRITE_ONCE(sv->ufcs_abort, true);
+ 		sv->plugged_at = jiffies;
++	}
+ 	if (READ_ONCE(sv->state) == SVOOC_IDLE || READ_ONCE(sv->state) == SVOOC_DONE)
+ 		mod_delayed_work(system_highpri_wq, &sv->work, 0);
+ 	return NOTIFY_OK;
+@@ -1989,6 +2002,8 @@ static int svooc_set_property(struct power_supply *psy,
+ 		return -EINVAL;
+ 	mutex_lock(&sv->lock);
+ 	sv->mode = val->intval;
++	if (sv->mode != POWER_SUPPLY_CHARGE_TYPE_FAST)
++		WRITE_ONCE(sv->ufcs_abort, true);
+ 	if (sv->mode == POWER_SUPPLY_CHARGE_TYPE_FAST && sv->state == SVOOC_DONE &&
+ 	    !sv->error)
+ 		sv->state = SVOOC_IDLE;
+@@ -2022,6 +2037,8 @@ static int svooc_status_show(struct seq_file *s, void *data)
+ 	const struct sc8547_sample *m = &sv->sample[0], *c = &sv->sample[1];
+ 
+ 	mutex_lock(&sv->lock);
++	seq_printf(s, "ufcs enabled %d owned %d active %d\n",
++		   !!sv->ufcs, READ_ONCE(sv->ufcs_owned), READ_ONCE(sv->ufcs_live));
+ 	seq_printf(s, "state %s error %d frames %u irqs %u rx %02x flags %02x model %02x\n",
+ 		   svooc_state_names[sv->state], sv->error, sv->frames, sv->irqs,
+ 		   sv->rx, sv->flags, sv->proto.model);
+@@ -2089,6 +2106,14 @@ static void svooc_halt(struct sc8547_svooc *sv, int error, const char *why)
+ {
+ 	WRITE_ONCE(sv->stopping, true);
+ 	cancel_delayed_work_sync(&sv->work);
++	if (sv->ufcs_owned && !erhai_release(sv) && error == -ESHUTDOWN) {
++		/* Keep the low input ceiling if the adapter fails to release. */
++		sc8547_set_phy_handler(sv->main, NULL, NULL);
++		mux_state_deselect(sv->dpdm);
++		WRITE_ONCE(sv->ufcs_owned, false);
++		pm_relax(sv->dev);
++		dev_err(sv->dev, "UFCS shutdown without confirmed release\n");
++	}
+ 	mutex_lock(&sv->lock);
+ 	if (why)
+ 		sv->why = why;
+@@ -2443,6 +2468,9 @@ static int svooc_probe(struct auxiliary_device *adev,
+ 	sv->psy = devm_power_supply_register(dev, &svooc_psy_desc, &cfg);
+ 	if (IS_ERR(sv->psy))
+ 		return dev_err_probe(dev, PTR_ERR(sv->psy), "Cannot register supply\n");
++	ret = erhai_register(sv);
++	if (ret)
++		return dev_err_probe(dev, ret, "Cannot register UFCS PHY\n");
+ 	device_init_wakeup(dev, true);
+ 	sv->debugfs = debugfs_create_dir(dev_name(dev), NULL);
+ 	debugfs_create_file("status", 0444, sv->debugfs, sv, &svooc_status_fops);
+@@ -2496,6 +2524,11 @@ static int svooc_suspend(struct device *dev)
+ 
+ 	sv->slept = state >= SVOOC_IDENTIFY && state < SVOOC_STOPPING;
+ 	svooc_halt(sv, -EAGAIN, "system sleep");
++	if (sv->ufcs_owned) {
++		WRITE_ONCE(sv->stopping, false);
++		mod_delayed_work(system_highpri_wq, &sv->work, 0);
++		return -EBUSY;
++	}
+ 	return 0;
+ }
+ 
+--
