@@ -1,15 +1,16 @@
 # Arch Erhai
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) alongside Android, with optional macOS, via UniXNU v0.9.1. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.9.1. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 ## Installation and status
 
+- [Arch only](docs/unixnu-linux.md) boots directly into Arch. Hold a volume key during startup for the fallback kernel or Fastboot. Stock firmware partitions remain in place.
 - [Android + Arch](docs/unixnu-dual.md) uses the experimental stock-only installer. It builds the boot components without a macOS system image. Arch is the default.
 - [Android + Arch + macOS](docs/unixnu.md) uses the upstream installer and the Arch menu. macOS is the default.
 
 Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-1`. The kernel, matching DTB, initramfs and command line stay on ext4. Keep the previous installation as fallback until hardware acceptance. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
-Hardware acceptance is pending. Both fresh installations repartition storage and erase Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
+Hardware acceptance is pending. All three installation paths repartition storage and erase Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
 
 Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Ubuntu charging and Denial PLC candidate](docs/charging.md) has a separate build and requires hardware validation.
 See [thermal and power checks](docs/power.md) for a read-only device inspection.

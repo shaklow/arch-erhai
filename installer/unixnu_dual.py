@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Private Android + Arch provisioning for OPD2413 with pinned UniXNU."""
+"""Private Arch provisioning with optional Android for OPD2413 with pinned UniXNU."""
 import argparse
 import base64
 from dataclasses import asdict, replace
@@ -22,6 +22,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 PIN = json.loads((ROOT / 'sources.lock').read_text())['unixnu']['commit']
 MENU = ROOT / 'boot/unixnu/unixnu-dual.toml'
+MENUS = {'android-linux': MENU, 'linux': MENU.with_name('unixnu-linux.toml')}
 EFI = ('UniXNU.efi', 'Ext4Dxe.efi')
 GIB = 1 << 30
 
@@ -94,13 +95,13 @@ def make_shim(repo, folder):
     (folder / 'uefi.img').write_bytes(shim)
 
 
-def make_esp(folder):
+def make_esp(folder, mode):
     image = folder / 'esp.fat'
     run('mformat', '-i', image, '-C', '-F', '-S', '5', '-M', '4096', '-T', str(GIB // 4096),
         '-h', '1', '-s', '1', '-c', '1', '-H', '0', '-v', 'MACOS_ESP', '::')
     for directory in ('::/EFI', '::/EFI/UniXNU'):
         run('mmd', '-i', image, directory)
-    for src, name in [(folder / name, name) for name in EFI] + [(MENU, 'unixnu.toml')]:
+    for src, name in [(folder / name, name) for name in EFI] + [(MENUS[mode], 'unixnu.toml')]:
         dest = '::/EFI/UniXNU/' + name
         run('mcopy', '-i', image, src, dest)
         need(subprocess.check_output(['mtype', '-i', image, dest]) == src.read_bytes(),
@@ -124,10 +125,10 @@ def build(args, api):
         run(sys.executable, repo / 'tools/build', target, '--inputs', args.inputs.resolve(),
             '--output', folder, *extra)
     make_shim(repo, folder)
-    make_esp(folder)
+    make_esp(folder, args.layout)
     files = {'installer': 'installer.img', 'stage0': 'stage0.bin', 'uefi_esp': 'uefi.img', 'esp': 'esp.fat'}
     api.save_json(folder / 'install.json', dict(
-        layout='android-linux', revision=PIN, memory_sha256=api.memory_identity(json.loads(memory.read_text())),
+        layout=args.layout, revision=PIN, memory_sha256=api.memory_identity(json.loads(memory.read_text())),
         files={role: dict(name=name, bytes=(folder / name).stat().st_size, sha256=sha(folder / name))
                for role, name in files.items()}))
 
@@ -179,13 +180,32 @@ def prepare(app, api, layout):
     target = app.work / 'boot-target.img'
     hook = runpy.run_path(str(api.HOOK_TOOL))
     inputs = dict(stage0_path=app.file('stage0'), uefi_path=app.file('uefi_esp'))
-    hook['hook_boot_image'](android_path=app.work / 'backup/android/boot_a.img', output_path=target, **inputs)
+    standalone = app.args.layout == 'linux'
+    if standalone:
+        # Keep a usable Android recovery source even though Stage 0 won't embed it.
+        stock = hook['read_android_v4']((app.work / 'backup/android/boot_a.img').read_bytes())
+        need(stock['kernel'], 'Missing Android recovery kernel')
+        # The sealed RAM installer carries upstream's ABL handoff DTB.
+        # The Arch kernel still loads its own matching DTB from ext4.
+        data = app.file('installer').read_bytes()
+        footer = hook['parse_avb_footer'](data)
+        need(footer, 'Missing installer AVB footer')
+        ram = hook['read_v2_boot'](data[:footer['original_size']])
+        need(ram and ram['dtb'], 'Expected a v2 RAM installer with an ABL DTB')
+        dtb = app.work / 'abl.dtb'
+        dtb.write_bytes(ram['dtb'])
+        options = dict(no_android=True, dtb_path=dtb)
+    else:
+        options = dict(android_path=app.work / 'backup/android/boot_a.img')
+    hook['hook_boot_image'](output_path=target, **options, **inputs)
+    meta = hook['inspect_hooked_boot'](target.read_bytes())
+    need(meta and meta['have_android'] == int(not standalone), 'Wrong Stage 0 Android mode')
     ok, reason = hook['matches_stage0_and_uefi'](target.read_bytes(), **inputs)
     need(ok and target.stat().st_size == info['boot_a']['bytes'], reason or 'Invalid boot size')
     api.encode(app.file('esp'), app.work / 'esp.sparse', table.part(layout.ESP_NAME).first)
     api.zero_image(app.work / 'nvram.sparse', table.part(layout.NVRAM_NAME).size)
     api.save_json(app.work / 'dual.json', dict(
-        android_gib=app.args.android_gib, table=asdict(table), bundle=sha(app.bundle / 'install.json'),
+        layout=app.args.layout, android_gib=app.args.android_gib, table=asdict(table), bundle=sha(app.bundle / 'install.json'),
         hashes={name: sha(app.work / name) for name in ('boot-target.img', 'esp.sparse', 'nvram.sparse')}))
     to_fastboot(app)
     print('linux_rootfs PARTUUID=' + table.part('linux_rootfs').guid.lower())
@@ -196,6 +216,9 @@ def load_plan(app, api, layout):
     record = json.loads((work / 'backup/backup.json').read_text())
     verify_backup(app, record)
     state = json.loads((work / 'dual.json').read_text())
+    need(state.get('layout', 'android-linux') == app.args.layout, 'Saved layout mismatch')
+    if app.args.layout == 'linux':
+        need(state['android_gib'] == layout.CFG['android_gib'], 'Changed userdata reservation')
     need(state['bundle'] == sha(app.bundle / 'install.json'), 'Bundle changed')
     if app.args.action != 'restore':
         for name in ('boot-target.img', 'esp.sparse', 'nvram.sparse'):
@@ -208,7 +231,7 @@ def load_plan(app, api, layout):
     need(asdict(new) == state['table'] and len({p.guid for p in new.parts}) == len(new.parts),
          'Partition plan changed')
     # The stock validator does not know this layout. Accept only the exact saved table.
-    api.validate = lambda t: 'android-linux' if t == new else layout.validate(t)
+    api.validate = lambda t: app.args.layout if t == new else layout.validate(t)
     return record, old, new
 
 
@@ -267,7 +290,7 @@ def finish(app, api, record, new):
     check_trial(app.channel.run('installer-device check-default-boot'))
     to_fastboot(app)
     app.state = {'verified_boot_sha256': trial_record['sha256']}
-    app.resume_command = lambda: 'Retry dual commit only after inspecting the saved backup'
+    app.resume_command = lambda: 'Retry commit only after inspecting the saved backup'
     app.flash_verified_boot(target)
     print('Permanent boot_a verified. Tablet left in fastboot.')
 
@@ -276,6 +299,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upstream', type=Path, required=True)
     parser.add_argument('--bundle', type=Path, required=True)
+    parser.add_argument('--layout', choices=MENUS, default='android-linux')
     subs = parser.add_subparsers(dest='action', required=True)
     builder = subs.add_parser('build')
     for option in ('inputs', 'installer', 'memory-map'):
@@ -285,7 +309,7 @@ def main():
         cmd.add_argument('--serial', required=True)
         cmd.add_argument('--work', required=True, type=Path)
         if action == 'prepare':
-            cmd.add_argument('--android-gib', type=int, required=True)
+            cmd.add_argument('--android-gib', type=int)
         if action == 'trial':
             cmd.add_argument('--rootfs', type=Path, required=True)
         if action in ('trial', 'restore'):
@@ -293,6 +317,11 @@ def main():
         if action == 'commit':
             cmd.add_argument('--arch-booted', action='store_true', required=True)
     args = parser.parse_args()
+    if args.action == 'prepare':
+        if args.layout == 'linux' and args.android_gib is not None:
+            parser.error('--android-gib is unavailable for Linux-only installation')
+        if args.layout == 'android-linux' and args.android_gib is None:
+            parser.error('--android-gib is required for Android + Arch')
     os.umask(0o077)
     os.environ['LC_ALL'] = 'C'
     args.upstream = args.upstream.resolve()
@@ -319,10 +348,12 @@ def main():
 
 def transact(app, api, layout):
     args = app.args
-    need(app.manifest['layout'] == 'android-linux' and app.manifest['revision'] == PIN,
-         'Expected a matching dual-system bundle')
+    need(app.manifest['layout'] == args.layout and app.manifest['revision'] == PIN,
+         'Expected a bundle for the requested layout and revision')
     app.verify_files(['installer', 'esp', 'uefi_esp', 'stage0'])
     if args.action == 'prepare':
+        if args.layout == 'linux':
+            args.android_gib = layout.CFG['android_gib']
         args.work.mkdir(mode=0o700)
         return prepare(app, api, layout)
     record, old, new = load_plan(app, api, layout)

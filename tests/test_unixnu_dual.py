@@ -21,6 +21,34 @@ class DualTests(unittest.TestCase):
         self.assertNotIn('darwin', dual.MENU.read_text().lower())
         self.assertIn(dual.PIN, (dual.ROOT / 'packages/erhai-boot-switch/PKGBUILD').read_text())
 
+    def test_single_menu(self):
+        linux = tomllib.loads(dual.MENUS['linux'].read_text())
+        both = tomllib.loads(dual.MENU.read_text())
+        self.assertEqual(linux['boot'], dict(both['boot'], timeout=0))
+        self.assertEqual(linux['driver'], both['driver'])
+        self.assertEqual(linux['entry'], [e for e in both['entry'] if e['id'] != 'android'])
+
+    def test_wrong_bundle_rejected_before_device_access(self):
+        for mode in dual.MENUS:
+            app = MagicMock()
+            app.args.layout = mode
+            app.manifest = dict(layout=next(m for m in dual.MENUS if m != mode), revision=dual.PIN)
+            with self.assertRaisesRegex(ValueError, 'layout'):
+                dual.transact(app, None, None)
+            app.connect.assert_not_called()
+            app.verify_files.assert_not_called()
+
+    def test_prepare_rejects_ambiguous_allocation(self):
+        import sys
+        for options in ([], ['--layout', 'linux', 'prepare', '--android-gib', '96']):
+            args = ['installer', '--upstream', '/tmp', '--bundle', '/tmp',
+                    *(options or ['prepare']), '--serial', 'fixture', '--work', '/tmp/fake']
+            with patch.object(sys, 'argv', args), patch.object(sys, 'stderr'), \
+                    patch.object(dual, 'upstream') as repo, self.assertRaises(SystemExit) as error:
+                dual.main()
+            self.assertEqual(error.exception.code, 2)
+            repo.assert_not_called()
+
     def test_guard_rejects_missing_incomplete_and_nonzero(self):
         for value in (b'', bytes(7), bytes(6) + b'\x01\xfe', bytes(7) + b'\xff'):
             with self.assertRaises(ValueError):

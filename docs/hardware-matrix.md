@@ -8,6 +8,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 
 | Check | Initial evidence and acceptance |
 | --- | --- |
+| Arch only | Test [standalone Stage 0](unixnu-linux.md) on both storage sizes. Verify direct cold and warm boots, Linux-only inventory, volume-key fallback, Fastboot, trial guard, backup and stock restoration. Hardware results pending. |
 | Android + Arch | Verify [the dual path](unixnu-dual.md) separately on 256 and 512 GB hardware. Check backups, memory match, temporary Arch login, SDAM2 clear, persistent boot readback, Android recovery and cold and warm boots. Never mark the trial successful from the host alone. |
 | Iris decode | Run the [video checks](video.md) with 8-bit and 10-bit samples. Record frame matches, mpv decoder, GStreamer buffers and Firefox logs separately. |
 | Thermal and power | Record [power snapshots](power.md), zone bindings, scheduler and charge current. Evaluate plc2 separately with supervised tests. |
