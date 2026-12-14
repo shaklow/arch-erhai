@@ -1,8 +1,8 @@
 pkgbase=linux-erhai
 epoch=1
 pkgver=7.3.7
-pkgrel=1
-_release=7.3.7-perpetua-erhai-1
+pkgrel=2
+_release=7.3.7-perpetua-erhai-2
 pkgname=(linux-erhai linux-erhai-headers "linux-erhai-$_release" "linux-erhai-headers-$_release")
 pkgdesc='Denial Mobile Perpetua kernel for Arch Linux ARM'
 arch=('aarch64')
