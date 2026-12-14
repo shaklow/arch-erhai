@@ -1,5 +1,7 @@
 # Credits
 
+> 本页保留早期 Omarchy 移植项目的原作者致谢和许可说明。当前 Arch Erhai 的依赖和安装方式请见[项目首页](../README.md)及[上游来源](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/upstream-sources.md)。
+
 Before this project, I earned my spurs on the **Xiaomi Pad 5** — that is where I learned how to create a Linux distribution for a tablet. My thanks therefore go to everyone who helped me to learn all of this (more or less in chronological order):
 
 * **Alexandru Marc Serdeliuc** <https://github.com/serdeliuk> — for making Linux run on Xiaomi Pad 5, which got me into all of this
@@ -27,4 +29,4 @@ Everything here is open source — the kernel and drivers are GPL-2.0, plus ISC/
 
 ---
 
-Back to [README](../README.md) · Next → [Delete Linux, Recover Android](recoverandroid.md)
+[返回项目首页](../README.md) · [更新与恢复](../README.md#更新与恢复)
