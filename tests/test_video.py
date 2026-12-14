@@ -31,9 +31,41 @@ class VideoTest(unittest.TestCase):
                 video['verify'](VIDEO, 'h264', 'nv12')
 
     def test_gst_forces_hardware(self):
-        with patch('subprocess.run') as run, patch.object(Path, 'open'):
+        with patch('subprocess.run', return_value=subprocess.CompletedProcess(
+                [], 0, 'last-message = chain   42 bytes')) as run, patch.object(Path, 'open'):
             video['gst'](Path('example ! name.mp4'), 'hevc')
             cmd = run.call_args.args[0]
             self.assertIn('v4l2h265dec', cmd)
             self.assertIn('qtdemux', cmd)
             self.assertNotIn('decodebin', cmd)
+
+    def test_va_elements_and_sink(self):
+        for codec, element in [('h264', 'vah264dec'), ('hevc', 'vah265dec'), ('vp9', 'vavp9dec')]:
+            with patch.object(Path, 'open'), patch('subprocess.run', return_value=subprocess.CompletedProcess(
+                    [], 0, 'last-message = chain   42 bytes')) as run:
+                video['gst'](VIDEO.with_suffix('.mkv'), codec, va=True)
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[:2], ['erhai-gst-va', 'gst-launch-1.0'])
+                self.assertIn(element, cmd)
+                self.assertNotIn('decodebin', cmd)
+
+    def test_no_buffer_or_av1(self):
+        with patch.object(Path, 'open'), patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0, 'EOS')) as run:
+            for codec in ('av1', 'vp9'):
+                with self.assertRaises(ValueError):
+                    video['gst'](VIDEO.with_suffix('.mkv'), codec, va=True)
+            self.assertEqual(run.call_count, 1)
+
+    def test_encoder_requires_complete_software_decode(self):
+        for codec in ('h264', 'hevc'):
+            with patch('subprocess.run', return_value=subprocess.CompletedProcess(
+                    [], 0, FRAME * 60)) as run:
+                video['encode'](codec, '/dev/dri/renderD129')
+                enc, dec = run.call_args_list
+                self.assertIn(codec + '_vaapi', enc.args[0])
+                self.assertIn('/dev/dri/renderD129', enc.args[0])
+                self.assertEqual(enc.kwargs['env']['LIBVA_DRIVER_NAME'], 'v4l2')
+                self.assertIn(codec, dec.args[0])
+            with patch('subprocess.run', return_value=subprocess.CompletedProcess(
+                    [], 0, FRAME * 59)), self.assertRaises(ValueError):
+                video['encode'](codec, '/dev/dri/renderD129')

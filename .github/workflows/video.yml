@@ -1,0 +1,53 @@
+name: Verify optional Iris packages on ARM64
+on:
+  workflow_dispatch:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths:
+      - .github/workflows/video.yml
+      - scripts/erhai-video.py
+      - tests/test_video.py
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: ubuntu-24.04-arm
+    container: menci/archlinuxarm:base-devel
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install from the signed Phonewave and Arch repositories
+        run: |
+          sed -i 's/^CheckSpace/#CheckSpace/;s/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf
+          pacman-key --init
+          pacman-key --populate archlinuxarm
+          pacman-key --add profiles/denial/repos/{denial,myarchrepo}.asc
+          pacman-key --lsign-key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+          pacman-key --lsign-key 38E378A8C6A8B675A7409D975E6CB40C1A5C6EF8
+          pin=$(sed -n 's/^_pin=//p' packages/erhai-overrides/PKGBUILD)
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/denialwm/phonewave/$pin/image/rootfs/etc/pacman.d/denial.conf" -o /etc/pacman.d/denial.conf
+          install -m644 profiles/phonewave/myarchrepo.conf /etc/pacman.d/
+          sed -i '/^\[core\]/i Include = /etc/pacman.d/myarchrepo.conf\nInclude = /etc/pacman.d/denial.conf' /etc/pacman.conf
+          pacman -Syu --noconfirm --needed ffmpeg-denial erhai-iris-vaapi libva-utils gst-plugin-va gst-plugins-base gst-plugins-good gst-plugins-bad python
+      - name: Check driver loading and plugin discovery without a VPU
+        run: |
+          pacman -Q ffmpeg-denial gst-plugin-va erhai-iris-vaapi
+          pacman -Qk erhai-iris-vaapi
+          pacman -T 'erhai-iris-vaapi>=0.4.0-2'
+          python -c 'import ctypes; print(ctypes.CDLL("/usr/lib/dri/msm_drv_video.so").__vaDriverInit_1_0)'
+          command -v gst-play-1.0
+          erhai-gst-va gst-inspect-1.0 va
+          for parser in h264parse h265parse vp9parse; do gst-inspect-1.0 "$parser" >/dev/null; done
+          ffmpeg -hide_banner -encoders > encoders
+          grep -w h264_vaapi encoders
+          grep -w hevc_vaapi encoders
+          python -m unittest discover -s tests -p test_video.py
+          python scripts/erhai-video.py status
+          pacman -R --noconfirm erhai-iris-vaapi
+          test ! -L /usr/lib/dri/msm_drv_video.so
+          test ! -e /usr/lib/dri/v4l2_drv_video.so
+          ffmpeg -hide_banner -decoders > decoders
+          grep -w h264_v4l2m2m decoders

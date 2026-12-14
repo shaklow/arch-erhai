@@ -9,6 +9,8 @@ The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The migr
 - [Touchpad](../kernel/pogo.patch) adapts [the palm and heartbeat fix](https://github.com/yzddmr6/linux-sm8750/commit/e87020348141086978e542fcd9661fbf4359e82a) to Denial's UART driver. A heartbeat may clear contacts only after a frame error and 250 ms without valid touch reports. Keep keyboard state intact.
 - [WCD939x](../kernel/erhai-headset.patch) keeps the Arch impedance, early plug and error cleanup changes with [Ubuntu's runtime PM fix](https://github.com/yzddmr6/linux-sm8750/commit/b2de39d2af48). Use Denial's own USBSS suspend handling, MBHC and connector graph. Verify UCM routing, speaker channels, headphone gain, microphone, charging with an adapter, plug at boot and suspend/resume on hardware. Keep the local firmware and ROM configuration private.
 
+- [Iris decode order](../kernel/iris-decode-order.patch) adapts [Ubuntu's HFI gen2 controls](https://github.com/yzddmr6/linux-sm8750/commit/8165d466fb01b9c45d48513dc8571588be7ca154) for synchronous VA clients. Firmware ordering stays unchanged until requested. Recheck the [VA and V4L2 paths](video.md) together when updating Perpetua.
+
 ## Checks and updates
 
 Use a clean checkout of the pinned source. Install the build workflow's tools including pahole and device-tree-compiler. On x86_64 export ARCH=arm64 and CROSS_COMPILE=aarch64-linux-gnu- with a matching cross compiler. Use an external output directory.
