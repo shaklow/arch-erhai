@@ -1,5 +1,5 @@
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
-index f0d6445..c4753e2 100644
+index f0d6445..87c2d48 100644
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
 @@ -32,6 +32,7 @@
@@ -74,10 +74,32 @@ index f0d6445..c4753e2 100644
  			battmgr->serial_probe &&
  			battmgr->serial_buck_suspended && battmgr->charge_inhibited &&
  			!battmgr->charge_error && !battmgr->buck.disable &&
-@@ -2553,6 +2578,32 @@ read_source:
- 		}
+@@ -2460,13 +2485,13 @@ read_source:
+ 	inhibit_applied = false;
+ 	if (!status.plc_active && online && !detached &&
+ 	    (READ_ONCE(battmgr->inhibit_charge) || battmgr->cooling) &&
+-	    !(graded_cooling && battmgr->cooling) &&
+-	    battmgr->charge_inhibited && !battmgr->charge_error) {
++	    !(graded_cooling && battmgr->cooling) && !battmgr->floor.active) {
+ 		/* Release the charging wake source only after both the pump and
+ 		 * fixed-voltage session have returned control to the firmware.
+ 		 */
+ 		inhibit_applied = !qcom_battmgr_pps_stop(battmgr, false, "charge inhibited") &&
+ 			!qcom_battmgr_pd_stop(battmgr, false, "charge inhibited") &&
++			battmgr->charge_inhibited && !battmgr->charge_error &&
+ 			battmgr->buck_enable_applied == 0;
  	}
- 
+ 	scoped_guard(spinlock_irqsave, &battmgr->notify_lock) {
+@@ -2573,6 +2598,38 @@ read_source:
+ 			battmgr->thermal_ready = true;
+ 		return 1000;
+ 	}
++
++	/* Retry a failed hold without starting another protocol probe. */
++	if (!status.plc_active && !battmgr->floor.active && !inhibit_applied &&
++	    (READ_ONCE(battmgr->inhibit_charge) || battmgr->cooling))
++		return PD_POLL_MS;
++
 +	/* Do not re-probe a fast route during recovery. A first pass
 +	 * stops the old contract under inhibition. Wait for independent
 +	 * 5 V evidence and a fresh connector sample before allowing buck.
@@ -104,10 +126,10 @@ index f0d6445..c4753e2 100644
 +		return CHARGE_CTRL_POLL_MS;
 +	}
 +
- 	if (graded_cooling && battmgr->cooling) {
- 		/* Never interpret the battery-side FCC as a pump input limit. */
- 		if (qcom_battmgr_pps_stop(battmgr, false, "thermal") ||
-@@ -3078,7 +3129,22 @@ static void qcom_battmgr_charge_worker(struct work_struct *work)
+ 	if (inhibit_applied && (READ_ONCE(battmgr->inhibit_charge) || battmgr->cooling))
+ 		return CHARGE_CTRL_POLL_MS;
+ 
+@@ -3078,7 +3135,22 @@ static void qcom_battmgr_charge_worker(struct work_struct *work)
  			if (battmgr->buck_enable_applied != 0 || battmgr->charge_error)
  				qcom_battmgr_charge_enable(battmgr, false);
  		}
@@ -130,7 +152,7 @@ index f0d6445..c4753e2 100644
  		if (buck_delay)
  			delay = delay ? min(delay, buck_delay) : buck_delay;
  	}
-@@ -3086,7 +3152,7 @@ static void qcom_battmgr_charge_worker(struct work_struct *work)
+@@ -3086,7 +3158,7 @@ static void qcom_battmgr_charge_worker(struct work_struct *work)
  		delay = min(delay, 4000U);
  
  	/* Also retry turning charging back on after the limit was removed */
@@ -139,7 +161,7 @@ index f0d6445..c4753e2 100644
  		       battmgr->charge_inhibited || battmgr->charge_error))
  		delay = CHARGE_CTRL_POLL_MS;
  
-@@ -3170,7 +3236,7 @@ static bool qcom_battmgr_prepare_sleep(struct qcom_battmgr *b)
+@@ -3170,7 +3242,7 @@ static bool qcom_battmgr_prepare_sleep(struct qcom_battmgr *b)
  	 */
  	guard(mutex)(&b->charge_lock);
  	guard(spinlock_irqsave)(&b->notify_lock);

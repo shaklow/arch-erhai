@@ -5,6 +5,15 @@ import shutil
 import subprocess
 
 
+# Keep the snapshot limited to power diagnostics across candidate versions.
+CONTRACT_FIELDS = {
+    'graded', 'cooling', 'thermal_fault', 'verified_fcc_ua',
+    'floor_low', 'floor_valid', 'floor_recovery', 'plc_active',
+    'protocol', 'state', 'pump', 'fixed_pd_mv', 'qc_mv', 'vbus_mv',
+    'btb_hot', 'btb_valid', 'buck_enable', 'buck_error', 'buck_time_limited',
+}
+
+
 def read(path):
     try:
         return path.read_text().strip()
@@ -37,7 +46,7 @@ def snapshot(root):
         yield "qcom-battmgr-charge cooling device not visible"
     for contract in sorted(root.glob('class/power_supply/*/charge_contract')):
         fields = [item for item in read(contract).split()
-                  if item.startswith(('graded=', 'cooling=', 'thermal_fault=', 'verified_fcc_ua='))]
+                  if '=' in item and item.split('=', 1)[0] in CONTRACT_FIELDS]
         if fields:
             yield ' '.join(fields)
 

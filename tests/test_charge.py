@@ -100,6 +100,19 @@ class ChargeTest(unittest.TestCase):
         self.assertIn("Requested mode plc", out.getvalue())
         self.assertIn("plc_active=0", out.getvalue())
 
+    def test_floor_recovery_preserves_user_request(self):
+        (c.USB / "erhai_mode").write_text("pause")
+        fields = "floor_low=1 floor_valid=1 floor_recovery=1 plc_active=0"
+        (c.USB / "charge_contract").write_text(fields)
+        self.policy.write_text("inhibit-charge")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            c.show()
+        self.assertIn("Requested mode pause", out.getvalue())
+        self.assertIn(fields, out.getvalue())
+        self.assertEqual(c.read(self.policy), "inhibit-charge")
+        self.assertFalse((c.STATE / "mode").exists())
+
     def test_unknown_kernel_policy(self):
         (c.USB / "erhai_mode").write_text("unknown")
         with self.assertRaises(ValueError):

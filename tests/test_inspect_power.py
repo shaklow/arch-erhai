@@ -26,3 +26,16 @@ class PowerTest(unittest.TestCase):
             self.assertNotIn('not visible', report)
             self.assertIn('verified_fcc_ua=0', report)
             self.assertNotIn('private', report)
+
+    def test_floor_and_protocol_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            usb = root / 'class/power_supply/qcom-battmgr-usb'
+            usb.mkdir(parents=True)
+            fields = ('floor_low=1 floor_valid=1 floor_recovery=1 plc_active=0 '
+                      'protocol=none pump=0 buck_enable=1 btb_valid=1 cooling=0')
+            (usb / 'charge_contract').write_text(fields + ' serial=private floor_private=private')
+            self.assertIn(fields, list(snapshot(root)))
+            for route in ('supervooc', 'ufcs', 'pps'):
+                (usb / 'charge_contract').write_text(f'protocol={route} floor_recovery=0')
+                self.assertIn(f'protocol={route} floor_recovery=0', list(snapshot(root)))

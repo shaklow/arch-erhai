@@ -13,8 +13,8 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 - The active desktop uses scripts/build-phonewave.sh, profiles/phonewave and packages/erhai-overrides. Keep Phonewave repo includes, service masks and official first-user setup. The SDDM profile is historical. Never publish private firmware, ROM data or calibration.
 - Keep [s2idle](docs/desktop.md#erhai-suspend) opt-in until OPD2413 wake and lock-screen tests pass. Preserve upstream power-key handling and test manual, lid and rollback profiles.
 - Keep the [charging policy](docs/desktop.md#charging-on-opd2413) opt-in. Test charge_types and charge_behaviour against the pinned Perpetua ABI. Verify the signed battery current on hardware.
-- Keep the [Ubuntu and PLC candidate](docs/charging.md) isolated from automatic publication. Review both pinned trees, the blob manifest and the control ABI together. Never combine the two SC8547 drivers.
-- Keep graded cooling disabled by default. Run both charging/test-*.c host tests and follow [thermal and power checks](docs/power.md) before evaluating any policy change.
+- Keep the [Ubuntu and PLC candidate](docs/charging.md) isolated from automatic publication. Review both pinned trees, the blob manifest and the control ABI together. Never combine the two SC8547 drivers. Keep the plc4 floor override restricted to supervised buck charging during a user hold.
+- Keep graded cooling disabled by default. Run all three charging/test-*.c host tests and follow [thermal and power checks](docs/power.md) before evaluating any policy change.
 - Keep scripts/erhai-video.py out of default packages and images. Keep [video checks](docs/video.md) on the Phonewave V4L2 path. Verify ffmpeg-denial in the manifest and distinguish compiled decoder support from hardware results.
 - Require explicit user authorization for physical partition changes, firmware flashing, data erasure and device reboot. Treat the OPD2413 firmware and boot path as unverified until the hardware matrix contains results from an actual device.
 
