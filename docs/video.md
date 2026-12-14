@@ -4,20 +4,22 @@ The Phonewave desktop uses Denial's FFmpeg V4L2 M2M decoders. The pinned [Erhai 
 
 ## Installation and checks
 
-New desktop builds include mpv and the GStreamer base, good and bad plugins. The optional [diagnostic script](../scripts/erhai-video.py) runs from a checkout of the arch-erhai-unixnu branch. Upgrading erhai-overrides from 1-5 to 1-6 removes `/usr/bin/erhai-video` automatically. Existing Phonewave installs can add the players and update in one transaction. Firefox is optional.
+Images omit the diagnostic package. Install it with `sudo pacman -Syu --needed erhai-tools`. This also updates older installations where erhai-overrides 1-5 owned the video command. From a checkout, you can substitute `python3 scripts/erhai-video.py` for `erhai-video` in the examples below.
+
+New desktop builds include mpv and the GStreamer base, good and bad plugins. Existing Phonewave installs can add the players and update in one transaction. Firefox is optional.
 
 ```sh
 sudo pacman -Syu --needed erhai-overrides ffmpeg-denial mpv gst-plugins-base gst-plugins-good gst-plugins-bad
 ```
 
-From the repository root, run `python3 scripts/erhai-video.py status` as the logged-in user. Check for the private OPD2413 firmware at `/usr/lib/firmware/qcom/sm8750/erhai/vpu35_4v.mbn` and Iris video nodes. The firmware comes from local provisioning. Device numbers can vary. Decoder listings show compiled support or registered elements. Only testing a clip confirms decoding.
+Run `erhai-video status` as the logged-in user. Check for the private OPD2413 firmware at `/usr/lib/firmware/qcom/sm8750/erhai/vpu35_4v.mbn` and Iris video nodes. The firmware comes from local provisioning. Device numbers can vary. Decoder listings show compiled support or registered elements. Only testing a clip confirms decoding.
 
 Use a short local single-video MP4 or WebM with a known codec. Start with 1080p H.264, then repeat with HEVC, VP9, AV1 and 10-bit HEVC.
 
 ```sh
-python3 scripts/erhai-video.py verify sample.mp4
-python3 scripts/erhai-video.py mpv sample.mp4
-python3 scripts/erhai-video.py gst sample.mp4
+erhai-video verify sample.mp4
+erhai-video mpv sample.mp4
+erhai-video gst sample.mp4
 ```
 
 - `verify` explicitly selects a software decoder and the matching V4L2 decoder. It compares up to 60 decoded frames in order, converted to NV12 or P010. Missing devices, empty output and mismatches fail. This tests decoded pixels. Check timing and display separately.
@@ -39,7 +41,7 @@ ls -l /dev/dri/by-path/ /dev/dri/renderD*
 node=/dev/dri/renderD128
 LIBVA_DRIVER_NAME=v4l2 vainfo --display drm --device "$node"
 erhai-gst-va gst-inspect-1.0 va
-python3 scripts/erhai-video.py gst-va sample.mp4
+erhai-video gst-va sample.mp4
 erhai-gst-va gst-play-1.0 sample.mp4
 ```
 
@@ -52,8 +54,8 @@ Test H.264, HEVC and VP9 separately. The `gst-va` check forces a VA element and 
 Check `vainfo` for the requested profile with `VAEntrypointEncSlice` and `ffmpeg -encoders` for the VA encoder. Run the following with the MSM node selected above. Each command generates 60 NV12 frames at 720p, requests a specific VA encoder and checks that the software decoder returns all 60 frames from the temporary file. Verify the Iris interrupt count in `/proc/interrupts` increases during an otherwise idle run. Record the profile, output quality and sustained rate separately before relying on recording or streaming.
 
 ```sh
-python3 scripts/erhai-video.py encode-h264 --device "$node"
-python3 scripts/erhai-video.py encode-hevc --device "$node"
+erhai-video encode-h264 --device "$node"
+erhai-video encode-hevc --device "$node"
 ```
 
 ## Browsers

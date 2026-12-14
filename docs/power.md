@@ -1,6 +1,6 @@
 # Erhai thermal and power checks
 
-Run `python3 scripts/inspect-power.py` from this checkout on the tablet. Save snapshots on battery, on USB power and during normal sustained use. The script reads sysfs and queries systemd without changing settings. A missing reading can mean insufficient access or an unloaded driver.
+On the tablet, install the optional tools with `sudo pacman -Syu --needed erhai-tools` and run `erhai-power`. Images omit this package. From a source checkout you can also run `python3 scripts/inspect-power.py`. Save snapshots on battery, on USB power and during normal sustained use. The script reads sysfs and queries systemd without changing settings. A missing reading can mean insufficient access or an unloaded driver.
 
 ## What to check
 

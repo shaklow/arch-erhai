@@ -7,6 +7,8 @@ on:
       - .github/workflows/video.yml
       - scripts/erhai-video.py
       - tests/test_video.py
+      - scripts/inspect-power.py
+      - tests/test_inspect_power.py
 permissions:
   contents: read
 jobs:
@@ -51,3 +53,14 @@ jobs:
           test ! -e /usr/lib/dri/v4l2_drv_video.so
           ffmpeg -hide_banner -decoders > decoders
           grep -w h264_v4l2m2m decoders
+      - name: Verify optional diagnostic package installation and removal
+        run: |
+          test ! -e /usr/bin/erhai-video
+          test ! -e /usr/bin/erhai-power
+          pacman -S --needed --noconfirm erhai-tools
+          pacman -Qk erhai-tools
+          erhai-video status
+          erhai-power
+          pacman -R --noconfirm erhai-tools
+          test ! -e /usr/bin/erhai-video
+          test ! -e /usr/bin/erhai-power
