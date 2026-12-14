@@ -44,6 +44,9 @@ def snapshot(root):
         yield f"{c.name} {kind} {read(c / 'cur_state')}/{read(c / 'max_state')}"
     if not found:
         yield "qcom-battmgr-charge cooling device not visible"
+    state = read(root / 'class/power_supply/sc8547-svooc/device/ufcs_session')
+    if state in {'disabled', 'idle', 'transition', 'active'}:
+        yield f'ufcs_session={state}'
     for contract in sorted(root.glob('class/power_supply/*/charge_contract')):
         fields = [item for item in read(contract).split()
                   if '=' in item and item.split('=', 1)[0] in CONTRACT_FIELDS]

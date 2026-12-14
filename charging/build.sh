@@ -19,7 +19,7 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-ufcs2)
+args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-ufcs3)
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -m CHARGER_SC8547 -m CHARGER_SC8547_SVOOC \
     -m OPLUS_UFCS_CLASS -m BATTERY_QCOM_BATTMGR
@@ -37,7 +37,7 @@ test -s "$out/drivers/power/supply/ufcs/ufcs_class.ko"
 modinfo -F parm "$out/drivers/power/supply/sc8547_svooc.ko" | grep '^ufcs_buck:'
 modinfo -F depends "$out/drivers/power/supply/sc8547_svooc.ko" | grep ufcs_class
 release=$(make -s "${args[@]}" kernelrelease)
-[[ $release == 7.3.7-perpetua-erhai-ufcs2 ]]
+[[ $release == 7.3.7-perpetua-erhai-ufcs3 ]]
 dest=$out/candidate
 make "${args[@]}" INSTALL_MOD_PATH="$dest" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$dest/lib/modules/$release/build" "$dest/lib/modules/$release/source"

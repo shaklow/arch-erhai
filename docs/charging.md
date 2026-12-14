@@ -1,60 +1,33 @@
-# OPD2413 charging candidate
+# Denial native charging with optional UFCS
 
-This is a separate kernel build for the C.34 QBG board. The normal UniXNU kernel and its package workflow still use the original Denial charging drivers. Never mix the candidate DTB or modules with that kernel. Do not use the candidate on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) first.
+The signed kernel keeps Denial's charging policy. The separate `7.3.7-perpetua-erhai-ufcs3` build adds a fixed UFCS contract to that same policy. It is for supervised OPD2413 testing on the C.34 Qualcomm QBG configuration only. Confirm a [UFCS-capable project and gauge](erhai-variants.md) before testing. The board label alone cannot establish compatibility. The previous [Ubuntu-based plc4 implementation](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) is archived.
 
-## Implementation
+## What changes
 
-- [Perpetua](https://github.com/denialwm/linux-perpetua/tree/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8) supplies Linux 7.3.7, the PMIC GLINK transport, WCD939x USB switch and pen charging. The build disables both Perpetua SC8547 drivers. The Ubuntu GLINK wake filter API is unavailable here, so cable wake requires independent testing.
-- [Ubuntu's power supply stack](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply) supplies the battery manager, SC8547A dual pump driver, SUPERVOOC curves, UFCS, PPS, fixed PD and QC arbitration. Each of the 39 imported files is verified against [its Git blob ID](../charging/ubuntu.files). The UFCS driver retains its unauthenticated current limit for applicable adapters when private authentication data is absent. No keys are included. Protocol support does not establish negotiated wattage.
-- The [integration patch](../charging/ubuntu-plc.patch) uses Perpetua's DPDM mux. By default any nonzero cooling request pauses charging. See the optional graded test below. The connector sensors, firmware gate, cell curves, voltage, full-charge and watchdog exits remain in force. The candidate uses Ubuntu threshold handling with the Arch 20–100% end range. The plc4 candidate adds a supervised low-battery override for pause and PLC. Avoid unattended discharge while holding.
-- [PLC feedback](../charging/erhai_plc.h) adapts [Denial's controller](https://github.com/denialwm/linux-perpetua/commit/eef287c3636) to Ubuntu's 100 mA request units. It targets +100 mA at the pack with a ±200 mA dead band, updates at most once per second and stays within 1–3.5 A on the adapter side. The stock request ceiling always wins. A ceiling below 1 A or reaching the configured end threshold exits PLC. At minimum current the battery may still gain charge.
+- [Perpetua 0c4e7e76](https://github.com/denialwm/linux-perpetua/tree/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8) supplies qcom_battmgr, sc8547_charger, sc8547_svooc, board data, charging limits, low-battery recovery, PLC and thermal policy. The [integration patch](../charging/denial.patch) adds input arbitration and access to the master PHY. The normal Iris patch is included.
+- The [manifest](../charging/ubuntu.files) pins 29 files under [Ubuntu's UFCS directory](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/ufcs). No Ubuntu battery manager, second SC8547 driver, private keys or replacement device tree is installed. Dynamic PPS and active QC negotiation are outside this build. Denial's original fixed PD remains available.
+- The [UFCS worker](../charging/erhai_ufcs.inc) runs inside Denial's serial charger worker. It is disabled at module load unless explicitly requested. Only Fast with automatic battery charging on a plain DCP can proceed after both native silent retries. Allow at least 20 seconds for those retries. Any valid SuperVOOC frame blocks the fallback for that connection. Native PLC stays specific to SuperVOOC.
+- The fallback requires both pumps stopped, input limited to 500 mA, exclusive D+/D− routing, valid battery and connector samples, no thermal vote or OTG request and 4.5–5.5 V measured input. Battery admission requires 15 to below 40 °C, 3.30 to below 4.35 V and less than 90% charge. A reported cable capability covering 9 V and 1.5 A is mandatory. Some adapters or cables will therefore remain at normal charging.
+- Only a confirmed 9 V, 1.5 A contract with measured 8.5–9.5 V can lift the buck ceiling to 1.5 A. The 13.5 W ceiling describes input. Battery power depends on losses and system load. Higher-power pump modes and UFCS bypass are excluded.
+- During charging the worker polls at 750 ms intervals with a 3 s source watchdog. Derating, lost telemetry, a mode change, controller fault, thermal limit, firmware shutdown request or disconnect causes exit. The driver requests a lower input limit, stops UFCS and waits for offline or measured 4.5–5.5 V before returning control to the normal ramp. An unresolved exit blocks suspend. Verify physical VBUS and recovery independently.
 
-## Build and check
+## Build and verification
 
-Use the [native build dependencies](perpetua.md) and a Linux checkout containing the pinned Perpetua commit. Use an empty output directory outside the checkout. Staging downloads source over HTTPS and changes only a disposable worktree.
+Use a native ARM64 host with the [kernel dependencies](perpetua.md). Run from the repository root with a local Perpetua clone containing the pinned commit. Use a new empty output directory. Staging applies patches in a temporary worktree.
 
 ```sh
-for test in plc thermal floor; do
-    gcc -Wall -Wextra -Werror "charging/test-$test.c" -o "/tmp/test-$test" || exit 1
-    "/tmp/test-$test" || exit 1
-done
-python3 -m unittest discover -s tests
-bash charging/build.sh /path/to/linux-perpetua /path/to/output
+gcc -Wall -Wextra -Werror -fsanitize=undefined charging/test-ufcs.c -o /tmp/test-ufcs
+/tmp/test-ufcs
+gcc -Wall -Wextra -Werror -Wno-unused-parameter -fsanitize=undefined charging/test-session.c -o /tmp/test-session
+/tmp/test-session
+bash charging/build.sh /path/to/linux-perpetua /path/to/empty-output
 ```
 
-The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-plc4`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
+The [candidate workflow](../.github/workflows/charging-candidate.yml) runs on a `charging-test-*` tag. The artifact includes Image, matching DTB, modules, config, release and a separate checksum. Verify with `sha256sum -c charging-candidate.sha256`. It needs a matching initramfs. Keep the known-good signed kernel and fallback intact. No automatic ESP changes, installation or signed publication occur.
 
-The [native plc2 build](https://github.com/shaklow/arch-erhai/actions/runs/49089204079) passed on 2026-12-13 after importing the IIO_CONSUMER namespace for SC8547A. The test archive is separate from the signed Perpetua packages. Runtime charging behaviour still requires supervised device tests.
+## Hardware checks
 
-## Low-battery recovery in plc4
-
-The [floor patch](../charging/floor.patch) follows [Denial’s default thresholds](https://github.com/denialwm/linux-perpetua/blob/0c4e7e76fc3d54fdea38b6994f89443a24aa73b8/drivers/power/supply/qcom_battmgr.c#L811-L826). During a pause or PLC request, a valid charge reading below 15% latches recovery until the reading reaches 20%. A first sample of 15–19% leaves the hold in place. Releasing the hold clears the latch on the next policy pass. The latch lives in RAM. The saved user request stays unchanged.
-
-Only the normal buck controller may resume charging. The driver first withdraws PLC and requests release of the pump and fixed-voltage routes. It requires an online source, 4.5–5.5 V input, connector clearance and a valid charge reading. A cooling vote, OTG, suspend preparation, charge timeout, pending end-of-charge handoff or failed contract release blocks permission. A failed battery read preserves the latch but withdraws permission. The worker checks the conditions again each pass. The normal cell, temperature and current checks still apply.
-
-In `erhai-charge` and [power snapshots](power.md), read `floor_low` as the latch, `floor_valid` as a valid sample for a hold and `floor_recovery` as policy permission. Check `buck_enable`, `buck_error` and signed pack current separately. A blocked or weak input can still let the battery discharge. Active recovery vetoes suspend. The freezable worker cannot promise a threshold wake while the tablet is already asleep. Recheck after resume. At 20% the hold resumes. To restart PLC, establish a new SuperVOOC session in auto mode first.
-
-## Controls and hardware acceptance
-
-Use `erhai-overrides 1-3` or later. The command `erhai-charge` reports the requested mode and the kernel's USB charge_contract. Settings are restored after reboot. A request readback alone cannot verify actual current.
-
-1. Verify the board and gauge, preserve a known bootable fallback and check temperature sensors before attaching a charger. Start with `sudo erhai-charge standard` to exclude pump protocols. Verify normal USB, headset, OTG, pen, thermal response and suspend/resume.
-2. Select `sudo erhai-charge auto` and record the contract and battery current for each compatible source. Verify return to ordinary charging after disconnects and failed negotiations.
-3. Only during an established SUPERVOOC session, select `sudo erhai-charge plc`. Check `plc_active=1`, both pump legs, signed pack current, temperature and SOC under varying load. A paused request on PPS, UFCS, another source or a fresh attachment stays on ordinary input. To re-enter PLC, return to auto and wait for serial delivery before requesting PLC again.
-4. Use `sudo erhai-charge pause` to exit pump charging and request firmware inhibit. Test unplug, replug, reboot, the end threshold, and recovery after a failed route change. Reset with `sudo erhai-charge auto` and `sudo erhai-charge limit 100`. Log evidence in the [hardware matrix](hardware-matrix.md).
-
-### Adapter and transition checks
-
-- For an OPPO 100 W adapter use the matching cable. Record the port, `protocol`, `state`, both pump currents and battery power. Confirm delivery before requesting PLC. Adapter rating alone cannot predict the negotiated power.
-- Test the UFCS adapter separately in auto mode. Record whether `protocol=ufcs` is sustained or the source falls back to PPS, fixed PD or ordinary input. PLC must remain inactive on UFCS and PPS. The [adapter authentication path](https://github.com/yzddmr6/linux-sm8750/blob/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/sc8547a.c#L3622-L3647) caps applicable unverified sources at 4 A. Other limits still apply.
-- Observe normal threshold crossings under supervision. Verify that the fast route exits before recovery, and that `plc_active` and `floor_recovery` never read 1 together. Compare recovery, unplug and reconnect, a charger swap, and a separate suspend/resume test at a safe charge level. Never force a deep discharge, sensor fault or thermal trip. Stop if readings disappear, temperatures rise unexpectedly or charge continues despite a stop request.
-
-## Optional graded cooling test
-
-Keep the default pause policy until supervised tests are possible. The isolated candidate accepts the load-time option `qcom_battmgr.graded_cooling=1`. Check `graded=1` in `charge_contract` to confirm the module received it. Remove the option and reboot to restore defaults.
-
-The [cooling patch](../charging/cooling.patch) uses the Erhai board thermistor through the kernel cooling device. Trips at 42, 44, 46, 48, 50 and 52 °C map to states 1–6 with battery current ceilings of 3.9, 3.4, 2.9, 2.4, 1.9 and 1.4 A. State 7 (54 °C) stops charging. The thermal governor controls transitions with hysteresis. Cell policy, the saved limit and firmware maximum can lower each ceiling further.
-
-A cooling vote requests release of fast charging and PLC. Only normal buck charging can resume after source checks including 4.5–5.5 V VBUS and a positive FCC readback within the ceiling. The worker checks subsequent battery samples against the previous readback. A failed FCC check or buck supervision error requests output disable and latches `thermal_fault=1` until state zero. Lost communication can prevent a disable command reaching firmware. Readback cannot prove physical enforcement.
-
-Record [power snapshots](power.md), VBUS and signed battery current at baseline, under ordinary load, after a cable change and on recovery. Verify user hold and end thresholds still win. Stop if current exceeds the cap, a pump remains active, or telemetry fails. Never force thermal trips or bypass protections. Keep the production kernel available.
+1. Keep the default setting and compare boot, normal charging, low-battery policy, thresholds, USB data, headset, OTG, lid sleep and resume against the signed kernel. Test [erhai-charge](desktop.md#charging-on-opd2413) with the OPPO 100W adapter, its matching cable and a power meter. Confirm SuperVOOC and PLC separately. The adapter rating cannot establish tablet input power.
+2. On the candidate only, the read-only module parameter is `sc8547_svooc.ufcs_buck=1`. Enable it for a supervised test boot only. Check `/sys/module/sc8547_svooc/parameters/ufcs_buck` and run `python3 scripts/inspect-power.py`. The attribute `/sys/class/power_supply/sc8547-svooc/device/ufcs_session` reports disabled, idle, transition or active. The SuperVOOC online field counts only the native pump session.
+3. Compare a known UFCS charger with a plain 5 V source, QC and PD. Record the cable, negotiated protocol, USB voltage and current, signed pack current and [thermal snapshots](power.md). Verify the first transition to 9 V under supervision. Disconnect if voltage, temperatures or current cannot be confirmed.
+4. Verify Standard, pause, threshold hold, cable removal, reconnect and suspend exit. Check the UFCS attribute separately because the ordinary pause command waits for SuperVOOC only. Ensure the route returns to idle and input drops before trying a different adapter. Repeat with the option omitted to restore native policy. Hardware acceptance remains pending.

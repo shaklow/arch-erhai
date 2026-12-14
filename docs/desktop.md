@@ -38,7 +38,7 @@ Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pac
 
 ## Charging on OPD2413
 
-For the [Ubuntu charging candidate](charging.md), use erhai-overrides 1-3 or later. Its PLC eligibility, thermal response and low-SOC behaviour differ. The following table describes the default Perpetua kernel.
+The separate [UFCS candidate](charging.md) retains the Perpetua controls below. Its optional UFCS buck session has a separate status attribute. PLC continues to require SuperVOOC.
 
 Phonewave with `erhai-overrides 1-2` adds an optional command-line policy. Run `erhai-charge` to read the USB type, SC8547 session, battery state, threshold and signed battery power. Voltage times current estimates net battery power. A positive reading means the battery is gaining charge. USB type does not identify every adapter protocol.
 

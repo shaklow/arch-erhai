@@ -221,7 +221,7 @@ index 9e1de8c..721ae27 100644
  			       unsigned int mode)
  {
 diff --git a/drivers/power/supply/sc8547_svooc.c b/drivers/power/supply/sc8547_svooc.c
-index 1e4b08b..9724fcd 100644
+index 1e4b08b..1dfc29c 100644
 --- a/drivers/power/supply/sc8547_svooc.c
 +++ b/drivers/power/supply/sc8547_svooc.c
 @@ -23,6 +23,8 @@
@@ -340,7 +340,7 @@ index 1e4b08b..9724fcd 100644
 +	&dev_attr_ufcs_session.attr,
 +	NULL,
 +};
-+ATTRIBUTE_GROUPS(erhai);
++static const struct attribute_group erhai_group = { .attrs = erhai_attrs };
 +
  static int svooc_probe(struct auxiliary_device *adev,
  		       const struct auxiliary_device_id *id)
@@ -359,7 +359,7 @@ index 1e4b08b..9724fcd 100644
  	if (ret)
  		return ret;
  	dev_set_drvdata(dev, sv);
-+	ret = devm_device_add_groups(dev, erhai_groups);
++	ret = devm_device_add_group(dev, &erhai_group);
 +	if (ret)
 +		return ret;
  	mod_delayed_work(system_highpri_wq, &sv->work, 0);

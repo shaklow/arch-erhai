@@ -14,7 +14,7 @@ New installs share one ext4 partition across Arch, applications and home directo
 
 Hardware acceptance is pending. All three installation paths repartition storage and erase Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
 
-Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Ubuntu charging and Denial PLC candidate](docs/charging.md) has a separate build and requires hardware validation.
+Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Denial native UFCS candidate](docs/charging.md) has a separate build and requires hardware validation.
 See [thermal and power checks](docs/power.md) for a read-only device inspection.
 Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-iris-va-support) adds GStreamer playback and H.264 and HEVC encoder checks.
 
