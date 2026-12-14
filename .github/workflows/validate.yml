@@ -25,6 +25,8 @@ jobs:
           "$RUNNER_TEMP/test-plc"
           gcc -Wall -Wextra -Werror charging/test-thermal.c -o "$RUNNER_TEMP/test-thermal"
           "$RUNNER_TEMP/test-thermal"
+          gcc -Wall -Wextra -Werror charging/test-floor.c -o "$RUNNER_TEMP/test-floor"
+          "$RUNNER_TEMP/test-floor"
           systemd-analyze verify --man=no packages/erhai-overrides/erhai-charge.service
           python3 -m unittest discover -s tests
           git diff-tree --root --check HEAD

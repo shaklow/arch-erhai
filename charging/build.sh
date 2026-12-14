@@ -19,7 +19,7 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-plc2)
+args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-plc3)
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \
     -m CHARGER_SC8547A -m OPLUS_UFCS_CLASS -m CHARGER_ERHAI_PPS
@@ -34,7 +34,7 @@ board=$out/arch/arm64/boot/dts/$dtb
 bash "$project/kernel/check-dtb.sh" "$board"
 [[ $(fdtget "$board" /pmic-glink compatible) == oneplus,pad2pro-pmic-glink* ]]
 release=$(make -s "${args[@]}" kernelrelease)
-[[ $release == 7.3.7-perpetua-erhai-plc2 ]]
+[[ $release == 7.3.7-perpetua-erhai-plc3 ]]
 dest=$out/candidate
 make "${args[@]}" INSTALL_MOD_PATH="$dest" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$dest/lib/modules/$release/build" "$dest/lib/modules/$release/source"
