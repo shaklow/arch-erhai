@@ -6,7 +6,17 @@
 
 ## 准备上游安装包
 
-使用上游 macOS `v0.9.1` 的固定提交 `aa23e8882080121b10217f15e56ccbdbbdb60450`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md)
+**所有新装模式都使用单一 ext4 根分区。** 三系统将上游的 `linux_rootfs` 与 `linux_data` 预算合并。使用相同容量参数时，ESP、NVRAM 与 macOS 的起止位置保持不变，分区编号会改变。已有双分区设备不会自动合并。不要删除分区或在已有系统上运行全新安装流程。
+
+三系统必须使用本项目适配的安装器。先在主机安装 Git 和 jq，设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。双系统和单系统仍使用各自说明中的干净上游目录。
+
+```bash
+MACOS_PROJECT="$HOME/unixnu-arch-v0.9.1"
+"$ARCH_ERHAI/scripts/prepare-unixnu.sh" "$MACOS_PROJECT" || exit 1
+cd "$MACOS_PROJECT"
+```
+
+使用上游 macOS `v0.9.1` 的固定提交 `aa23e8882080121b10217f15e56ccbdbbdb60450`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。构建与安装使用相同的设备容量及分配参数。例如 256 GB 机型可以指定 `--android-gib 64 --linux-gib 72`，Linux 将获得一个 72 GiB 根分区。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 保留足够空间。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md)
 
 ```sh
 python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE"
@@ -34,7 +44,7 @@ PY
 
 在 aarch64 Arch Linux ARM 主机上操作。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。内核 `7.3.7-perpetua-erhai-1` 已通过 [ARM64 打包和模拟启动文件检查](https://github.com/shaklow/arch-erhai/actions/runs/49089702893)，尚未实机验证。请从签名 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和对应版本的 Perpetua 内核实体包。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](perpetua.md) · [本地固件](package-migration.md)
 
-以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile phonewave`。60 GiB 对应上游固定的 Linux 系统分区。
+以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，四个 `*_PKG` 变量为已核对的包路径。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
 ```sh
 IMAGE="$PWD/arch-linux_rootfs.ext4"
@@ -74,26 +84,27 @@ sudo umount "$ROOT"
 sudo e2fsck -fn "$IMAGE"
 ```
 
-首次安装的 Arch 只有 Perpetua 内核，两个 Arch 菜单项初始都指向它。卸载镜像后，使用上游稀疏镜像转换器。`MACOS_PROJECT` 为上游检出目录，`DEVICE_SERIAL` 为已经核对的平板 fastboot 序列号。
+首次安装的 Arch 只有 Perpetua 内核，两个 Arch 菜单项初始都指向它。以下步骤仅用于三系统全新安装。单系统和双系统请返回各自的 trial 流程。
 
-```sh
-python3 - "$MACOS_PROJECT" "$IMAGE" "$PWD/linux_rootfs.img" <<'PY'
-import sys
-sys.path.insert(0, sys.argv[1] + '/tools/installer')
-from sparse import encode
-print(encode(sys.argv[2], sys.argv[3]))
-PY
+在 Linux 主机上使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和两个内核的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏镜像。此工具不会刷机。
+
+```bash
 fastboot -s "$DEVICE_SERIAL" getvar partition-size:linux_rootfs
+read -r -p 'linux_rootfs 分区字节数（含 0x） ' ROOT_BYTES
+SPARSE="$PWD/linux_rootfs.img"
+python3 "$ARCH_ERHAI/installer/unixnu_root.py" --upstream "$MACOS_PROJECT" \
+  --state "$INSTALL_WORK/install-state.json" --serial "$DEVICE_SERIAL" \
+  --partition-size "$ROOT_BYTES" --rootfs "$IMAGE" --output "$SPARSE" || exit 1
 ```
 
-核对分区大小为 `0xf00000000`（60 GiB），再按上游安装的 Linux 步骤擦除并刷入指定设备的 `linux_rootfs`。
+仅在生成成功且输出的 PARTUUID 和容量与目标一致时执行。**这会清空 linux_rootfs。** 不要用于系统更新、恢复或保留已有 Linux 的安装。
 
-```sh
-fastboot -s "$DEVICE_SERIAL" erase linux_rootfs
-fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
+```bash
+fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
+  fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$SPARSE"
 ```
 
-`linux_data` 可留作后续手动配置的 Linux 数据分区。初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
+初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
 
 在支持的横屏图形模式下，`v0.9.1` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
 
@@ -109,7 +120,7 @@ fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$PWD/linux_rootfs.img"
 
 ## 增量升级 macOS 和 UniXNU
 
-已安装 macOS 的设备可用 `v0.9.1` 安装包运行上游 `tools/install update`。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.9.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md#升级)
+**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.9.1 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.9.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.9.1/docs/INSTALL.md#升级)
 
 ## 真机验收
 

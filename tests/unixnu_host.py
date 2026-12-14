@@ -39,14 +39,14 @@ def layouts(layout):
         single = dual.plan(layout, old, layout.CFG['android_gib'])
         new = dual.plan(layout, old, 96)
         assert single.parts[:14] == old.parts[:14]
-        assert single.part('linux_data').size == new.part('linux_data').size + 80 * dual.GIB
+        assert single.part('linux_rootfs').size == new.part('linux_rootfs').size + 80 * dual.GIB
         assert single == layout.parse(report(single))
         assert old == layout.parse(report(old))
         assert new == layout.parse(report(new))
         assert old.parts[:14] == new.parts[:14]
         assert old.part('userdata').guid == new.part('userdata').guid
-        assert [p.name for p in new.parts[15:]] == ['linux_rootfs', 'macos_esp', 'macos_nvram', 'linux_data']
-        assert new.part('linux_rootfs').size == 60 * dual.GIB
+        assert [p.name for p in new.parts[15:]] == ['macos_esp', 'macos_nvram', 'linux_rootfs']
+        assert new.part('linux_rootfs').size > 68 * dual.GIB
         assert new.parts[-1].last == old.last
         assert '--delete=14' not in layout.commands(old, new)
         for unsafe, gib in ((old, 15), (old, 512), (new, 96)):
@@ -126,6 +126,20 @@ def boot(repo, folder, api, layout, mode):
     with (work / 'esp.sparse').open('rb') as stream:
         stream.seek(28 + 12 + 28)
         assert int.from_bytes(stream.read(4), 'little') == after.part('macos_esp').first
+    plan_path = work / 'dual.json'
+    state = dual.json.loads(plan_path.read_text())
+    split = dual.plan(layout, old, state['android_gib'], legacy_restore=True)
+    plan_path.write_text(dual.json.dumps(dict(state, table=dual.asdict(split))))
+    try:
+        dual.load_plan(app, api, layout)
+    except ValueError as e:
+        assert 'obsolete layout' in str(e)
+    else:
+        raise AssertionError('Accepted split layout for a new trial')
+    app.args.action = 'restore'
+    assert dual.load_plan(app, api, layout)[1:] == (before, split)
+    plan_path.write_text(dual.json.dumps(state))
+    app.args.action = 'trial'
     # An interrupted or modified trial must not prevent recovery from the original backup.
     (work / 'nvram.sparse').write_bytes(b'tampered')
     try:

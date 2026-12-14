@@ -56,7 +56,7 @@ def upstream(repo):
     return main, layout
 
 
-def plan(layout, stock, android_gib):
+def plan(layout, stock, android_gib, *, legacy_restore=False):
     """Keep the protected prefix and userdata identity. Last partition takes the remainder."""
     need(stock.sectors in layout.DISK_PRESETS.values(), 'Unrecognized 256/512 GB disk size')
     need(layout.validate(stock) == 'stock', 'Fresh installation requires a stock GPT')
@@ -66,13 +66,18 @@ def plan(layout, stock, android_gib):
     user = stock.part('userdata')
     parts = stock.parts[:14] + [replace(user, last=user.first + android_gib * sectors - 1)]
     first = layout.align(parts[-1].last + 1)
-    for name, count in (('linux_rootfs', cfg['linux_root_gib'] * sectors),
-                        (layout.ESP_NAME, sectors),
-                        (layout.NVRAM_NAME, cfg['macos_nvram_mib'] * layout.MIB // layout.SECTOR),
-                        ('linux_data', None)):
+    boot = [(layout.ESP_NAME, sectors),
+            (layout.NVRAM_NAME, cfg['macos_nvram_mib'] * layout.MIB // layout.SECTOR)]
+    minimum = cfg['linux_root_gib'] * sectors
+    volumes = [*boot, ('linux_rootfs', None)]
+    if legacy_restore:
+        volumes = [('linux_rootfs', minimum), *boot, ('linux_data', None)]
+    for name, count in volumes:
         last = stock.last if count is None else first + count - 1
-        need(first == layout.align(first) and last <= stock.last and
-             (count or last - first + 1 >= 8 * sectors), 'Insufficient space for ' + name)
+        need(first == layout.align(first) and last <= stock.last, 'Insufficient space for ' + name)
+        if count is None:
+            need(last - first + 1 >= 8 * sectors + (0 if legacy_restore else minimum),
+                 'Insufficient Linux space')
         parts.append(layout.Partition(len(parts) + 1, first, last, name, layout.TYPES[name],
                                       str(uuid.uuid4()).upper()))
         first = last + 1
@@ -134,7 +139,7 @@ def build(args, api):
 
 
 def check_root(image, part):
-    need(image.is_file() and image.stat().st_size == part.size, 'Expected raw 60 GiB Arch ext4 image')
+    need(image.is_file() and image.stat().st_size <= part.size, 'Image exceeds root partition')
     run('e2fsck', '-fn', image)
     link = capture("debugfs", "-R", "stat /boot/erhai", image)
     pointer = re.search(r'Fast link dest: "(\.erhai-unixnu/set-[-a-z0-9_]+)"', link)
@@ -148,6 +153,43 @@ def check_root(image, part):
         for item in ('dtb', 'vmlinuz', 'initrd.img'):
             stat = capture('debugfs', '-R', 'stat ' + path + '/' + item, image)
             need('Type: regular' in stat and re.search(r'\bSize:\s+[1-9]', stat), 'Missing ' + item)
+
+
+def expand_ext4(image, target, size):
+    """Grow an offline sparse copy only. Keep the original for a retry."""
+    need(size >= image.stat().st_size and size % 4096 == 0, 'Invalid ext4 target size')
+    need(not target.exists() and not target.is_symlink(), 'Choose a fresh ext4 output')
+    run('cp', '--sparse=always', '--reflink=auto', '--', image, target)
+    with target.open('r+b') as stream:
+        stream.truncate(size)
+    run('e2fsck', '-fp', target)
+    run('resize2fs', target)
+    run('e2fsck', '-fn', target)
+    header = capture('dumpe2fs', '-h', target)
+
+    def field(name):
+        value = re.search('^' + name + r':\s+(\d+)$', header, re.M)
+        need(value, 'Missing ext4 field ' + name)
+        return int(value[1])
+
+    # resize2fs may omit a partial final block group too small for its metadata.
+    capacity = field('Block count') * field('Block size')
+    need(0 <= size - capacity < field('Blocks per group') * field('Block size'),
+         'Unexpected ext4 capacity')
+    need(target.stat().st_size == size, 'Unexpected raw image length')
+
+
+def stage_root(api, image, part, sparse):
+    need(not sparse.exists() and not sparse.is_symlink(), 'Choose a new sparse output path')
+    need(image.is_file() and image.stat().st_size == 60 * GIB, 'Expected raw 60 GiB Arch image')
+    check_root(image, part)
+    with tempfile.TemporaryDirectory(dir=sparse.parent) as tmp:
+        grown = Path(tmp) / 'root.ext4'
+        pending = Path(tmp) / 'root.sparse'
+        expand_ext4(image, grown, part.size)
+        api.encode(grown, pending)
+        need(api.logical_size(pending) == part.size, 'Invalid sparse root image')
+        os.link(pending, sparse)
 
 
 def check_trial(report):
@@ -224,8 +266,10 @@ def load_plan(app, api, layout):
         for name in ('boot-target.img', 'esp.sparse', 'nvram.sparse'):
             need(sha(work / name) == state['hashes'][name], 'Changed ' + name)
     old = layout.parse((work / 'backup/table.txt').read_text())
-    need(old.guid == record['disk_guid'] and len(state['table']['parts']) == 19, 'Wrong saved disk')
-    new = plan(layout, old, state['android_gib'])
+    legacy = app.args.action == 'restore' and len(state['table']['parts']) == 19
+    new = plan(layout, old, state['android_gib'], legacy_restore=legacy)
+    need(old.guid == record['disk_guid'] and len(state['table']['parts']) == len(new.parts),
+         'Wrong saved disk or obsolete layout')
     for i, saved in enumerate(state["table"]["parts"][15:], 15):
         new.parts[i] = replace(new.parts[i], guid=str(uuid.UUID(saved["guid"])).upper())
     need(asdict(new) == state['table'] and len({p.guid for p in new.parts}) == len(new.parts),
@@ -238,11 +282,8 @@ def load_plan(app, api, layout):
 def trial(app, api, layout, record, old, new):
     work = app.work
     root = app.args.rootfs
-    check_root(root, new.part('linux_rootfs'))
     sparse = work / 'linux-root.sparse'
-    need(not sparse.exists(), 'Trial already staged. Retain all backups.')
-    api.encode(root, sparse)
-    need(api.logical_size(sparse) == new.part('linux_rootfs').size, 'Invalid sparse root image')
+    stage_root(api, root, new.part('linux_rootfs'), sparse)
     app.connect()
     app.check_memory()
     need(app.table == old and app.boot_info() == record['current'], 'Device changed since preparation')
@@ -258,7 +299,7 @@ def trial(app, api, layout, record, old, new):
     for part in new.parts[14:]:
         need(int(app.fb.variable('partition-size:' + part.name), 16) == part.size,
              'Stale fastboot partition ' + part.name)
-    for name in ('userdata', 'metadata', 'linux_data'):
+    for name in ('userdata', 'metadata', 'linux_rootfs'):
         app.fb.run('erase', name)
     for name, path in ((layout.ESP_NAME, work / 'esp.sparse'), (layout.NVRAM_NAME, work / 'nvram.sparse'),
                        ('linux_rootfs', sparse)):

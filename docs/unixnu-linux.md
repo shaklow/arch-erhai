@@ -4,7 +4,7 @@
 
 UniXNU v0.9.1 的独立 Stage 0 不嵌入 Android 内核。默认零等待直启 Arch，开机按住音量键可进入菜单，选择备用内核、重启、关机或 Fastboot。没有 Android 和 macOS 入口。要继续使用 Android，请按[双系统说明](unixnu-dual.md)安装。
 
-保留前 14 个原厂分区（包括 super）及其他固件，userdata 按上游最小值保留 16 GiB。Linux 根分区占 60 GiB。保留 UniXNU 使用的 macos_esp（1 GiB）和空的 macos_nvram（8 MiB），无需安装 macOS。剩余空间全部划给 linux_data，初始为空，需自行格式化和挂载。软件源更新不会改变现有系统的引导模式。
+保留前 14 个原厂分区（包括 super）及其他固件，userdata 按上游最小值保留 16 GiB。保留 UniXNU 使用的 macos_esp（1 GiB）和空的 macos_nvram（8 MiB），无需安装 macOS。剩余空间全部划给 linux_rootfs（至少 68 GiB），系统、应用和 /home 共享 ext4。软件源更新不会改变现有系统的引导模式。
 
 ## 1. 生成私人引导包
 
@@ -47,9 +47,11 @@ echo "$PARTUUID"
 
 在 ARM64 Arch 主机上按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像。使用上面打印的 PARTUUID，安装 `erhai-boot 0.1.0-5`、`erhai-boot-switch 0.9.1-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
 
+60 GiB 只是基础镜像尺寸。trial 会先用 GNU coreutils 和 resize2fs 在工作目录扩容镜像副本，检查 ext4 后再生成稀疏镜像，原文件保留。工作目录需支持稀疏文件和硬链接，并预留副本及输出空间。请使用本版 prepare 创建的新计划，旧版分区计划仅用于恢复原厂。不要使用三系统的补丁目录。
+
 ## 3. 破坏性安装与试启动
 
-**从这里开始会丢失数据。** 确认备份完整并保持供电。安装器暂存 RAM 安装器到 boot_a，改写 GPT，擦除 userdata、metadata 和 linux_data，刷入 ESP、空 NVRAM 和 Arch 根分区，最后临时启动独立镜像。
+**从这里开始会丢失数据。** 确认备份完整并保持供电。安装器暂存 RAM 安装器到 boot_a，改写 GPT，擦除 userdata、metadata 和 linux_rootfs，刷入 ESP、空 NVRAM 和 Arch 根分区，最后临时启动独立镜像。
 
 ```bash
 "${arch[@]}" trial "${device[@]}" --rootfs "$PRIVATE/arch-linux_rootfs.ext4" --erase-android

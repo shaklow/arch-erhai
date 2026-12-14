@@ -104,7 +104,7 @@ class DualTests(unittest.TestCase):
             new.part.return_value.size = 42
             record = {'current': app.boot_info.return_value}
             app.channel.run.return_value = 'GPT verification failed'
-            with patch.object(dual, 'check_root'), self.assertRaisesRegex(ValueError, 'Invalid GPT'):
+            with patch.object(dual, 'stage_root'), self.assertRaisesRegex(ValueError, 'Invalid GPT'):
                 dual.trial(app, api, layout, record, old, new)
             app.park_boot.assert_called_once()
             app.fb.flash.assert_not_called()

@@ -10,10 +10,9 @@
 
 | 名称 | 大小 | 用途 |
 |---|---:|---|
-| linux_rootfs | 60 GiB | Arch、内核、设备树和 initramfs |
 | macos_esp | 1 GiB | 上游 UEFI 按此名称寻找 FAT32 启动分区，只放 UniXNU、Ext4Dxe 和双系统菜单 |
 | macos_nvram | 8 MiB | 保留上游分区名与类型，初始化为空 |
-| linux_data | 剩余全部，至少 8 GiB | 留空供后续自行格式化和挂载 |
+| linux_rootfs | 剩余全部，至少 68 GiB | Arch、内核、应用和 /home 共享 ext4 |
 
 菜单默认为 Arch，保留 Arch 备用内核、Android、重启、关机和 Fastboot。Android 入口沿用上游的一次性重启机制。没有 macOS 菜单项或 APFS 分区。
 
@@ -58,9 +57,11 @@ echo "$PARTUUID"
 
 在 ARM64 Arch 主机上按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像。使用上面打印的 PARTUUID，安装 `erhai-boot 0.1.0-4`、`erhai-boot-switch 0.9.1-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
 
+60 GiB 只是基础镜像尺寸。trial 会先用 GNU coreutils 和 resize2fs 在工作目录扩容镜像副本，检查 ext4 后再生成稀疏镜像，原文件保留。工作目录需支持稀疏文件和硬链接，并预留副本及输出空间。请使用本版 prepare 创建的新计划，旧版分区计划仅用于恢复原厂。不要使用三系统的补丁目录。
+
 ## 3. 破坏性安装和临时启动
 
-**执行前再次确认备份。** 此步会将 RAM 安装器暂存到 boot_a，改写 GPT，擦除 userdata、metadata 和 linux_data，写入两个启动相关分区及 Arch。临时启动组合镜像前会设置一次性检测标记。镜像转换和刷写期间保持供电，不要拔线。
+**执行前再次确认备份。** 此步会将 RAM 安装器暂存到 boot_a，改写 GPT，擦除 userdata、metadata 和 linux_rootfs，写入两个启动相关分区及 Arch。临时启动组合镜像前会设置一次性检测标记。镜像转换和刷写期间保持供电，不要拔线。
 
 ```bash
 "${dual[@]}" trial "${device[@]}" --rootfs "$PRIVATE/arch-linux_rootfs.ext4" --erase-android

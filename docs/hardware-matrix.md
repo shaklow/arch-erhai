@@ -8,6 +8,7 @@ Physical-device testing is deferred. Ubuntu already reports results for its own 
 
 | Check | Initial evidence and acceptance |
 | --- | --- |
+| Unified ext4 root | Pending on both capacities. Compare GPT and filesystem sizes, check /home shares /, boot both kernel slots, verify a patched macOS update preserves GPT, Arch files, menu and user data. Test stock recovery separately. |
 | Arch only | Test [standalone Stage 0](unixnu-linux.md) on both storage sizes. Verify direct cold and warm boots, Linux-only inventory, volume-key fallback, Fastboot, trial guard, backup and stock restoration. Hardware results pending. |
 | Android + Arch | Verify [the dual path](unixnu-dual.md) separately on 256 and 512 GB hardware. Check backups, memory match, temporary Arch login, SDAM2 clear, persistent boot readback, Android recovery and cold and warm boots. Never mark the trial successful from the host alone. |
 | Iris decode | Run the [video checks](video.md) with 8-bit and 10-bit samples. Record frame matches, mpv decoder, GStreamer buffers and Firefox logs separately. |
