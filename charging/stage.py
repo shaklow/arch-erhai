@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the UFCS protocol alongside Denial drivers in a disposable Perpetua worktree."""
+"""Stage only the audited Ubuntu files in a disposable Perpetua worktree."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -27,22 +27,17 @@ def stage(root):
     lock = json.loads((HERE.parent / "sources.lock").read_text())
     if lock["perpetua_kernel"]["commit"] != BASE or lock["ubuntu_kernel"]["commit"] != DONOR:
         raise ValueError("review charging integration before changing either kernel pin")
-    entries = (HERE / "ubuntu.files").read_text().splitlines()
-    for entry in entries:
-        name = Path(entry.split()[3])
-        if ".." in name.parts or not name.is_relative_to("drivers/power/supply/ufcs"):
-            raise ValueError(f"refusing non-UFCS donor file {name}")
-    if (root / "drivers/power/supply/ufcs").exists():
-        raise ValueError("review native UFCS before importing a second stack")
     with ThreadPoolExecutor(6) as pool:
-        files = dict(pool.map(fetch, entries))
+        files = dict(pool.map(fetch, (HERE / "ubuntu.files").read_text().splitlines()))
     for name, data in files.items():
         dest = root / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
-    for header in ("erhai_ufcs.h", "erhai_ufcs.inc"):
+    for header in ("erhai_plc.h", "erhai_thermal.h", "erhai_floor.h"):
         shutil.copyfile(HERE / header, root / "drivers/power/supply" / header)
-    subprocess.run(["git", "apply", HERE / "denial.patch"], cwd=root, check=True)
+    for patch in ("ubuntu-plc.patch", "cooling.patch", "floor.patch"):
+        subprocess.run(["git", "apply", HERE / patch], cwd=root, check=True)
+
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ python3 scripts/erhai-video.py gst sample.mp4
 
 The [ARM64 driver recipe and launcher](https://github.com/shaklow/my-arch-repo/tree/main/pkgs/erhai-iris-vaapi) live in the signed package repository. The [0.4.0-2 build](https://github.com/shaklow/my-arch-repo/actions/runs/49224216277/job/151432631805) uses the preserved 4125b11 archive and [Ubuntu integration patches](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/iris-vaapi). It includes GPU copy and RGB to NV12 conversion. AV1 remains on the Denial V4L2 path.
 
-Use the regular UniXNU kernel starting with `7.3.7-perpetua-erhai-2`. Its [Iris patch](../kernel/iris-decode-order.patch) exposes the two decoder display-delay controls. Clients can request decode order before streaming. Synchronous VA clients can stall on earlier kernels. The isolated ufcs3 build includes the same patch.
+Use the regular UniXNU kernel starting with `7.3.7-perpetua-erhai-2`. Its [Iris patch](../kernel/iris-decode-order.patch) exposes the two decoder display-delay controls. Clients can request decode order before streaming. Synchronous VA clients can stall on earlier kernels. The isolated plc5 charging build includes the same controls.
 
 With the signed [myarchrepo feed](https://github.com/shaklow/my-arch-repo) configured, update and install the optional packages together. Follow the [UniXNU upgrade procedure](unixnu.md) for a kernel change. Verify the running version and select your MSM render node below.
 

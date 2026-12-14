@@ -19,25 +19,22 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-ufcs3)
+args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-plc5)
 source "$project/kernel/configure.sh"
-"$source_dir/scripts/config" --file "$out/.config" -m CHARGER_SC8547 -m CHARGER_SC8547_SVOOC \
-    -m OPLUS_UFCS_CLASS -m BATTERY_QCOM_BATTMGR
+"$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \
+    -m CHARGER_SC8547A -m OPLUS_UFCS_CLASS -m CHARGER_ERHAI_PPS
 make "${args[@]}" olddefconfig
-for opt in CHARGER_SC8547 CHARGER_SC8547_SVOOC OPLUS_UFCS_CLASS BATTERY_QCOM_BATTMGR; do
+for opt in CHARGER_SC8547A OPLUS_UFCS_CLASS CHARGER_ERHAI_PPS BATTERY_QCOM_BATTMGR; do
     grep -qx "CONFIG_$opt=m" "$out/.config"
 done
-if grep -Eq '^CONFIG_(CHARGER_SC8547A|CHARGER_ERHAI_PPS)=' "$out/.config"; then exit 1; fi
-make "${args[@]}" -j"${JOBS:-$(nproc)}" drivers/power/supply/{sc8547_svooc,sc8547_charger,qcom_battmgr}.o drivers/power/supply/ufcs/
+if grep -Eq '^CONFIG_CHARGER_SC8547(_SVOOC)?=' "$out/.config"; then exit 1; fi
 dtb=qcom/sm8750-oneplus-erhai.dtb
 make "${args[@]}" -j"${JOBS:-$(nproc)}" Image "$dtb" modules
 board=$out/arch/arm64/boot/dts/$dtb
 bash "$project/kernel/check-dtb.sh" "$board"
-test -s "$out/drivers/power/supply/ufcs/ufcs_class.ko"
-modinfo -F parm "$out/drivers/power/supply/sc8547_svooc.ko" | grep '^ufcs_buck:'
-modinfo -F depends "$out/drivers/power/supply/sc8547_svooc.ko" | grep ufcs_class
+[[ $(fdtget "$board" /pmic-glink compatible) == oneplus,pad2pro-pmic-glink* ]]
 release=$(make -s "${args[@]}" kernelrelease)
-[[ $release == 7.3.7-perpetua-erhai-ufcs3 ]]
+[[ $release == 7.3.7-perpetua-erhai-plc5 ]]
 dest=$out/candidate
 make "${args[@]}" INSTALL_MOD_PATH="$dest" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$dest/lib/modules/$release/build" "$dest/lib/modules/$release/source"
@@ -46,3 +43,9 @@ cp "$board" "$dest/sm8750-erhai.dtb"
 cp "$out/.config" "$dest/config"
 printf '%s\n' "$release" >"$dest/kernelrelease"
 tar -C "$dest" -cf - . | zstd -q -T0 -o "$out/charging-candidate.tar.zst"
+# Verify the archive that will be uploaded, including the module release.
+tar --zstd -tf "$out/charging-candidate.tar.zst" > "$out/candidate-files"
+for module in sc8547a qcom_battmgr erhai_pps ufcs_class qcom-iris; do
+    grep -E "^\\./lib/modules/$release/kernel/.*/${module}\\.ko(\\.(zst|xz|gz))?$" "$out/candidate-files"
+done
+if grep -E '/sc8547_(charger|svooc)\.ko(\.|$)' "$out/candidate-files"; then exit 1; fi

@@ -39,14 +39,3 @@ class PowerTest(unittest.TestCase):
             for route in ('supervooc', 'ufcs', 'pps'):
                 (usb / 'charge_contract').write_text(f'protocol={route} floor_recovery=0')
                 self.assertIn(f'protocol={route} floor_recovery=0', list(snapshot(root)))
-
-    def test_native_ufcs_state(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            attr = root / 'class/power_supply/sc8547-svooc/device/ufcs_session'
-            attr.parent.mkdir(parents=True)
-            for value in ('disabled', 'idle', 'transition', 'active'):
-                attr.write_text(value + '\n')
-                self.assertIn(f'ufcs_session={value}', list(snapshot(root)))
-            attr.write_text('unknown data')
-            self.assertFalse(any('ufcs_session' in line for line in snapshot(root)))

@@ -1,0 +1,1114 @@
+diff --git a/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts b/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
+index b714787..c35cf0c 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
+@@ -240,7 +240,7 @@
+ 	};
+ 
+ 	pmic_glink: pmic-glink {
+-		compatible = "oneplus,sm8750-pmic-glink",
++		compatible = "oneplus,pad2pro-pmic-glink", "oneplus,sm8750-pmic-glink",
+ 			     "qcom,sm8750-pmic-glink",
+ 			     "qcom,sm8550-pmic-glink",
+ 			     "qcom,pmic-glink";
+@@ -1412,14 +1412,14 @@
+ 	clock-frequency = <400000>;
+ 	status = "okay";
+ 
+-	charge_pump_second: charge-pump@6f {
+-		compatible = "southchip,sc8547";
++	pps_cp_secondary: charger@6f {
++		compatible = "southchip,sc8547a";
+ 		reg = <0x6f>;
+-
+-		southchip,vbat-ovp-microvolt = <4850000>;
+-		southchip,vbus-ovp-microvolt = <10500000>;
+-		southchip,ibus-ocp-microamp = <4500000>;
+-		southchip,switching-frequency-hz = <600000>;
++		southchip,secondary;
++		southchip,battery-overvoltage-microvolt = <4850000>;
++		southchip,ac-overvoltage-microvolt = <12000000>;
++		southchip,input-overvoltage-microvolt = <10000000>;
++		southchip,input-overcurrent-microamp = <4500000>;
+ 	};
+ };
+ 
+@@ -1427,500 +1427,20 @@
+ 	clock-frequency = <400000>;
+ 	status = "okay";
+ 
+-	charge_pump_main: charge-pump@6f {
++	pps_cp_primary: charger@6f {
+ 		compatible = "southchip,sc8547a";
+ 		reg = <0x6f>;
+-
+-		interrupts-extended = <&tlmm 163 IRQ_TYPE_EDGE_FALLING>;
+-		pinctrl-0 = <&cp_main_irq_default>;
++		io-channels = <&pmk8550_vadc 0x74c>, <&pmk8550_vadc 0x747>;
++		io-channel-names = "battery-connector", "usb-connector";
++		interrupt-parent = <&tlmm>;
++		interrupts = <163 IRQ_TYPE_EDGE_FALLING>;
+ 		pinctrl-names = "default";
+-
+-		southchip,vbat-ovp-microvolt = <4850000>;
+-		southchip,vbus-ovp-microvolt = <10500000>;
+-		southchip,ibus-ocp-microamp = <4500000>;
+-		southchip,switching-frequency-hz = <500000>;
+-		southchip,always-otg-en;
+-
+-		vooc-phy {
+-			mux-states = <&wcd_usbss 1>;
+-
+-			io-channels = <&pmk8550_vadc 0x747>,
+-				      <&pmk8550_vadc 0x74c>,
+-				      <&pmk8550_vadc 0x74d>,
+-				      <&pmk8550_vadc 0x74b>;
+-			io-channel-names = "usb-connector",
+-					   "battery-connector",
+-					   "board",
+-					   "mos";
+-
+-			southchip,secondary-pump = <&charge_pump_second>;
+-
+-			/* The VOOC 5.0 curve the 80 W adapter reports. */
+-			oneplus,svooc-battery-curve = <4664000 1100000>,
+-						      <4664000 2600000>,
+-						      <3414000 7300000>;
+-
+-			/* The driver's total cap; 3.1 A per pump, under the
+-			 * per-pump cap, 55 W under the power cap at the
+-			 * adapter's 8.5 V. The stock 80 W adapter's curve
+-			 * allows more, so the taper and the curve shape the
+-			 * rest of the charge. */
+-			oneplus,svooc-max-microamp = <6200000>;
+-
+-			/*
+-			 * While the battery holds its charge, power the
+-			 * system through the pumps between these adapter
+-			 * currents: the stock PLC "svooc" strategy
+-			 * (cp_2t1_simple_strategy, strategy_curr_ma).
+-			 */
+-			oneplus,svooc-bypass-microamp = <1000000 3500000>;
+-
+-			/*
+-			 * Sessions follow the stock board data; the driver's
+-			 * debugfs stock_strategy switch turns it off for the
+-			 * next session. Numbers from the stock DT
+-			 * (notes/erhai/step0/captures/fdt.dts) and the Lineage
+-			 * oplus charger.
+-			 */
+-			oneplus,svooc-stock-strategy;
+-			/*
+-			 * After a full session, top up at the raised voltage
+-			 * limit of fast-full-charge; debugfs fast_full_charge
+-			 * turns it off for the next session.
+-			 */
+-			oneplus,svooc-fast-full-charge;
+-
+-			/*
+-			 * SuperVOOC adapter models and their power,
+-			 * oplus_chg_vooc.c:467-512; VOOC-only models have none.
+-			 */
+-			oneplus,svooc-adapters = <0x11 0x12 50000000>,
+-						 <0x14 0x14 65000000>,
+-						 <0x1a 0x1b 33000000>,
+-						 <0x1c 0x1c 45000000>,
+-						 <0x1d 0x1e 44000000>,
+-						 <0x21 0x21 50000000>,
+-						 <0x22 0x22 44000000>,
+-						 <0x23 0x23 50000000>,
+-						 <0x24 0x27 55000000>,
+-						 <0x28 0x28 65000000>,
+-						 <0x2a 0x2a 65000000>,
+-						 <0x2b 0x2b 66000000>,
+-						 <0x2c 0x2e 67000000>,
+-						 <0x31 0x31 50000000>,
+-						 <0x32 0x32 120000000>,
+-						 <0x33 0x33 50000000>,
+-						 <0x35 0x35 65000000>,
+-						 <0x36 0x36 66000000>,
+-						 <0x37 0x3a 88000000>,
+-						 <0x3b 0x3e 100000000>,
+-						 <0x47 0x48 120000000>,
+-						 <0x49 0x4a 33000000>,
+-						 <0x4b 0x4e 80000000>,
+-						 <0x51 0x51 125000000>,
+-						 <0x61 0x61 33000000>,
+-						 <0x62 0x62 50000000>,
+-						 <0x63 0x63 65000000>,
+-						 <0x64 0x64 66000000>,
+-						 <0x65 0x65 80000000>,
+-						 <0x66 0x66 65000000>,
+-						 <0x67 0x68 125000000>,
+-						 <0x69 0x6a 100000000>,
+-						 <0x6b 0x6b 120000000>,
+-						 <0x6c 0x6d 67000000>,
+-						 <0x6e 0x6e 65000000>;
+-
+-			/* soc_range, fdt.dts:25837 */
+-			oneplus,svooc-soc-bands = <20 35 55 75 85 90>;
+-			/*
+-			 * vooc_low_temp, little_cold, cool, little_cool,
+-			 * little_cool_high, normal_low, normal_high and high
+-			 * temperatures, fdt.dts:25808-25817. The driver still
+-			 * stops at 44 C, so the warm band stays unused.
+-			 */
+-			oneplus,svooc-temp-bands = <0 50 120 160 210 350 440 500>;
+-			/* full_voltage per band, at once and held, fdt.dts:25836 */
+-			oneplus,svooc-full-microvolt = <4530000 4520000>,
+-						       <4555000 4545000>,
+-						       <4555000 4545000>,
+-						       <4555000 4545000>,
+-						       <4560000 4550000>,
+-						       <4555000 4545000>,
+-						       <4140000 4130000>;
+-			/* vbatt-ov-thr-mv, fdt.dts:33535 */
+-			oneplus,svooc-overvoltage-microvolt = <4600000>;
+-			/* fastchg_timeout_time_init 301880 x 100 ms, fdt.dts:25826 */
+-			oneplus,svooc-timeout-sec = <30188>;
+-
+-			/* svooc_charge_strategy, fdt.dts:25856-25917 */
+-			charge-curves {
+-				/* strategy_soc_0_to_50, fdt.dts:25859-25865 */
+-				soc-band-0 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4150000 3800000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4510000 2600000>,
+-						      <4510000 2500000>,
+-						      <4510000 2000000>,
+-						      <4510000 1500000>,
+-						      <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4150000 4800000>,
+-						      <4150000 4500000>,
+-						      <4150000 4000000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4200000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4150000 4800000>,
+-						      <4150000 4500000>,
+-						      <4150000 4000000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4200000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4050000 7300000>,
+-						      <4230000 6100000>,
+-						      <4230000 5000000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4050000 7300000>,
+-						      <4230000 6100000>,
+-						      <4230000 5000000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4200000 6100000>,
+-						      <4200000 6000000>,
+-						      <4200000 5000000>,
+-						      <4230000 4800000>,
+-						      <4230000 4500000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1400000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4120000 3200000>,
+-						      <4120000 3000000>,
+-						      <4120000 2500000>,
+-						      <4120000 2000000>,
+-						      <4120000 1500000>,
+-						      <4130000 1000000>;
+-				};
+-				/* strategy_soc_0_to_50_mid, fdt.dts:25869-25875 */
+-				soc-band-1 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4150000 3800000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4510000 2600000>,
+-						      <4510000 2500000>,
+-						      <4510000 2000000>,
+-						      <4510000 1500000>,
+-						      <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4150000 4800000>,
+-						      <4150000 4500000>,
+-						      <4150000 4000000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4200000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4150000 4800000>,
+-						      <4150000 4500000>,
+-						      <4150000 4000000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4200000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4050000 7300000>,
+-						      <4230000 6100000>,
+-						      <4230000 5000000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4050000 7300000>,
+-						      <4230000 6100000>,
+-						      <4230000 5000000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4200000 6100000>,
+-						      <4200000 6000000>,
+-						      <4200000 5000000>,
+-						      <4230000 4800000>,
+-						      <4230000 4500000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1400000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4120000 3200000>,
+-						      <4120000 3000000>,
+-						      <4120000 2500000>,
+-						      <4120000 2000000>,
+-						      <4120000 1500000>,
+-						      <4130000 1000000>;
+-				};
+-				/* strategy_soc_0_to_50_high, fdt.dts:25879-25885 */
+-				soc-band-2 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4510000 2000000>,
+-						      <4510000 1500000>,
+-						      <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4150000 4000000>,
+-						      <4150000 3500000>,
+-						      <4150000 3000000>,
+-						      <4200000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4050000 7300000>,
+-						      <4230000 6100000>,
+-						      <4230000 5000000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4200000 6100000>,
+-						      <4200000 6000000>,
+-						      <4200000 5000000>,
+-						      <4230000 4800000>,
+-						      <4230000 4500000>,
+-						      <4230000 4000000>,
+-						      <4380000 3900000>,
+-						      <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1400000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4120000 3200000>,
+-						      <4120000 3000000>,
+-						      <4120000 2500000>,
+-						      <4120000 2000000>,
+-						      <4120000 1500000>,
+-						      <4130000 1000000>;
+-				};
+-				/* strategy_soc_50_to_75, fdt.dts:25889-25895 */
+-				soc-band-3 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4510000 1500000>,
+-						      <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4380000 3500000>,
+-						      <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1400000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4130000 1000000>;
+-				};
+-				/* strategy_soc_75_to_85, fdt.dts:25899-25905 */
+-				soc-band-4 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4380000 3000000>,
+-						      <4535000 2900000>,
+-						      <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1400000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4130000 1000000>;
+-				};
+-				/* strategy_soc_85_to_90, fdt.dts:25909-25915 */
+-				soc-band-5 {
+-					/* strategy_temp_little_cold */
+-					temp-band-0 = <4520000 1000000>;
+-					/* strategy_temp_cool */
+-					temp-band-1 = <4545000 1000000>;
+-					/* strategy_temp_little_cool */
+-					temp-band-2 = <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_little_cool_high */
+-					temp-band-3 = <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_low */
+-					temp-band-4 = <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_normal_high */
+-					temp-band-5 = <4535000 2500000>,
+-						      <4535000 2000000>,
+-						      <4535000 1500000>,
+-						      <4545000 1000000>;
+-					/* strategy_temp_warm */
+-					temp-band-6 = <4130000 1000000>;
+-				};
+-			};
+-
+-			/*
+-			 * svooc_lcf_strategy, fdt.dts:25842-25854; stock reads
+-			 * the shell temperature, the driver the battery's.
+-			 */
+-			low-current-full {
+-				temp-bands = <0 50 120 160 210 380 440>;
+-				temp-band-0 = <600000 4520000>, <575000 4510000>,
+-					      <550000 4500000>, <525000 4490000>,
+-					      <500000 4480000>;
+-				temp-band-1 = <1750000 4545000>, <1700000 4540000>,
+-					      <1650000 4525000>, <1550000 4515000>,
+-					      <1450000 4505000>;
+-				temp-band-2 = <1750000 4545000>, <1700000 4540000>,
+-					      <1600000 4525000>, <1500000 4515000>,
+-					      <1350000 4505000>;
+-				temp-band-3 = <1950000 4545000>, <1900000 4540000>,
+-					      <1800000 4525000>, <1700000 4515000>,
+-					      <1550000 4505000>;
+-				temp-band-4 = <1950000 4545000>, <1900000 4540000>,
+-					      <1800000 4525000>, <1700000 4515000>,
+-					      <1550000 4505000>;
+-				temp-band-5 = <2600000 4540000>, <2400000 4510000>,
+-					      <2000000 4500000>, <1500000 4490000>,
+-					      <1000000 4480000>;
+-			};
+-
+-			/* The common charge node's FFC, fdt.dts:33537-33543 */
+-			fast-full-charge {
+-				temp-bands = <120 210 350 440>;
+-				skip-microvolt = <4485000>;
+-				/* fv-mv for these bands, fdt.dts:33519-33522 */
+-				restore-microvolt = <4490000 4490000 4470000>;
+-				steps = <4630000 1500000 4540000 1300000>,
+-					<4630000 1500000 4540000 1300000>,
+-					<4630000 1500000 4540000 1300000>,
+-					<4630000 1000000 4540000 900000>,
+-					<4630000 1000000 4540000 900000>,
+-					<4630000 1000000 4540000 900000>;
+-			};
+-		};
++		pinctrl-0 = <&cp_main_irq_default>;
++		southchip,battery-overvoltage-microvolt = <4850000>;
++		southchip,ac-overvoltage-microvolt = <12000000>;
++		southchip,input-overvoltage-microvolt = <10000000>;
++		southchip,input-overcurrent-microamp = <4500000>;
++		mux-states = <&wcd_usbss 1>;
+ 	};
+ };
+ 
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index c0c29cc..1917dac 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -238,6 +238,18 @@ config OPLUS_SVOOC_KUNIT_TEST
+ 	help
+ 	  Unit tests for the SuperVOOC adapter protocol library.
+ 
++source "drivers/power/supply/ufcs/Kconfig"
++
++config CHARGER_SC8547A
++	tristate "Erhai Ubuntu SC8547A and VOOC PHY"
++	depends on I2C && OF && BATTERY_QCOM_BATTMGR && IIO && MULTIPLEXER
++	depends on !CHARGER_SC8547
++	select REGMAP_I2C
++
++config CHARGER_ERHAI_PPS
++	tristate "Erhai PPS"
++	depends on CHARGER_SC8547A && BATTERY_QCOM_BATTMGR
++
+ config CHARGER_SC8547
+ 	tristate "Southchip SC8547A/SC8547D charge pump"
+ 	depends on I2C
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 1395413..b0b16ae 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -147,3 +147,7 @@ obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
+ obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
+ obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
+ obj-$(CONFIG_BATTERY_BARBET)	+= barbet_battery.o
++obj-$(CONFIG_CHARGER_SC8547A) += sc8547a.o
++obj-$(CONFIG_CHARGER_ERHAI_PPS) += erhai_pps.o
++CFLAGS_erhai_pps.o := -I$(src)
++obj-$(CONFIG_OPLUS_UFCS_CLASS) += ufcs/
+diff --git a/drivers/power/supply/erhai_otg_glink.h b/drivers/power/supply/erhai_otg_glink.h
+index b45c6a5..9a11708 100644
+--- a/drivers/power/supply/erhai_otg_glink.h
++++ b/drivers/power/supply/erhai_otg_glink.h
+@@ -23,6 +23,8 @@ struct pmic_glink_client;
+ #define ERHAI_UFCS		2U
+ #define ERHAI_PPS		4U
+ struct erhai_probe_status {
++	bool plc_requested, plc_active;
++	unsigned int plc_end;
+ 	unsigned int ready;
+ 	unsigned int responded;
+ 	unsigned int protected;
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index 0c4e60e..5af024c 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -24,6 +24,7 @@
+ #include <linux/math.h>
+ #include <linux/suspend.h>
+ #include <linux/units.h>
++#include <linux/thermal.h>
+ #include <linux/usb/pd.h>
+ #include <linux/usb/role.h>
+ #include <linux/workqueue.h>
+@@ -182,9 +183,9 @@ enum qcom_battmgr_variant {
+ #define WLS_BOOST_EN			6
+ 
+ #define BATTMGR_CHG_CTRL_LIMIT_EN	0x48
+-#define CHARGE_CTRL_START_THR_MIN	50
++#define CHARGE_CTRL_START_THR_MIN	15
+ #define CHARGE_CTRL_START_THR_MAX	95
+-#define CHARGE_CTRL_END_THR_MIN		55
++#define CHARGE_CTRL_END_THR_MIN		20
+ #define CHARGE_CTRL_END_THR_MAX		100
+ #define CHARGE_CTRL_DELTA_SOC		5
+ 
+@@ -539,6 +540,8 @@ struct qcom_battmgr {
+ 	bool charge_inhibited;
+ 	bool charge_error;
+ 	bool charge_policy_hold;
++	unsigned long cooling;
++	bool plc_requested, standard_only;
+ 	bool inhibit_charge; /* user vote survives cable and firmware reconnect */
+ 	struct wakeup_source *charge_ws;
+ 	bool charge_awake; /* protected by notify_lock */
+@@ -1249,7 +1252,7 @@ static int qcom_battmgr_charge_enable(struct qcom_battmgr *battmgr, bool enable)
+ {
+ 	int ret;
+ 
+-	enable &= !READ_ONCE(battmgr->inhibit_charge) && !READ_ONCE(battmgr->otg_request) &&
++	enable &= !(READ_ONCE(battmgr->inhibit_charge) || READ_ONCE(battmgr->cooling)) && !READ_ONCE(battmgr->otg_request) &&
+ 		  !battmgr->buck.disable && !battmgr->buck.time_limited &&
+ 		  !test_bit(PD_EVENT_TAIL, &battmgr->pd_events);
+ 
+@@ -1280,7 +1283,7 @@ static void qcom_battmgr_charge_limit_update(struct qcom_battmgr *battmgr)
+ 	unsigned int soc;
+ 	int ret;
+ 
+-	if (READ_ONCE(battmgr->inhibit_charge)) {
++	if ((READ_ONCE(battmgr->inhibit_charge) || READ_ONCE(battmgr->cooling))) {
+ 		battmgr->charge_policy_hold = true;
+ 		if (!qcom_battmgr_charge_enable(battmgr, false))
+ 			battmgr->charge_inhibited = true;
+@@ -1634,7 +1637,73 @@ static ssize_t charge_contract_show(struct device *dev, struct device_attribute
+ }
+ static DEVICE_ATTR_RO(charge_contract);
+ 
++/* One transaction for the host vote and the route preference. */
++static void qcom_battmgr_charge_kick(struct qcom_battmgr *b);
++
++/* Fail closed on any nonzero Perpetua cooling request. */
++static int erhai_max(struct thermal_cooling_device *dev, unsigned long *state)
++{
++	*state = 7;
++	return 0;
++}
++
++static int erhai_get(struct thermal_cooling_device *dev, unsigned long *state)
++{
++	struct qcom_battmgr *b = dev->devdata;
++
++	*state = READ_ONCE(b->cooling);
++	return 0;
++}
++
++static int erhai_set(struct thermal_cooling_device *dev, unsigned long state)
++{
++	struct qcom_battmgr *b = dev->devdata;
++
++	if (state > 7)
++		return -EINVAL;
++	WRITE_ONCE(b->cooling, state);
++	set_bit(PD_EVENT_CHARGE_REAPPLY, &b->pd_events);
++	qcom_battmgr_charge_kick(b);
++	return 0;
++}
++
++static const struct thermal_cooling_device_ops erhai_ops = {
++	.get_max_state = erhai_max,
++	.get_cur_state = erhai_get,
++	.set_cur_state = erhai_set,
++};
++
++static ssize_t erhai_mode_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	struct qcom_battmgr *b = power_supply_get_drvdata(to_power_supply(dev));
++
++	guard(mutex)(&b->charge_lock);
++	return sysfs_emit(buf, "%s\n", b->plc_requested ? "plc" :
++			  b->inhibit_charge ? "pause" : b->standard_only ? "standard" : "auto");
++}
++
++static ssize_t erhai_mode_store(struct device *dev, struct device_attribute *attr,
++				const char *buf, size_t count)
++{
++	struct qcom_battmgr *b = power_supply_get_drvdata(to_power_supply(dev));
++	bool plc = sysfs_streq(buf, "plc");
++	bool pause = sysfs_streq(buf, "pause");
++	bool standard = sysfs_streq(buf, "standard");
++
++	if (!plc && !pause && !standard && !sysfs_streq(buf, "auto"))
++		return -EINVAL;
++	guard(mutex)(&b->charge_lock);
++	b->plc_requested = plc;
++	b->standard_only = standard;
++	WRITE_ONCE(b->inhibit_charge, plc || pause);
++	set_bit(PD_EVENT_CHARGE_REAPPLY, &b->pd_events);
++	qcom_battmgr_charge_kick(b);
++	return count;
++}
++static DEVICE_ATTR_RW(erhai_mode);
++
+ static struct attribute *erhai_charge_attrs[] = {
++	&dev_attr_erhai_mode.attr,
+ 	&dev_attr_charge_contract.attr,
+ 	NULL,
+ };
+@@ -1989,7 +2058,7 @@ static int qcom_battmgr_buck_write(struct qcom_battmgr *b, unsigned int property
+ {
+ 	int ret;
+ 
+-	if (property == BATT_OPLUS_CHG_EN && READ_ONCE(b->inhibit_charge))
++	if (property == BATT_OPLUS_CHG_EN && (READ_ONCE(b->inhibit_charge) || READ_ONCE(b->cooling)))
+ 		value = 0;
+ 	if (*applied == value)
+ 		return 0;
+@@ -2317,8 +2386,20 @@ read_source:
+ 	/* Process the PHY evidence before the wake and routing decisions.
+ 	 * Do not transfer evidence across a replacement Type-C partner.
+ 	 */
++	status = (struct erhai_probe_status){ .wired_online = online && !detached,
++		.plc_end = READ_ONCE(battmgr->info.charge_ctrl_end),
++		.plc_requested = battmgr->plc_requested && !READ_ONCE(battmgr->cooling) &&
++			battmgr->serial_probe &&
++			battmgr->serial_buck_suspended && battmgr->charge_inhibited &&
++			!battmgr->charge_error && !battmgr->buck.disable &&
++			!battmgr->buck.time_limited && !battmgr->tail_owned &&
++			!test_bit(PD_EVENT_TAIL, &battmgr->pd_events) &&
++			!READ_ONCE(battmgr->otg_request) && !READ_ONCE(battmgr->pps_suspended) };
++	if (online && !detached && battmgr->pps_ops)
++		battmgr->pps_ops->probe_status(battmgr->pps_data, &status);
++	/* A hold may retain an established serial route only. */
+ 	inhibit_applied = false;
+-	if (online && !detached && READ_ONCE(battmgr->inhibit_charge) &&
++	if (!status.plc_active && online && !detached && (READ_ONCE(battmgr->inhibit_charge) || READ_ONCE(battmgr->cooling)) &&
+ 	    battmgr->charge_inhibited && !battmgr->charge_error) {
+ 		/* Release the charging wake source only after both the pump and
+ 		 * fixed-voltage session have returned control to the firmware.
+@@ -2327,9 +2408,6 @@ read_source:
+ 			!qcom_battmgr_pd_stop(battmgr, false, "charge inhibited") &&
+ 			battmgr->buck_enable_applied == 0;
+ 	}
+-	status = (struct erhai_probe_status){ .wired_online = online && !detached };
+-	if (online && !detached && battmgr->pps_ops)
+-		battmgr->pps_ops->probe_status(battmgr->pps_data, &status);
+ 	scoped_guard(spinlock_irqsave, &battmgr->notify_lock) {
+ 		if (test_bit(PD_EVENT_DETACH, &battmgr->pd_events))
+ 			goto read_source;
+@@ -2344,7 +2422,7 @@ read_source:
+ 			WRITE_ONCE(battmgr->serial_attached, true);
+ 		battmgr->buck_online = online && !READ_ONCE(battmgr->otg_request);
+ 		qcom_battmgr_charge_wake_locked(battmgr,
+-			!(inhibit_applied && READ_ONCE(battmgr->inhibit_charge)) &&
++			!(inhibit_applied && (READ_ONCE(battmgr->inhibit_charge) || READ_ONCE(battmgr->cooling))) &&
+ 			erhai_should_stay_awake(online == 1, battmgr->otg_request,
+ 						serial_source || (battmgr->buck.phase >= ERHAI_FFC_WAIT &&
+ 				battmgr->buck.phase <= ERHAI_FFC_IDLE) ? POWER_SUPPLY_USB_TYPE_DCP : type));
+@@ -2414,7 +2492,7 @@ read_source:
+ 		}
+ 	}
+ 
+-	if (inhibit_applied && READ_ONCE(battmgr->inhibit_charge))
++	if (inhibit_applied && (READ_ONCE(battmgr->inhibit_charge) || READ_ONCE(battmgr->cooling)))
+ 		return CHARGE_CTRL_POLL_MS;
+ 
+ 	power_supply_for_each_psy(&src, qcom_battmgr_pd_source_match);
+@@ -2447,9 +2525,10 @@ read_source:
+ 	can_probe = dedicated && battmgr->buck.phase != ERHAI_BUCK_FULL &&
+ 		    !battmgr->buck.disable && !battmgr->buck.time_limited &&
+ 		    !READ_ONCE(battmgr->pps_suspended) &&
+-		    !READ_ONCE(battmgr->otg_request) && !battmgr->charge_inhibited &&
+-		    !battmgr->charge_policy_hold && !battmgr->charge_error;
+-	can_probe_pumps = can_probe && !status.connector_blocked;
++		    !READ_ONCE(battmgr->otg_request) && !battmgr->standard_only &&
++		    ((!battmgr->charge_inhibited && !battmgr->charge_policy_hold) ||
++		     status.plc_active) && !battmgr->charge_error;
++	can_probe_pumps = can_probe && !status.connector_blocked && !READ_ONCE(battmgr->cooling);
+ 	qcom_battmgr_note_delivery(battmgr, status.delivering);
+ 	if (status.delivering == ERHAI_SERIAL) {
+ 		battmgr->serial_failures = 0;
+@@ -2497,7 +2576,7 @@ read_source:
+ 		if (ret)
+ 			battmgr->retry_pending = 0;
+ 	}
+-	probe_idle = !tail && can_probe_pumps && !battmgr->pd_restore && !battmgr->pd_restore_fcc &&
++	probe_idle = !status.plc_active && !tail && can_probe_pumps && !battmgr->pd_restore && !battmgr->pd_restore_fcc &&
+ 		     !qcom_battmgr_pps_running(battmgr) &&
+ 		     !qcom_battmgr_get_property(battmgr, BATTMGR_USB_PROPERTY_GET, USB_VOLT_NOW, &vbus) &&
+ 		     vbus >= 4000000 && vbus <= 5500000;
+@@ -2540,7 +2619,7 @@ read_source:
+ 			return PD_POLL_MS;
+ 		battmgr->serial_probe = false;
+ 	}
+-	if (IS_REACHABLE(CONFIG_OPLUS_UFCS_CLASS) && can_probe_pumps && battmgr->pps_ops &&
++	if (!status.plc_active && IS_REACHABLE(CONFIG_OPLUS_UFCS_CLASS) && can_probe_pumps && battmgr->pps_ops &&
+ 	    (battmgr->pps_ops->ufcs_active(battmgr->pps_data) ||
+ 	     (probe_idle && (status.ready & ERHAI_UFCS) && !(status.protected & ERHAI_UFCS) &&
+ 	      (!battmgr->retry_pending || (battmgr->retry_pending & ERHAI_UFCS)) &&
+@@ -2568,7 +2647,7 @@ read_source:
+ 	/* The Type-C partner's PD capabilities are stronger evidence than
+ 	 * an incomplete BC1.2 classification. PPS also checks its APDO.
+ 	 */
+-	prefer_pps = !status.connector_blocked && !tail && !battmgr->buck.disable &&
++	prefer_pps = !READ_ONCE(battmgr->cooling) && !battmgr->standard_only && !status.connector_blocked && !tail && !battmgr->buck.disable &&
+ 		     battmgr->buck.phase != ERHAI_BUCK_FULL &&
+ 		     !test_bit(PD_EVENT_TAIL, &battmgr->pd_events) && !READ_ONCE(battmgr->pps_suspended) &&
+ 		     battmgr->pps_ops && battmgr->pps_ops->enabled() &&
+@@ -3103,8 +3182,11 @@ static int qcom_battmgr_bat_set_property(struct power_supply *psy,
+ 		if (pval->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
+ 		    pval->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE)
+ 			return -EINVAL;
++		mutex_lock(&battmgr->charge_lock);
++		battmgr->plc_requested = false;
+ 		WRITE_ONCE(battmgr->inhibit_charge,
+ 			   pval->intval == POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE);
++		mutex_unlock(&battmgr->charge_lock);
+ 		set_bit(PD_EVENT_CHARGE_REAPPLY, &battmgr->pd_events);
+ 		ret = 0;
+ 		break;
+@@ -4098,24 +4180,6 @@ out:
+ 	complete(&battmgr->ack);
+ }
+ 
+-static bool qcom_battmgr_is_charger_notification(const void *data, size_t len, void *priv)
+-{
+-	const struct qcom_battmgr_message *msg = data;
+-	struct qcom_battmgr *battmgr = priv;
+-	unsigned int notification;
+-
+-	if (le32_to_cpu(msg->hdr.opcode) != BATTMGR_NOTIFICATION ||
+-	    len != sizeof(msg->hdr) + sizeof(msg->notification))
+-		return false;
+-
+-	notification = le32_to_cpu(msg->notification);
+-	if (battmgr->quirks & QCOM_BATTMGR_QUIRK_OPLUS_PD)
+-		return notification == NOTIF_OPLUS_PLUGIN;
+-
+-	notification &= 0xff;
+-
+-	return notification == NOTIF_USB_PROPERTY || notification == NOTIF_WLS_PROPERTY;
+-}
+ 
+ static void qcom_battmgr_callback(const void *data, size_t len, void *priv)
+ {
+@@ -4482,7 +4546,7 @@ EXPORT_SYMBOL_GPL(erhai_otg_adsp_prop_set);
+ bool erhai_otg_charge_inhibited(void)
+ {
+ 	guard(mutex)(&erhai_bridge_lock);
+-	return !erhai_battmgr || READ_ONCE(erhai_battmgr->inhibit_charge) ||
++	return !erhai_battmgr || (READ_ONCE(erhai_battmgr->inhibit_charge) || READ_ONCE(erhai_battmgr->cooling)) ||
+ 	       erhai_battmgr->charge_inhibited || erhai_battmgr->buck.time_limited ||
+ 	       erhai_battmgr->charge_policy_hold || erhai_battmgr->charge_error ||
+ 	       READ_ONCE(erhai_battmgr->otg_request);
+@@ -4490,10 +4554,6 @@ bool erhai_otg_charge_inhibited(void)
+ EXPORT_SYMBOL_GPL(erhai_otg_charge_inhibited);
+ 
+ /* This endpoint carries pen boost acknowledgements on the battery device. */
+-static bool erhai_pen_wakeup_filter(const void *data, size_t len, void *priv)
+-{
+-	return false;
+-}
+ 
+ /* Allocate on the real GLINK child, and bind the consumer's lifetime to it. */
+ struct pmic_glink_client *
+@@ -4513,7 +4573,6 @@ erhai_otg_glink_client_register_sibling(struct device *consumer, u32 id,
+ 		return ERR_PTR(-ENOMEM);
+ 	client = devm_pmic_glink_client_alloc(erhai_battmgr->dev, id, cb, pdr, priv);
+ 	if (!IS_ERR(client)) {
+-		pmic_glink_client_set_wakeup_filter(client, erhai_pen_wakeup_filter);
+ 		pmic_glink_client_register(client);
+ 	}
+ 	return client;
+@@ -4596,7 +4655,7 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+ 	struct device *dev = &adev->dev;
+ 	int ret;
+ 
+-	battmgr = devm_kzalloc_obj(dev, *battmgr);
++	battmgr = devm_kzalloc(dev, sizeof(*battmgr), GFP_KERNEL);
+ 	if (!battmgr)
+ 		return -ENOMEM;
+ 
+@@ -4758,6 +4817,14 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+ 			return ret;
+ 	}
+ 
++	if (battmgr->quirks & QCOM_BATTMGR_QUIRK_OPLUS_PD) {
++		struct thermal_cooling_device *cdev;
++
++		cdev = devm_thermal_of_cooling_device_register(dev, 0, "qcom-battmgr-charge",
++							       battmgr, &erhai_ops);
++		if (IS_ERR(cdev))
++			return PTR_ERR(cdev);
++	}
+ 	ret = qcom_battmgr_charging_init(battmgr);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "cannot create charging interface\n");
+@@ -4771,8 +4838,6 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+ 		} else {
+ 			device_set_wakeup_capable(dev, true);
+ 		}
+-		pmic_glink_client_set_wakeup_filter(battmgr->client,
+-						    qcom_battmgr_is_charger_notification);
+ 	}
+ 
+ 	pmic_glink_client_register(battmgr->client);
+diff --git a/drivers/power/supply/sc8547a.c b/drivers/power/supply/sc8547a.c
+index a4d20f6..5771448 100644
+--- a/drivers/power/supply/sc8547a.c
++++ b/drivers/power/supply/sc8547a.c
+@@ -51,7 +51,8 @@
+ #include <linux/seq_file.h>
+ #include <linux/jiffies.h>
+ #include <linux/workqueue.h>
+-#include <linux/usb/wcd939x-usbss.h>
++#include <linux/mux/consumer.h>
++#include "erhai_plc.h"
+ 
+ #include "sc8547a.h"
+ #include "erhai_cell_envelope.h"
+@@ -436,6 +437,10 @@ struct sc8547_btb {
+ };
+ 
+ struct sc8547a_device {
++	struct mux_state *dpdm;
++	bool routed, plc;
++	int plc_ma, plc_end;
++	unsigned long plc_next;
+ 	struct sc8547_btb btb;
+ #if IS_REACHABLE(CONFIG_OPLUS_UFCS_CLASS)
+ 	struct sc8547a_ufcs_phy ufcs_phy;
+@@ -586,6 +591,26 @@ static struct sc8547a_device *sc8547_slave_dev;
+ /* master instance (the VOOC ladder / CP owner), for out-of-tree state queries */
+ static struct sc8547a_device *sc8547_master_dev;
+ 
++/* Perpetua serializes the analog headset and charger via the mux core.
++ * Both protocol paths hold sc8547_pps_lock when changing ownership.
++ */
++static int sc8547_route(struct sc8547a_device *sc, bool on)
++{
++	int ret;
++
++	if (sc->routed == on)
++		return 0;
++	if (!on) {
++		/* deselect releases the mux semaphore even on a hardware error */
++		sc->routed = false;
++		return mux_state_deselect(sc->dpdm);
++	}
++	ret = mux_state_try_select(sc->dpdm);
++	if (!ret)
++		sc->routed = true;
++	return ret;
++}
++
+ /*
+  * Exported for the PPS host engine (erhai_pps): is the serial VOOC ladder
+  * currently DELIVERING?  The PPS path must stand down while genuine serial
+@@ -2417,6 +2442,17 @@ static bool sc8547_auto_update_curve(struct sc8547a_device *sc, int soc, int tem
+ 	 */
+ 	if (sc->first_request && !entering)
+ 		limit = min_t(unsigned int, limit, sc->first_request);
++	/* Apply PLC last. It may only lower the stock safety ceiling. */
++	if (sc->plc) {
++		if (entering || limit < 10 || soc < 0 || soc >= sc->plc_end)
++			return false;
++		if (time_after_eq(jiffies, sc->plc_next)) {
++			sc->plc_ma = erhai_plc_step(sc->plc_ma, sc->serial_ibat_ma,
++						    ibus, limit);
++			sc->plc_next = jiffies + HZ;
++		}
++		limit = min_t(unsigned int, limit, sc->plc_ma / 100);
++	}
+ 	sc->fastchg_curr_code = limit;
+ 	if (!entering && previous_code != limit)
+ 		dev_info(sc->dev, "SVOOC current %u -> %u: temp=%d range=%d entry=%d soc=%d cp=%d cell=%d curve=%u thermal=%u first=%u row=%u\n",
+@@ -2440,6 +2476,7 @@ static void sc8547_serial_clear_sample(struct sc8547a_device *sc)
+ 	sc->master_enabled = sc->slave_enabled = -1;
+ 	sc->serial_vbus_mv = sc->serial_reg06 = -1;
+ 	sc->serial_ibat_ma = 0;
++	sc->plc = false;
+ 	sc->first_request = sc->serial_request = sc->pending_request = 0;
+ 	sc->request_pending = sc->asked_current = sc->retry_current = false;
+ 	sc->measure_missed_slot = false;
+@@ -2514,7 +2551,7 @@ static void sc8547_vooc_arm_hw(struct sc8547a_device *sc)
+ 	sc->serial_quiesced = false;
+ 
+ 	sc8547_vooc_reset_state(sc);
+-	ret = wcd939x_usbss_dpdm_switch_fast_charge(true);
++	ret = sc8547_route(sc, true);
+ 	if (!ret)
+ 		ret = sc8547_init_vooc(sc);
+ 	if (!ret)
+@@ -2526,7 +2563,7 @@ static void sc8547_vooc_arm_hw(struct sc8547a_device *sc)
+ 	if (ret) {
+ 		sc8547_reset_voocphy(sc);
+ 		sc8547_slave_reset();
+-		wcd939x_usbss_dpdm_switch_fast_charge(false);
++		sc8547_route(sc, false);
+ 		sc->auto_state = SC_AUTO_DECLINED;
+ 		sc8547_serial_end(sc, "phy-arm-failed");
+ 		return;
+@@ -2543,7 +2580,7 @@ static void sc8547_auto_decline(struct sc8547a_device *sc, const char *why)
+ {
+ 	sc8547_slave_reset();			/* drop parallel CP */
+ 	sc8547_reset_voocphy(sc);		/* stop VOOC frames, CP off */
+-	wcd939x_usbss_dpdm_switch_fast_charge(false);	/* D+/D- back to SoC */
++	sc8547_route(sc, false);	/* D+/D- back to SoC */
+ 	sc8547_set_adc_enable(sc, true);
+ 	sc->fastchg_enable = false;
+ 	sc->fastchg_deliver = false;
+@@ -2565,7 +2602,7 @@ static void sc8547_auto_finish(struct sc8547a_device *sc, const char *why)
+ {
+ 	if (!sc8547_serial_off(sc)) {
+ 		sc8547_reset_voocphy(sc);
+-		wcd939x_usbss_dpdm_switch_fast_charge(false);
++		sc8547_route(sc, false);
+ 	}
+ 	sc->fastchg_enable = false;
+ 	sc->fastchg_deliver = false;
+@@ -2596,6 +2633,11 @@ static void sc8547_auto_reservo(struct sc8547a_device *sc, const char *why)
+ 		sc8547_auto_finish(sc, "hw-ovp-ocp");
+ 		return;
+ 	}
++	if (sc->plc) {
++		sc8547_auto_finish(sc, why);
++		return;
++	}
++
+ 	sc->serial_last_retry = why;
+ 	if (sc8547_serial_off(sc)) {
+ 		sc8547_auto_finish(sc, "pump-stop-pending");
+@@ -3135,6 +3177,8 @@ ssize_t sc8547a_serial_describe(char *buf, ssize_t off, bool *active)
+ 	*active = sc && sc->vooc_started && sc->auto_state != SC_AUTO_OFF;
+ 	if (!sc)
+ 		return off;
++	off += sysfs_emit_at(buf, off, "plc_active=%d ", sc->plc && sc->vooc_started &&
++			     sc->auto_state == SC_AUTO_DELIVER && sc->cp_enabled);
+ 	off += sysfs_emit_at(buf, off, "btb_batt_mc=%d btb_usb_mc=%d btb_valid=%d btb_hot=%d "
+ 			     "btb_samples=%u btb_age_ms=%lld btb_err=%d/%d ",
+ 			     sc->btb.online && !sc->btb.battery_err ? sc->btb.battery_mc : INT_MIN,
+@@ -3309,6 +3353,18 @@ void sc8547a_probe_status(struct erhai_probe_status *status)
+ 	}
+ 	if (sc->auto_protection)
+ 		status->protected |= ERHAI_SERIAL;
++	if (status->plc_requested && status->delivering == ERHAI_SERIAL &&
++	    !(status->protected & ERHAI_SERIAL) && sc->cp_enabled && sc->buck_ready &&
++	    sc->serial_request && sc->fastchg_curr_code >= 10) {
++		if (!sc->plc) {
++			sc->plc_ma = 1000;
++			sc->plc_next = jiffies + HZ;
++			sc->fastchg_curr_code = 10;
++		}
++		sc->plc_end = status->plc_end;
++		status->plc_active = true;
++	}
++	sc->plc = status->plc_active;
+ }
+ EXPORT_SYMBOL_GPL(sc8547a_probe_status);
+ 
+@@ -3414,7 +3470,7 @@ int sc8547a_serial_session(bool enable)
+ 	if (ret)
+ 		return ret;
+ 	sc8547_reset_voocphy(sc);
+-	route = wcd939x_usbss_dpdm_switch_fast_charge(false);
++	route = sc8547_route(sc, false);
+ 	if (!ret && !route)
+ 		sc->vooc_started = false;
+ 	return ret ?: route;
+@@ -3600,7 +3656,7 @@ static int sc8547_ufcs_end(struct sc8547a_device *sc)
+ 	 * independent crossbar physically isolates an unresponsive PHY.
+ 	 */
+ 	sc8547_reset_voocphy(sc);
+-	ret = wcd939x_usbss_dpdm_switch_fast_charge(false);
++	ret = sc8547_route(sc, false);
+ 	if (!ret) {
+ 		sc->ufcs_owner = false;
+ 		sc->ufcs_watchdog_set = false;
+@@ -3675,7 +3731,7 @@ int sc8547a_ufcs_start(unsigned int min_mv, unsigned int max_mv)
+ 		if (sc->vooc_started || pps_cp_engaged || pps_adc_hold || sc->ufcs_owner)
+ 			return -EBUSY;
+ 		sc->ufcs_owner = true;
+-		ret = wcd939x_usbss_dpdm_switch_fast_charge(true);
++		ret = sc8547_route(sc, true);
+ 	}
+ 	if (ret)
+ 		goto out;
+@@ -3978,6 +4034,9 @@ static int sc8547a_probe(struct i2c_client *client)
+ 				      &threshold) && threshold != 10000000)
+ 		return -EINVAL;
+ 	if (!sc->is_slave) {
++		sc->dpdm = devm_mux_state_get(sc->dev, NULL);
++		if (IS_ERR(sc->dpdm))
++			return dev_err_probe(sc->dev, PTR_ERR(sc->dpdm), "DPDM mux\n");
+ 		sc->btb.battery = devm_iio_channel_get(sc->dev, "battery-connector");
+ 		if (IS_ERR(sc->btb.battery))
+ 			return dev_err_probe(sc->dev, PTR_ERR(sc->btb.battery), "battery connector ADC\n");
+@@ -4114,3 +4173,4 @@ module_i2c_driver(sc8547a_driver);
++MODULE_IMPORT_NS("IIO_CONSUMER");
+ MODULE_FIRMWARE("oneplus/erhai/ufcs-auth.bin");
+ MODULE_DESCRIPTION("Southchip SC8547A charge pump / VOOC PHY driver");
+ MODULE_LICENSE("GPL");
