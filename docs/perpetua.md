@@ -24,7 +24,18 @@ python3 -m unittest discover -s tests
 
 On 2026-12-13 the upstream Erhai keyboard and WCD939x sources matched the pin byte for byte. Both local fixes remain necessary. All three patches applied cleanly. The 17 impedance cases, 43 project tests and board checks passed. Standalone dtc retained the 19 upstream warnings.
 
-The [release 2 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49224721322) compiled qcom-iris.ko with the new controls, checked the external module and ran the UniXNU boot file tests. The [signed feed](https://github.com/shaklow/my-arch-repo/actions/runs/49226922526) selects `1:7.3.7-2`. The optional VA package has a separate [native installation test](https://github.com/shaklow/arch-erhai/actions/runs/49225301827). No physical VPU was involved.
+The [release 3 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49453958054) passed the external module and UniXNU boot file checks. The [signed feed](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selects `1:7.3.7-3` and retains release 2. After verifying the database and four package signatures and SHA-256 values, extract the versioned kernel package. From its root, run
+
+```sh
+release=7.3.7-perpetua-erhai-3
+store="$PWD/usr/lib/erhai/kernels/$release"
+bash "$ARCH_ERHAI/kernel/check-dtb.sh" "$store/sm8750-erhai.dtb"
+(cd "usr/lib/modules/$release" && sha256sum --quiet -c "$store/modules.sha256")
+```
+
+With `ARCH_ERHAI` pointing to the project checkout, the board checks and all 963 module hashes passed. The package uses Denial's SC8547 drivers. The [plc6 charging build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) is a separate test artifact. Hardware testing is pending.
+
+The [release 2 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49224721322) compiled qcom-iris.ko with the new controls, checked the external module and ran the UniXNU boot file tests. The [release 2 feed](https://github.com/shaklow/my-arch-repo/actions/runs/49226922526) selected `1:7.3.7-2`. The optional VA package has a separate [native installation test](https://github.com/shaklow/arch-erhai/actions/runs/49225301827). No physical VPU was involved.
 
 For release 1, the [native build job](https://github.com/shaklow/arch-erhai/actions/runs/49087368827/job/150995906402) built Image, DTB, modules and headers and checked an external module. The initial package upload failed because Actions rejects colons in filenames. The [successful packaging run](https://github.com/shaklow/arch-erhai/actions/runs/49089702893) reused the checksummed build, tested the initramfs and UniXNU boot files in a temporary root, and escaped the filename separator. The [signed feed](https://github.com/shaklow/my-arch-repo/actions/runs/49089889238) retains the actual version `1:7.3.7-1`. The downloaded index and four kernel packages passed signature checks. Package checksums, selector dependencies, the shipped DTB and 961 module hashes were verified.
 

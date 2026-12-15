@@ -2,7 +2,7 @@
 
 This is a separate kernel build for the C.34 QBG board. The normal UniXNU kernel and its package workflow still use the original Denial charging drivers. Never mix the candidate DTB or modules with that kernel. Do not use the candidate on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) first.
 
-The plc6 build rebases plc5 onto Perpetua f5ece4d2. It retains the [plc4 charging code](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) and includes [Iris decode-order support](video.md). Its new release suffix keeps the modules separate. The [native UFCS experiment](https://github.com/shaklow/arch-erhai/tree/charging-test-ufcs3-1e71910/charging) remains available for comparison. Its `sc8547_svooc.ufcs_buck` option does not apply to plc6.
+The [plc6 build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) rebases plc5 onto Perpetua f5ece4d2. It retains the [plc4 charging code](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) and includes [Iris decode-order support](video.md). Its new release suffix keeps the modules separate. The [native UFCS experiment](https://github.com/shaklow/arch-erhai/tree/charging-test-ufcs3-1e71910/charging) remains available for comparison. Its `sc8547_svooc.ufcs_buck` option does not apply to plc6.
 
 ## Implementation
 
@@ -30,7 +30,7 @@ The [native plc2 build](https://github.com/shaklow/arch-erhai/actions/runs/49089
 
 ## Low-battery recovery in plc6
 
-The [floor patch](../charging/floor.patch) follows [Denial’s default thresholds](https://github.com/denialwm/linux-perpetua/blob/f5ece4d2cb837a652958237e3c547c28bac0ee2f/drivers/power/supply/qcom_battmgr.c#L811-L826). During a pause or PLC request, a valid charge reading below 15% latches recovery until the reading reaches 20%. A first sample of 15–19% leaves the hold in place. Releasing the hold clears the latch on the next policy pass. The latch lives in RAM. The saved user request stays unchanged.
+The [floor patch](../charging/floor.patch) follows [Denial’s default thresholds](https://github.com/denialwm/linux-perpetua/blob/f5ece4d2cb837a652958237e3c547c28bac0ee2f/drivers/power/supply/qcom_battmgr.c#L947-L973). During a pause or PLC request, a valid charge reading below 15% latches recovery until the reading reaches 20%. A first sample of 15–19% leaves the hold in place. Releasing the hold clears the latch on the next policy pass. The latch lives in RAM. The saved user request stays unchanged.
 
 Only the normal buck controller may resume charging. The driver first withdraws PLC and requests release of the pump and fixed-voltage routes. It requires an online source, 4.5–5.5 V input, connector clearance and a valid charge reading. A cooling vote, OTG, suspend preparation, charge timeout, pending end-of-charge handoff or failed contract release blocks permission. A failed battery read preserves the latch but withdraws permission. The worker checks the conditions again each pass. The normal cell, temperature and current checks still apply.
 
