@@ -34,7 +34,7 @@ export ARCH_ERHAI="$PWD"
 
 ## 构建与验证
 
-`7.3.7-perpetua-erhai-2` 已通过 [ARM64 原生编译](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151434267269) 和 [UniXNU 打包检查](https://github.com/shaklow/arch-erhai/actions/runs/49224721322/job/151439966939)。[离线测试](https://github.com/shaklow/arch-erhai/actions/runs/49192437324) 覆盖单、双系统模拟引导、三系统安装器的更新与恢复流程、分区规划及 ext4 扩容。平板上的启动、硬件功能和数据保留仍需按[实机验收清单](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/hardware-matrix.md)验证。
+`7.3.7-perpetua-erhai-3` 已通过 [ARM64 原生编译](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152234136465) 和 [UniXNU 打包检查](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104)。[离线测试](https://github.com/shaklow/arch-erhai/actions/runs/49192437324) 覆盖单、双系统模拟引导、三系统安装器的更新与恢复流程、分区规划及 ext4 扩容。平板上的启动、硬件功能和数据保留仍需按[实机验收清单](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/hardware-matrix.md)验证。
 
 | 项目 | 获取与说明 |
 | --- | --- |
