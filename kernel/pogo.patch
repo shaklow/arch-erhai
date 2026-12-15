@@ -9,15 +9,15 @@
  
  	/* receive state, under rx_lock */
  	u8 rx[POGO_RX_MAX];
-@@ -633,6 +635,7 @@
+@@ -632,6 +634,7 @@
+ 
  	input->phys = "pogo/input1";
  	input_set_capability(input, EV_KEY, BTN_LEFT);
- 	input_set_capability(input, EV_KEY, BTN_RIGHT);
 +	input_set_abs_params(input, ABS_MT_TOOL_TYPE, 0, MT_TOOL_MAX, 0, 0);
  	input_set_abs_params(input, ABS_MT_POSITION_X, 0, pk->tp_max[0], 0, 0);
  	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, pk->tp_max[1], 0, 0);
  	input_abs_set_res(input, ABS_MT_POSITION_X, pk->tp_res[0]);
-@@ -660,18 +663,9 @@
+@@ -660,19 +663,10 @@
  }
  
  /* Called with rx_lock held. */
@@ -25,7 +25,7 @@
 +static void pogo_release_contacts(struct pogo_kbd *pk)
  {
  	int i;
--
+ 
 -	if (pk->kbd) {
 -		for (i = 0; i < KEY_CNT; i++)
 -			if (test_bit(i, pk->kbd->key))
@@ -34,10 +34,11 @@
 -	}
 -	memset(pk->keys, 0, sizeof(pk->keys));
 -	memset(pk->media, 0, sizeof(pk->media));
- 
+-
  	if (pk->tp && pk->fingers) {
  		for (i = 0; i < POGO_FINGERS; i++) {
-@@ -684,6 +678,23 @@
+ 			input_mt_slot(pk->tp, i);
+@@ -683,6 +677,23 @@
  		input_sync(pk->tp);
  	}
  	pk->fingers = 0;
@@ -61,7 +62,7 @@
  }
  
  /* Called with rx_lock held. */
-@@ -1129,7 +1140,8 @@
+@@ -1128,7 +1139,8 @@
  		down = c[0] & BIT(1);
  
  		input_mt_slot(input, id);
@@ -71,16 +72,16 @@
  		if (down) {
  			input_report_abs(input, ABS_MT_POSITION_X, get_unaligned_le16(&c[1]));
  			input_report_abs(input, ABS_MT_POSITION_Y, get_unaligned_le16(&c[3]));
-@@ -1139,6 +1151,8 @@
+@@ -1138,6 +1150,8 @@
  		}
  	}
  
 +	pk->last_tp_rx = jiffies;
 +	pk->tp_rx_err = false;
  	input_mt_sync_frame(input);
- 	input_report_key(input, BTN_LEFT, d[len - 1] & BIT(0));
- 	input_report_key(input, BTN_RIGHT, d[len - 1] & BIT(1));
-@@ -1202,9 +1216,10 @@
+ 	input_report_key(input, BTN_LEFT, d[len - 1] & (BIT(0) | BIT(1)));
+ 	input_sync(input);
+@@ -1200,9 +1214,10 @@
  	if (d[0] != POGO_SYNC_HEARTBEAT)
  		return;
  
@@ -94,7 +95,7 @@
  
  	if ((d[2] & BIT(0)) != READ_ONCE(pk->caps_lock))
  		schedule_work(&pk->led_work);
-@@ -1283,11 +1298,14 @@
+@@ -1281,11 +1296,14 @@
  		if (pk->rx[need - 1] == POGO_END &&
  		    (pk->rx[2] == POGO_ADDR_KBD || pk->rx[2] == POGO_ADDR_PAD)) {
  			crc = pk->rx[need - 3] << 8 | pk->rx[need - 2];
