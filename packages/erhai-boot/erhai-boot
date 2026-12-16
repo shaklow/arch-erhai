@@ -456,6 +456,117 @@ def targets(lines):
         yield kernel_release(parts[-2])
 
 
+SERIES = ("linux-erhai", "linux-erhai-lts", "linux-erhai-testing")
+
+
+def installed_series(root):
+    found = {}
+    for name in SERIES:
+        marker = root / "usr/lib/erhai/series" / name
+        if marker.is_symlink():
+            raise ValueError(f"invalid series marker: {name}")
+        if marker.exists():
+            release = kernel_release(marker.read_text().strip())
+            if release in found.values():
+                raise ValueError("kernel series share a module directory")
+            found[name] = release
+    return found
+
+
+def kernel_index(default, releases):
+    if default not in releases:
+        raise ValueError("default kernel is not installed")
+    return (f'version = 1\ndefault = "{default}"\n[kernels]\n' +
+            "".join(f'{name} = "{release}"\n' for name, release in releases.items()))
+
+
+def selected_series(state, releases):
+    if state:
+        # The durable slot survives a damaged or stale text index.
+        for name in SERIES:
+            marker = state / name / "kernelrelease"
+            if marker.exists() and marker.samefile(state / "current/kernelrelease"):
+                if name not in releases:
+                    raise ValueError("default kernel was removed; select an installed series")
+                return name
+        old = slot_release(state / "current")
+        for name, release in releases.items():
+            if old == release:
+                return name
+    return next(iter(releases), None)
+
+
+def guard_series(root, boot, removed):
+    releases = installed_series(root)
+    remaining = set(releases) - removed
+    if not remaining:
+        raise ValueError("cannot remove the last kernel")
+    state = split_state(boot)
+    if selected_series(state, releases) in removed:
+        raise ValueError("select a different default kernel before removal")
+    if root == Path("/") and os.uname().release in {releases.get(k) for k in removed}:
+        raise ValueError("cannot remove the running kernel")
+    if state:
+        verify_slot(root, state / "current")
+
+
+def rebuild_series(root, boot, default=None, *, rebuild=False, supplied=None):
+    releases = installed_series(root)
+    previous = split_state(boot)
+    default = default or selected_series(previous, releases)
+    index = kernel_index(default, releases)
+    with new_split_state(boot) as state, tempfile.TemporaryDirectory() as work:
+        for name, release in releases.items():
+            slot = state / name
+            kernel = installed_kernel(root, release)
+            if supplied and release in supplied:
+                write_split_slot(root, slot, release, supplied[release])
+            elif not rebuild and previous and (previous / name).is_dir() and slot_release(previous / name) == release:
+                verify_slot(root, previous / name)
+                shutil.copytree(previous / name, slot, copy_function=os.link)
+            else:
+                if root != Path("/"):
+                    raise ValueError(f"missing prebuilt initramfs for {release}")
+                initrd = Path(work) / name
+                subprocess.run([TOOLS / "build-initramfs.sh", kernel, initrd, "--with-firmware"],
+                               check=True, env={**os.environ, "ERHAI_MODULE_ROOT": "/"})
+                write_split_slot(root, slot, release, initrd)
+            sync_directory(slot)
+        # Hard links preserve the existing handoff and installer paths without
+        # duplicating payloads or pinning any earlier release of a series.
+        backup = next((name for name in releases if name != default), default)
+        for alias, source in (("current", default), ("fallback", backup)):
+            shutil.copytree(state / source, state / alias, copy_function=os.link)
+        with (state / "kernels.toml").open("x") as out:
+            out.write(index)
+            out.flush()
+            os.fsync(out.fileno())
+        commit_split(root, boot, state, previous)
+
+
+def show_series(root, boot, verify):
+    state = split_state(boot)
+    releases = installed_series(root)
+    if not state or not releases:
+        raise ValueError("no published kernel series")
+    default = selected_series(state, releases)
+    if verify:
+        if (state / "kernels.toml").read_text() != kernel_index(default, releases):
+            raise ValueError("stale kernel list")
+        for alias in ("current", "fallback"):
+            verify_slot(root, state / alias)
+        backup = next((k for k in releases if k != default), default)
+        if slot_release(state / "fallback") != releases[backup]:
+            raise ValueError("incorrect recovery series")
+    for name, release in releases.items():
+        if verify:
+            verify_slot(root, state / name)
+            if slot_release(state / name) != release:
+                raise ValueError(f"outdated boot files for {name}")
+        print(name, release, "default" if name == default else "",
+              "running" if root == Path("/") and os.uname().release == release else "")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"), help="root directory for staged images")
@@ -475,11 +586,14 @@ def main():
     rollback_parser = actions.add_parser("rollback")
     rollback_parser.add_argument("release")
     rollback_parser.add_argument("fallback")
+    for action in ("list", "verify", "repair", "refresh", "remove-series", "sync-series"):
+        actions.add_parser(action)
+    actions.add_parser("set-default").add_argument("series", choices=SERIES)
     args = parser.parse_args()
 
     try:
         root = args.root.resolve(strict=True)
-        if args.action == "install-targets" and not (root / CONFIG).exists():
+        if args.action in ("install-targets", "sync-series") and not (root / CONFIG).exists():
             return
         boot = boot_directory(root)
         if args.action == "configure-unixnu":
@@ -487,6 +601,30 @@ def main():
                 configure_unixnu(root, boot, args.partuuid)
             return
         split = boot_mode(root) == "unixnu"
+        if args.action == "remove-series":
+            with boot_lock(boot):
+                guard_series(root, boot, set(sys.stdin.read().split()))
+            return
+        if args.action in ("list", "verify", "repair", "refresh", "set-default", "sync-series") or (
+                split and installed_series(root) and args.action in ("status", "install", "publish-split", "rollback")):
+            if not split:
+                raise ValueError("kernel series require UniXNU mode")
+            with boot_lock(boot):
+                if args.action in ("list", "status", "verify"):
+                    show_series(root, boot, args.action != "list")
+                    return
+                verify_live_mount(root, boot)
+                if args.action != "sync-series" and (root / "var/lib/pacman/db.lck").exists():
+                    raise ValueError("wait for pacman")
+                if args.action == "rollback":
+                    raise ValueError("use set-default SERIES for a fixed-name kernel")
+                if args.action in ("install", "publish-split") and args.release not in installed_series(root).values():
+                    raise ValueError("unknown kernel release")
+                supplied = {args.release: args.initramfs} if args.action == "publish-split" else None
+                rebuild_series(root, boot, getattr(args, "series", None),
+                               rebuild=args.action in ("refresh", "repair", "install", "sync-series"),
+                               supplied=supplied)
+            return
         if args.action == "status":
             if split:
                 state = split_state(boot)

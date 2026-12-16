@@ -1,11 +1,20 @@
 [Trigger]
-Type = Path
+Type = Package
 Operation = Install
 Operation = Upgrade
-Target = usr/lib/erhai/kernels/*/Image
+Operation = Remove
+Target = linux-erhai
+Target = linux-erhai-lts
+Target = linux-erhai-testing
+
+[Trigger]
+Type = Package
+Operation = Upgrade
+Target = mkinitcpio
+Target = erhai-firmware-local
+Target = erhai-boot
 
 [Action]
-Description = Publishing versioned Erhai boot files...
+Description = Rebuilding installed Erhai kernel series and UniXNU menu...
 When = PostTransaction
-Exec = /usr/bin/erhai-boot install-targets
-NeedsTargets
+Exec = /usr/bin/erhai-boot sync-series

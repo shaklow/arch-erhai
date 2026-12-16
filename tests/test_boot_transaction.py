@@ -119,6 +119,70 @@ class BootTransactionTest(unittest.TestCase):
             (target / "Image").write_bytes(image + release.encode())
             (target / "sm8750-erhai.dtb").write_bytes(struct.pack(">II", 0xd00dfeed, 40) + bytes(32))
 
+    def prepare_series(self):
+        self.prepare_split()
+        self.markers = self.root / "usr/lib/erhai/series"
+        self.markers.mkdir()
+        (self.markers / "linux-erhai").write_text(self.old)
+        self.images = {self.old: self.incoming, self.new: self.incoming}
+        listing = "init\n" + "".join(f"usr/lib/modules/{release}/\n" for release in self.images)
+        mock = patch.object(boot_tool.subprocess, "check_output", return_value=listing)
+        mock.start()
+        self.addCleanup(mock.stop)
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+
+    def test_series_upgrade_removes_old_and_hardlinks_aliases(self):
+        self.prepare_series()
+        first = boot_tool.split_state(self.boot)
+        (self.markers / "linux-erhai").write_text(self.new)
+        (self.root / boot_tool.KERNELS / self.old / "Image").unlink()
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        self.assertFalse(first.exists())
+        state = boot_tool.split_state(self.boot)
+        for alias in ("current", "fallback"):
+            self.assertTrue((state / alias / "vmlinuz").samefile(state / "linux-erhai/vmlinuz"))
+        self.assertNotIn(self.old, (state / "kernels.toml").read_text())
+        with self.assertRaisesRegex(ValueError, "last kernel"):
+            boot_tool.guard_series(self.root, self.boot, {"linux-erhai"})
+
+    def test_series_default_repair_and_uninstall(self):
+        self.prepare_series()
+        test = "linux-erhai-testing"
+        (self.markers / test).write_text(self.new)
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        state = boot_tool.split_state(self.boot)
+        self.assertEqual(boot_tool.slot_release(state / "current"), self.old)
+        with self.assertRaisesRegex(ValueError, "different default"):
+            boot_tool.guard_series(self.root, self.boot, {"linux-erhai"})
+        boot_tool.rebuild_series(self.root, self.boot, test)
+        state = boot_tool.split_state(self.boot)
+        self.assertEqual(boot_tool.slot_release(state / "current"), self.new)
+        (state / "kernels.toml").write_text("bad")
+        with self.assertRaisesRegex(ValueError, "stale"):
+            boot_tool.show_series(self.root, self.boot, True)
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        boot_tool.guard_series(self.root, self.boot, {"linux-erhai"})
+        (self.markers / "linux-erhai").unlink()
+        boot_tool.rebuild_series(self.root, self.boot)
+        state = boot_tool.split_state(self.boot)
+        self.assertFalse((state / "linux-erhai").exists())
+        index = tomllib.loads((state / "kernels.toml").read_text())
+        self.assertEqual(index["default"], test)
+        self.assertEqual(index["kernels"], {test: self.new})
+        boot_tool.show_series(self.root, self.boot, True)
+
+    def test_series_does_not_activate_failed_update(self):
+        self.prepare_series()
+        before = boot_tool.split_state(self.boot)
+        (self.markers / "linux-erhai-lts").write_text(self.new)
+        with patch.object(boot_tool, "checkpoint", side_effect=OSError("checkpoint failed")):
+            with self.assertRaises(OSError):
+                boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        self.assertEqual(before, boot_tool.split_state(self.boot))
+        (self.markers / "linux-erhai-lts").write_text(self.old)
+        with self.assertRaisesRegex(ValueError, "share"):
+            boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+
     def split_install(self, release):
         with patch.object(boot_tool.subprocess, "check_output",
                           return_value=f"init\nusr/lib/modules/{release}/\n"):
