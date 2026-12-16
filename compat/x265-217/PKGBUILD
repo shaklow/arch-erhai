@@ -1,0 +1,25 @@
+pkgname=erhai-x265-217
+pkgver=4.3
+pkgrel=1
+pkgdesc='Private ABI 217 compatibility library for the Denial FFmpeg transition'
+arch=(aarch64)
+url=https://www.videolan.org/developers/x265.html
+license=('GPL-2.0-or-later')
+depends=(glibc gcc-libs)
+makedepends=(cmake)
+options=('!debug' '!lto')
+source=("https://deb.debian.org/debian/pool/main/x/x265/x265_${pkgver}.orig.tar.gz")
+sha256sums=('9cfc4c23d697c849d5bee6d2b2d1ee61221883b2736b76ec99e82df3b14068de')
+
+build() {
+  cmake -S Multicorewareinc-x265-73cb90a/source -B build -G 'Unix Makefiles' \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    -DENABLE_CLI=OFF -DENABLE_SHARED=ON -DENABLE_ASSEMBLY=OFF
+  cmake --build build --target x265-shared --parallel "$(nproc)"
+}
+
+package() {
+  readelf -d build/libx265.so.217 | grep -F 'Library soname: [libx265.so.217]'
+  install -Dm755 build/libx265.so.217 "$pkgdir/usr/lib/libx265.so.217"
+  install -Dm644 Multicorewareinc-x265-73cb90a/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

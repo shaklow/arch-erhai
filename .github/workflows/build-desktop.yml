@@ -6,6 +6,7 @@ on:
       - .github/workflows/build-desktop.yml
       - packages/erhai-overrides/**
       - profiles/phonewave/**
+      - compat/x265-217/**
       - scripts/build-phonewave.sh
       - scripts/verify-rootfs.py
       - scripts/verify-image.sh
@@ -49,15 +50,22 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed arch-install-scripts base-devel python alsa-utils m4
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm --needed arch-install-scripts base-devel python alsa-utils m4 cmake
             chroot "$root" /usr/bin/useradd --create-home --user-group desktopbuilder
             chroot "$root" /usr/bin/install -d -o desktopbuilder -g desktopbuilder /work/dist/local-packages
             chroot "$root" /usr/bin/runuser -u desktopbuilder -- \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/local-packages erhai-overrides
+            chroot "$root" /usr/bin/runuser -u desktopbuilder -- bash -ec "
+              cp -r /work/compat/x265-217 /home/desktopbuilder/compat
+              cd /home/desktopbuilder/compat
+              PKGDEST=/work/dist/local-packages makepkg --clean --noconfirm
+            "
+            compat=("$work"/dist/local-packages/erhai-x265-217-*.pkg.tar.*)
+            test "${#compat[@]}" -eq 1
             packages=("$work"/dist/local-packages/erhai-overrides-*.pkg.tar.*)
             test "${#packages[@]}" -eq 1
             chroot "$root" /usr/bin/bash /work/scripts/build-phonewave.sh /work/dist \
-              "/work/dist/local-packages/${packages[0]##*/}"
+              "/work/dist/local-packages/${packages[0]##*/}" "/work/dist/local-packages/${compat[0]##*/}"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           (cd dist && sha256sum --check arch-erhai-phonewave-aarch64.sha256)
