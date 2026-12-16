@@ -1,9 +1,19 @@
 pkgbase=linux-erhai
 epoch=1
 pkgver=7.3.7
-pkgrel=3
-_release=7.3.7-perpetua-erhai-3
-pkgname=(linux-erhai linux-erhai-headers "linux-erhai-$_release" "linux-erhai-headers-$_release")
+pkgrel=4
+_release=7.3.7-perpetua-erhai-4
+case ${ERHAI_SERIES:-linux-erhai} in
+  linux-erhai) ;;
+  linux-erhai-testing)
+    pkgbase=linux-erhai-testing
+    pkgver=7.3.7
+    pkgrel=1
+    _release=7.3.7-perpetua-erhai-testing-1
+    ;;
+  *) echo 'Unsupported kernel series' >&2; exit 1 ;;
+esac
+pkgname=("$pkgbase" "$pkgbase-headers")
 pkgdesc='Denial Mobile Perpetua kernel for Arch Linux ARM'
 arch=('aarch64')
 url='https://github.com/denialwm/linux-perpetua'
@@ -30,21 +40,13 @@ prepare() {
   fi
 }
 
-package_linux-erhai() {
-  pkgdesc='Select the current Erhai kernel'
-  depends=("linux-erhai-$_release=$epoch:$pkgver-$pkgrel")
-}
-
-package_linux-erhai-headers() {
-  pkgdesc='Select headers for the current Erhai kernel'
-  depends=("linux-erhai-headers-$_release=$epoch:$pkgver-$pkgrel")
-}
-
 _package_kernel() {
   pkgdesc="Erhai kernel and modules for $_release"
   depends=('kmod')
   local kernel="$srcdir/kernel"
   local store="$pkgdir/usr/lib/erhai/kernels/$_release"
+  install -d "$pkgdir/usr/lib/erhai/series"
+  printf '%s\n' "$_release" > "$pkgdir/usr/lib/erhai/series/$pkgbase"
   install -d "$pkgdir/usr/lib/modules" "$store"
   cp -a -- "$kernel/lib/modules/$_release" "$pkgdir/usr/lib/modules/"
   install -m644 "$kernel/Image" "$kernel/sm8750-erhai.dtb" "$kernel/kernelrelease" "$kernel/config" "$store/"
@@ -57,7 +59,7 @@ _package_kernel() {
 
 _package_headers() {
   pkgdesc="External module build tree for Erhai kernel $_release"
-  depends=("linux-erhai-$_release=$epoch:$pkgver-$pkgrel" 'gcc' 'make')
+  depends=("$pkgbase=$epoch:$pkgver-$pkgrel" 'gcc' 'make')
   local build="$pkgdir/usr/lib/modules/$_release/build"
   install -d "$build" "$pkgdir/usr/src"
   cp -a -- "$srcdir/headers/." "$build/"
@@ -65,5 +67,5 @@ _package_headers() {
 }
 
 # The package names derive solely from the recipe's fixed kernel release.
-eval "package_linux-erhai-$_release() { _package_kernel; }"
-eval "package_linux-erhai-headers-$_release() { _package_headers; }"
+eval "package_$pkgbase() { _package_kernel; }"
+eval "package_$pkgbase-headers() { _package_headers; }"
