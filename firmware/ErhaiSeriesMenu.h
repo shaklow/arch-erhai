@@ -81,5 +81,5 @@ STATIC VOID ArchDiscover (UNIXNU_CONFIG *Config)
     return;
   }
   mAdvanced = &Config->Entries[Slot];
-  mAdvanced->Title = L"Arch Linux Advanced";
+  mAdvanced->Title = L"Arch Advanced";
 }

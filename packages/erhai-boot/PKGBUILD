@@ -13,7 +13,7 @@ source=(
   'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'unixnu-linux.toml' 'LICENSE'
 )
 sha256sums=(
-  '2b9c5263fbe3aa168929f4cb5f03b2c3b4dab07a4224c4ae820defd711360d41'
+  'c76edfaf70fe80705b9d975bf080be20428affa0fc60033e61b7e167ddb6fe01'
   '31f494c1093f0dcf361ccd124fefca3e316eb16dffe03bfa8aed1de554fc9d2e'
   'f75cf38461f32be711bf87d149389556e566ed409f7baaa01c569afd83b5b4ff'
   'cebdd6b390c50ce2a6b236c405e7a6852e832a976d9dc68e511a96419e962dbf'

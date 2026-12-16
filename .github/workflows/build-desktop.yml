@@ -1,7 +1,7 @@
 name: Build Denial Mobile for UniXNU
 on:
   push:
-    branches: [arch-erhai-unixnu]
+    branches: [arch-erhai-unixnu, arch-erhai-kernels]
     paths:
       - .github/workflows/build-desktop.yml
       - packages/erhai-overrides/**

@@ -57,19 +57,39 @@ index cf28adb..708aeb9 100644
      if (Entry->Confirm != NULL) {
        UINTN  Choice;
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-index fd3fc80..43959de 100644
+index fd3fc80..513673d 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-@@ -157,7 +157,7 @@ MenuRunInternal (
+@@ -125,7 +125,8 @@ MenuRunInternal (
+   IN UNIXNU_UI         *Ui,
+   IN UNIXNU_CONFIG     *Config,
+   IN UNIXNU_MENU_MODE  Mode,
+-  IN BOOLEAN           IsTools
++  IN BOOLEAN           IsTools,
++  IN BOOLEAN           IsSeries
+   )
+ {
+   EFI_STATUS                     Status;
+@@ -157,7 +158,7 @@ MenuRunInternal (
    UINTN          Count;
  
    Count             = Config->EntryCount;
 -  Picker            = !IsTools && UniXNUUiPickerIsActive (Ui);
-+  Picker            = UniXNUUiPickerIsActive (Ui);
++  Picker            = (!IsTools || IsSeries) && UniXNUUiPickerIsActive (Ui);
    FocusCount        = Picker ? (Count + 1) : Count;
    Selected          = Config->DefaultIndex;
    Touch             = NULL;
-@@ -404,6 +404,10 @@ MenuRunInternal (
+@@ -294,6 +295,9 @@ MenuRunInternal (
+ 
+     Status = MenuWait (EventCount, Events, &Signaled);
+     if (EFI_ERROR (Status)) {
++      if (IsSeries) {
++        Selected = 0;
++      }
+       break;
+     }
+ 
+@@ -404,6 +408,10 @@ MenuRunInternal (
          CountdownTerminal = FALSE;
        }
  
@@ -80,7 +100,36 @@ index fd3fc80..43959de 100644
        if ((Key.ScanCode == SCAN_UP) || (Key.UnicodeChar == L'k')) {
          Selected = (Selected + FocusCount - 1) % FocusCount;
        } else if ((Key.ScanCode == SCAN_DOWN) || (Key.UnicodeChar == L'j')) {
-@@ -794,3 +798,26 @@ UniXNUMenuConfirm (
+@@ -432,6 +440,10 @@ MenuRunInternal (
+     if (Selected != Previous) {
+       UniXNUUiDrawEntry (Ui, Config, Previous, FALSE);
+       UniXNUUiDrawEntry (Ui, Config, Selected, TRUE);
++      if (IsSeries && Picker) {
++        // The status band has room for the full kernel ABI even on narrow panels.
++        UniXNUUiDrawStatus (Ui, 2, Selected < Count ? Config->Entries[Selected].Title : L"");
++      }
+     }
+   }
+ 
+@@ -450,7 +462,7 @@ UniXNUMenuRun (
+   IN UNIXNU_MENU_MODE  Mode
+   )
+ {
+-  return MenuRunInternal (Ui, Config, Mode, FALSE);
++  return MenuRunInternal (Ui, Config, Mode, FALSE, FALSE);
+ }
+ 
+ //
+@@ -571,7 +583,7 @@ UniXNUMenuRunTools (
+   CopyMem (SavedNotice, Ui->Notice, sizeof (SavedNotice));
+   Ui->Notice[0] = L'\0';
+   for ( ; ;) {
+-    Selected = MenuRunInternal (Ui, &Tools, UniXNUMenuWait, TRUE);
++    Selected = MenuRunInternal (Ui, &Tools, UniXNUMenuWait, TRUE, FALSE);
+     if ((Selected == 0) || (Selected > PluginCount)) {
+       break;
+     }
+@@ -794,3 +806,26 @@ UniXNUMenuConfirm (
    gBS->CloseEvent (Timer);
    return Confirmed;
  }
@@ -99,7 +148,7 @@ index fd3fc80..43959de 100644
 +  if (Graphics) {
 +    UniXNUUiPickerInit (&Sub, Ui);
 +  }
-+  UINTN Selected = MenuRunInternal (Ui, &Sub, UniXNUMenuWait, TRUE);
++  UINTN Selected = MenuRunInternal (Ui, &Sub, UniXNUMenuWait, TRUE, TRUE);
 +  if (Graphics) {
 +    Config->Lang = Sub.Lang;
 +    UniXNUUiPickerInit (Config, Ui);
