@@ -2,9 +2,9 @@ name: Validate Arch Erhai
 
 on:
   push:
-    branches: [arch-erhai-unixnu]
+    branches: [arch-erhai-unixnu, arch-erhai-kernels]
   pull_request:
-    branches: [arch-erhai-unixnu]
+    branches: [arch-erhai-unixnu, arch-erhai-kernels]
 
 permissions:
   contents: read

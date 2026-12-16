@@ -4,7 +4,7 @@
 
 | Input | Role and evidence |
 | --- | --- |
-| [UniXNU v0.9.1](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/aa23e8882080121b10217f15e56ccbdbbdb60450) | The single and dual installers use a clean checkout. Triple boot requires [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
+| [UniXNU v0.11.1](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/deeba04191db69605b1e55a795256ad690935479) | The single and dual installers use a clean checkout. Triple boot requires [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
 | [denialwm/linux-perpetua](https://github.com/denialwm/linux-perpetua) | Active kernel. See [board differences](perpetua.md). |
 | [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Previous kernel, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
 | [Ubuntu Erhai v1.0.2 firmware manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/firmware-manifest.json) | Source for the 99 locally packaged firmware files, including the stock OPD2413 Bluetooth pair. |
