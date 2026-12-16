@@ -1,5 +1,7 @@
 # Arch Erhai
 
+**Development branch** — [Kernel series and recovery](docs/kernel-series.md). Use matching packages from this branch. The production repository still ships the earlier boot manager.
+
 Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.11.1. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 ## Installation and status
@@ -8,7 +10,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via 
 - [Android + Arch](docs/unixnu-dual.md) uses the experimental stock-only installer. It builds the boot components without a macOS system image. Arch is the default.
 - [Android + Arch + macOS](docs/unixnu.md) uses the [patched UniXNU installer](scripts/prepare-unixnu.sh) for both installation and macOS updates. macOS is the default.
 
-Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-3`. The kernel, matching DTB, initramfs and command line stay on ext4. Both boot entries initially use the same kernel. A distinct fallback becomes available after a kernel upgrade. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
+Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-3`. The kernel, matching DTB, initramfs and command line stay on ext4. This branch replaces a series in place. Installing another series enables the Arch Advanced submenu. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
 New installs share one ext4 partition across Arch, applications and home directories. The 60 GiB base image expands offline before flashing. Updates preserve existing split layouts. On unified triple-boot systems, use the patched installer for every macOS update. [Offline installation, upgrade and recovery checks](https://github.com/shaklow/arch-erhai/actions/runs/49190225622)
 
@@ -34,7 +36,7 @@ The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-re
 
 ### Current UniXNU packages
 
-Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, which `my-arch-repo` signs and indexes. The `linux-erhai` and `linux-erhai-headers` selectors track the current kernel. [Publishing workflow](https://github.com/shaklow/arch-erhai/actions/workflows/publish-unixnu.yml)
+Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, which `my-arch-repo` signs and indexes. This branch uses fixed-name kernel and header packages. Its CI artifacts stay outside production. [Publishing workflow](https://github.com/shaklow/arch-erhai/actions/workflows/publish-unixnu.yml)
 
 ## Upstream updates
 

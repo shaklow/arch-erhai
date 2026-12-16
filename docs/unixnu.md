@@ -59,9 +59,9 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上用 Bash 操作。若更换了主机，重新设置本机检出目录 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。内核 `7.3.7-perpetua-erhai-3` 已通过 [ARM64 打包和模拟启动文件检查](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104)，尚未实机验证。请从签名 ARM64 软件源获取 `erhai-boot-switch`、`erhai-boot` 和对应版本的 Perpetua 内核实体包。如需离线安装，可使用本分支的 ARM64 打包产物。用 v1.0.2 的打包目录构建 `erhai-firmware-local`。主机需要 `arch-install-scripts`、`mkinitcpio`、`e2fsprogs`、Python 3 和 zstd。 [签名 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) · [离线打包产物](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) · [内核说明](perpetua.md) · [本地固件构建命令](package-migration.md#current-phonewave-packages)
+在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本开发分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-kernels) 获取固定名主力包及引导工具。用 v1.0.2 的打包目录构建 [erhai-firmware-local](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
 
-以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai-7.3.7-perpetua-erhai-3` 实体包和私有固件包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
+以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和私有固件包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
 ```bash
 IMAGE="$PWD/arch-linux_rootfs.ext4"
@@ -91,6 +91,8 @@ Phonewave 版已集成音频、传感器和蓝牙适配。不要安装旧版 erh
 release=$(sed -n 's/^_release=//p' "$ARCH_ERHAI/packages/linux-erhai/PKGBUILD")
 sudo test -s "$ROOT/usr/lib/erhai/kernels/$release/kernelrelease" || exit 1
 boot_tool="$ARCH_ERHAI/packages/erhai-boot/erhai-boot"
+sudo test "$(sudo cat "$ROOT/usr/lib/erhai/series/linux-erhai")" = "$release" || exit 1
+sudo test ! -e "$ROOT/usr/lib/erhai/series/linux-erhai-testing" || exit 1
 sudo "$boot_tool" --root "$ROOT" configure-unixnu "$PARTUUID"
 sudo arch-chroot "$ROOT" env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
   "/usr/lib/erhai/kernels/$release" /root/initramfs-erhai.img --with-firmware
@@ -101,7 +103,7 @@ sudo umount "$ROOT" || exit 1
 sudo e2fsck -fn "$IMAGE" || exit 1
 ```
 
-首次安装的 Arch 只有 Perpetua 内核，两个 Arch 菜单项初始都指向它。以下步骤仅用于三系统全新安装。单系统和双系统请返回各自的 trial 流程。
+首次安装的 Arch 只有 Perpetua 内核，默认隐藏高级选项。以下步骤仅用于三系统全新安装。单系统和双系统请返回各自的 trial 流程。
 
 回到打过补丁的 Linux 安装主机。若跨主机制作，传回未挂载的原始镜像并设置 `IMAGE` 为本机的绝对路径。使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和两个内核的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏镜像。此工具不会刷机。
 
@@ -123,22 +125,11 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
 
-在支持的横屏图形模式下，`v0.11.1` 默认显示 `picker` 启动菜单。语言按钮可切换中英文，**Arch Linux (fallback)** 仍可从菜单手动选择。
+支持的横屏模式使用上游图形菜单，单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。
 
 ## 更新内核与回退
 
-初次部署只安装内核实体包时，后续新版本会使用不同的包名。为跟踪滚动更新，启用签名软件源后，在 Arch 中安装 `linux-erhai`、`linux-erhai-headers`、`erhai-boot` 和 `erhai-boot-switch`。前两个元包选中当前内核和对应头文件。后续通过 `pacman -Syu` 更新。旧 UKI/rEFInd 系统不能通过更新软件包切换引导。请先备份，再选择适合的[全新安装模式](../README.md#installation-and-status)。使用 `sudo erhai-boot status` 核对 `current` 与 `fallback`。pacman 的安装钩子生成与新内核匹配的 initramfs，校验四个启动文件，并切换 `current`。钩子失败时在当前系统重试 `sudo erhai-boot install RELEASE`。
-
-在已启用签名源且确认当前系统正常启动的 Arch 中运行以下命令。若钩子报错，请先修复再重启。
-
-```bash
-sudo pacman -Syu --needed linux-erhai linux-erhai-headers erhai-boot erhai-boot-switch
-sudo erhai-boot status
-```
-
-内核构建应使用独立的 `KERNELRELEASE` 和对应的版本化包名。pacman 会阻止覆盖或删除菜单仍引用的内核包。
-
-只有安装过第二个不同的内核后，**Arch Linux (fallback)** 才能启动更新前的版本。用 `sudo erhai-boot rollback FAILED_RELEASE FALLBACK_RELEASE` 将其恢复为默认的 Arch 内核。三系统首次安装可从 UniXNU 返回 Android、macOS 或 Fastboot。单、双系统仅选择实际存在的入口。
+请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。当前测试分支尚未发布到正式源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
 从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。主入口没有通过检测时，仍可从固件菜单手动选择 **Arch Linux (fallback)**。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 

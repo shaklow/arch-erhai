@@ -1,5 +1,7 @@
 # OPD2413 charging candidate
 
+The [testing series](kernel-series.md) uses the plc6 charging policy in a separately packaged kernel. The earlier standalone plc6 artifact is listed below for reference.
+
 This is a separate kernel build for the C.34 QBG board. The normal UniXNU kernel and its package workflow still use the original Denial charging drivers. Never mix the candidate DTB or modules with that kernel. Do not use the candidate on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) first.
 
 The [plc6 build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) rebases plc5 onto Perpetua f5ece4d2. It retains the [plc4 charging code](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) and includes [Iris decode-order support](video.md). Its new release suffix keeps the modules separate. The [native UFCS experiment](https://github.com/shaklow/arch-erhai/tree/charging-test-ufcs3-1e71910/charging) remains available for comparison. Its `sc8547_svooc.ufcs_buck` option does not apply to plc6.
@@ -24,7 +26,7 @@ python3 -m unittest discover -s tests
 bash charging/build.sh /path/to/linux-perpetua /path/to/output
 ```
 
-The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-plc6`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
+The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-testing-1`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
 
 The [native plc2 build](https://github.com/shaklow/arch-erhai/actions/runs/49089204079) passed on 2026-12-13 after importing the IIO_CONSUMER namespace for SC8547A. The test archive is separate from the signed Perpetua packages. Runtime charging behaviour still requires supervised device tests.
 
