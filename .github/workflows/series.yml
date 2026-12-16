@@ -4,7 +4,6 @@ on:
   push:
     branches: [arch-erhai-kernels]
     paths:
-      - .github/workflows/series.yml
       - charging/**
       - packages/linux-erhai/**
       - scripts/build-kernel.sh
@@ -19,9 +18,16 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
+  package:
+    needs: build
+    uses: ./.github/workflows/package-kernel.yml
+    with:
+      kernel_run: ${{ github.run_id }}
+      revision: ${{ inputs.revision || github.sha }}
   build:
     strategy:
       fail-fast: false
