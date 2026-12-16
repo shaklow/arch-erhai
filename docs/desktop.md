@@ -4,9 +4,13 @@ Use a fresh rootfs. The previous SDDM image has different audio, FastRPC, sensor
 
 ## Verified ARM64 artifacts
 
+[Development run 49717037177](https://github.com/shaklow/arch-erhai/actions/runs/49717037177) built [the Phonewave rootfs](https://github.com/shaklow/arch-erhai/actions/runs/49717037177/artifacts/16963026002) with Denial 0.7.3. The archive and 12 GiB ext4 checks passed. Follow [kernel series provisioning](kernel-series.md) to add the matching boot packages and local firmware.
+
+[The first build](https://github.com/shaklow/arch-erhai/actions/runs/49716087525) failed because ffmpeg-denial 9.1-4 still linked libx265.so.217 after Arch Linux ARM moved to x265 4.4. The [compatibility recipe](../compat/x265-217/PKGBUILD) builds a separate versioned shared library from the pinned 4.3 source. The image builder installs it only when libavcodec needs that ABI and it is missing. The normal x265 package stays installed. After an upstream FFmpeg refresh, check the required SONAME with `readelf -d /usr/lib/libavcodec.so` before removing the compatibility package. Decoder enumeration still requires physical playback tests.
+
 [ARM64 run 49076838410](https://github.com/shaklow/arch-erhai/actions/runs/49076838410) produced the [first rootfs archive](https://github.com/shaklow/arch-erhai/actions/runs/49076838410/artifacts/16659933504). The ZIP SHA-256 is `3d54e5a48fd33fb1841bff1b74f1bb62e9ea8a942bdc7fba92dc63a7a8571298`. The run installed 456 upstream packages including Denial 0.7.1 and one project package. The pacman database check, rootfs verification and 12 GiB test ext4 check passed. The workflow masks sshd.socket even where that unit is absent. The separately [signed package](https://github.com/shaklow/my-arch-repo/actions/runs/49077062122) is `erhai-overrides 1-1`. The [updated Phonewave build](https://github.com/shaklow/arch-erhai/actions/runs/49086469613) includes erhai-overrides 1-6. The [Perpetua kernel](perpetua.md) is available separately through the signed repository.
 
-For later builds select a successful [desktop workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-desktop.yml?query=branch%3Aarch-erhai-unixnu) that produced `arch-erhai-phonewave-aarch64`. Extract the archive and run `sha256sum -c arch-erhai-phonewave-aarch64.sha256`. Check the included package manifest. The compressed root filesystem still needs the matching Perpetua kernel, UniXNU boot tools and local OPD2413 firmware. Follow [provisioning](unixnu.md). Desktop verification covers userspace and a file-backed test image only.
+For later builds select a successful [desktop workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-desktop.yml?query=branch%3Aarch-erhai-kernels) that produced `arch-erhai-phonewave-aarch64`. Extract the archive and run `sha256sum -c arch-erhai-phonewave-aarch64.sha256`. Check the included package manifest. The compressed root filesystem still needs the matching Perpetua kernel, UniXNU boot tools and local OPD2413 firmware. Follow [provisioning](unixnu.md). Desktop verification covers userspace and a file-backed test image only.
 
 The 12 GiB image below is a build check. For installation, use the [60 GiB base image](unixnu.md#准备-arch-根文件系统) and the PARTUUID from your chosen installer.
 
@@ -14,11 +18,15 @@ See [Iris video decoding](video.md) for the Phonewave player packages, browser c
 
 ## Build
 
-Use a native aarch64 Arch Linux ARM environment with a populated Arch keyring, arch-install-scripts, base-devel, Python, alsa-utils, m4, curl and zstd. In a clean checkout, use an empty output directory.
+Use a native aarch64 Arch Linux ARM environment with a populated Arch keyring, arch-install-scripts, base-devel, Python, alsa-utils, m4, cmake, curl and zstd. In a clean checkout, use an empty output directory.
 
 ```sh
 scripts/build-packages.sh dist/local-packages erhai-overrides
-sudo scripts/build-phonewave.sh dist dist/local-packages/erhai-overrides-*.pkg.tar.*
+build=$(mktemp -d)
+cp compat/x265-217/PKGBUILD "$build/"
+dest="$PWD/dist/local-packages"
+(cd "$build" && PKGDEST="$dest" makepkg --clean --noconfirm)
+sudo scripts/build-phonewave.sh dist dist/local-packages/erhai-overrides-*.pkg.tar.* dist/local-packages/erhai-x265-217-*.pkg.tar.*
 scripts/verify-rootfs.py dist/arch-erhai-phonewave-aarch64.tar.zst --profile phonewave
 sudo scripts/build-image.sh dist/arch-erhai-phonewave-aarch64.tar.zst dist/test.ext4 12G --profile phonewave
 ```

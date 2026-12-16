@@ -35,6 +35,12 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 - Record the exact command and outcome for each claimed verification. Distinguish source inspection, compilation, package assembly and physical-device results. Report the runner failure when a check is blocked.
 - The old UKI/rEFInd feed is archived at `archive-uki-refind`. Publish successful native UniXNU builds through the default branch publisher. Advance the pacman package version when changing package contents. Keep local firmware, sensor ROM configuration and calibration out of published archives. [Legacy source](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind)
 
+## Kernel series regression checks
+
+- Build both series with `series.yml`. For manual replay use `package-kernel.yml` on the same branch with a successful series run. Check the exact kernel inputs before using its artifact. See [development evidence](docs/kernel-series.md#开发分支验证记录).
+- Run `gcc -Wall -Wextra -Werror tests/series_menu.c -o /tmp/series-menu && /tmp/series-menu` and `bash tests/check-series-firmware.sh PATCHED_MACOS NEW_WORK_DIR`. Check the matching Mu and UniXNU pins, ABI directory, TOML grammar and fallback links together. Never publish private firmware.
+- Keep the temporary x265 ABI compatibility recipe scoped to images with a missing ABI 217 dependency. Repeat the [Phonewave checks](docs/desktop.md#build) after any multimedia update.
+
 ## Handoff
 
 1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use local Ubuntu Erhai v1.0.2 firmware. Preserve a working fallback on upgrades.
