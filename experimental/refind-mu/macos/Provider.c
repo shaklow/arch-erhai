@@ -61,6 +61,21 @@ static EFI_STATUS EFIAPI RequestOnce(RA_MAC_PROTOCOL *self, UINT64 ticket)
     return rc;
 }
 
+EFI_STATUS EFIAPI RaInit(RA_PROVIDER *p, RA_SAMPLE sample, ra_reset_fn reset, VOID *board)
+{
+    if (!p || !sample || !reset)
+        return EFI_INVALID_PARAMETER;
+    p->Api.Revision = RA_MAC_ABI;
+    p->Api.Probe = Probe;
+    p->Api.RequestOnce = RequestOnce;
+    p->Sample = sample;
+    p->ColdReset = reset;
+    p->Board = board;
+    p->Issued = 0;
+    p->Busy = p->Blocked = FALSE;
+    return EFI_SUCCESS;
+}
+
 EFI_STATUS EFIAPI RaRegister(EFI_BOOT_SERVICES *bs, EFI_HANDLE *handle, RA_PROVIDER *p,
                              RA_SAMPLE sample, ra_reset_fn reset, VOID *board)
 {
@@ -73,13 +88,7 @@ EFI_STATUS EFIAPI RaRegister(EFI_BOOT_SERVICES *bs, EFI_HANDLE *handle, RA_PROVI
         return EFI_ACCESS_DENIED;
     // The driver must keep Provider and Board live until firmware exit.
     // Register only from a trusted exact board bind, never from a config file.
-    p->Api.Revision = RA_MAC_ABI;
-    p->Api.Probe = Probe;
-    p->Api.RequestOnce = RequestOnce;
-    p->Sample = sample;
-    p->ColdReset = reset;
-    p->Board = board;
-    p->Issued = 0;
-    p->Busy = p->Blocked = FALSE;
-    return bs->InstallProtocolInterface(handle, &guid, EFI_NATIVE_INTERFACE, &p->Api);
+    rc=RaInit(p,sample,reset,board);
+    if (EFI_ERROR(rc)) return rc;
+    return bs->InstallProtocolInterface(handle,&guid,EFI_NATIVE_INTERFACE,&p->Api);
 }

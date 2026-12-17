@@ -18,3 +18,5 @@ typedef struct {
 
 EFI_STATUS EFIAPI RaRegister(EFI_BOOT_SERVICES *Boot, EFI_HANDLE *Handle, RA_PROVIDER *Provider,
                              RA_SAMPLE ReadVerifiedLiveState, ra_reset_fn ColdReset, VOID *Board);
+
+EFI_STATUS EFIAPI RaInit(RA_PROVIDER *Provider, RA_SAMPLE Sample, ra_reset_fn Reset, VOID *Board);

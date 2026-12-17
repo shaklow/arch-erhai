@@ -13,7 +13,10 @@
       "boards/erhai/gop.toml": "9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b",
       "tools/boot-hook.py": "015af69fb6475a8effc3f7857d60663dd2333eb9c4fab413990c3050dbc2b1b8",
       "tools/installer/layout.py": "c4c3abaf39cec6889eda0e372ef887e4cf78bcde8255c7c5f684a94dadc8cead",
-      "tools/erhai-memory.py": "77a3613d4d3c041ad98251519e679d18380bac2cbd2b802963cef149a076d37c"
+      "tools/erhai-memory.py": "77a3613d4d3c041ad98251519e679d18380bac2cbd2b802963cef149a076d37c",
+      "firmware/boot-manager/ErhaiSdam.h": "f1f6166747a236173187b659515010e0795cfcb5daaed07b9b126aec5964ecbf",
+      "tools/build-support/avbtool.py": "14dc8d6ec533f551ec05ffd9a986ced0fd1290a201f62c91dad329dd51dfe3ed",
+      "pins/firmware.lock.toml": "bf2a5371a5ef7c659a1e270472c9ffc21a362d7e9a1d60e112ad033c5b38b349"
     }
   },
   "mu_headers": "cfb93724a06ff86ff5ba971413368a7809ee42a5",
@@ -22,6 +25,10 @@
     "shellcode_sha256": "01b14b82bd74dffd24db7f27fe334f02eb7d5230a97df6a3379423d44a7743e8",
     "shellcode_bytes": 128,
     "mu_fd_base": 2802843648,
-    "mu_fd_bytes": 3145728
+    "mu_fd_bytes": 3145728,
+    "request_base": 2187329536,
+    "request_stride": 65536,
+    "request_slots": 10,
+    "android_value": 51773103597
   }
 }

@@ -11,17 +11,14 @@ static EFI_STATUS Print(EFI_SYSTEM_TABLE *t, CHAR16 *msg, EFI_STATUS status)
     return status;
 }
 
-EFI_STATUS EFIAPI EfiMain(EFI_HANDLE self, EFI_SYSTEM_TABLE *t)
+EFI_STATUS EFIAPI RaConfirm(EFI_SYSTEM_TABLE *t, RA_MAC_PROTOCOL *p)
 {
     EFI_BOOT_SERVICES *bs = t->BootServices;
-    EFI_GUID guid = RA_MAC_GUID;
-    RA_MAC_PROTOCOL *p = NULL;
     RA_MAC_STATUS status = {0, 0, 0};
     EFI_EVENT ev[2], timer;
     EFI_INPUT_KEY key;
     UINTN which;
-    (VOID)self;
-    if (EFI_ERROR(bs->LocateProtocol(&guid, NULL, (VOID **)&p)) || !p ||
+    if (!p ||
         p->Revision != RA_MAC_ABI || !p->Probe || !p->RequestOnce ||
         EFI_ERROR(p->Probe(p, &status)) || status.Revision != RA_MAC_ABI ||
         status.Flags != RA_MAC_READY || !status.Session)
@@ -49,4 +46,13 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE self, EFI_SYSTEM_TABLE *t)
     EFI_STATUS started = p->RequestOnce(p, status.Session);
     return Print(t, L"macOS restart did not complete. Check handoff state before retrying.\r\n",
                  EFI_ERROR(started) ? started : EFI_ABORTED);
+}
+
+EFI_STATUS EFIAPI EfiMain(EFI_HANDLE self, EFI_SYSTEM_TABLE *t)
+{
+    EFI_GUID guid = RA_MAC_GUID;
+    RA_MAC_PROTOCOL *p = NULL;
+    (VOID)self;
+    if (EFI_ERROR(t->BootServices->LocateProtocol(&guid,NULL,(VOID **)&p))) p=NULL;
+    return RaConfirm(t,p);
 }
