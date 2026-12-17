@@ -1,5 +1,7 @@
 # Arch Erhai
 
+> **实验分支：路线 A（Mu-Silicium + 原版 rEFInd），仅限离线验证。** [实验说明、复现与回退](experimental/refind-mu/README.md)。Android + Arch 不依赖 macOS 或 UniXNU。下文为原多内核分支说明，不能用来部署本实验。
+
 **Development branch** — [Kernel series and recovery](docs/kernel-series.md). Use matching packages from this branch. The production repository still ships the earlier boot manager.
 
 Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.11.1. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
