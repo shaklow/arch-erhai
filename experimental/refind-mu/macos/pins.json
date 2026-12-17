@@ -1,0 +1,27 @@
+{
+  "unixnu": {
+    "repository": "https://github.com/yzddmr6/onepluspad-2pro-macos",
+    "commit": "a7d97d915a5b6a8b1b5a2fd35abec824da023beb",
+    "version": "v0.12.0",
+    "files": {
+      "boot/stage0/handoff.h": "ce57738c37324201cefb47730d656c0de540511a771cfe4e98a02976f240e966",
+      "boot/stage0/stage0.c": "f656ca22deea18a51ec32c4303e1eb16128cedc0a22b332b5e59477886153d62",
+      "boot/stage0/stage0_fdt.h": "2e5f21a7126eb79070cacbbf0afccc84fe1af1d6ec27151feeb0cc41453acda4",
+      "boot/stage0/Makefile": "dd5c6bd556fe5870afffee8fcde85f9b5b5a5dd0d474714a90ac3d3253a587c0",
+      "firmware/boot-manager/BootHandoff.h": "7d84b05075c167b8971ba7b0499711d356f2e98ae69d6e439fa199c7270a5dae",
+      "boards/erhai/board.toml": "2fba568af2d38cfe04bba58393031d6482b1a2761209fb2c0d92c7407f2146bc",
+      "boards/erhai/gop.toml": "9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b",
+      "tools/boot-hook.py": "015af69fb6475a8effc3f7857d60663dd2333eb9c4fab413990c3050dbc2b1b8",
+      "tools/installer/layout.py": "c4c3abaf39cec6889eda0e372ef887e4cf78bcde8255c7c5f684a94dadc8cead",
+      "tools/erhai-memory.py": "77a3613d4d3c041ad98251519e679d18380bac2cbd2b802963cef149a076d37c"
+    }
+  },
+  "mu_headers": "cfb93724a06ff86ff5ba971413368a7809ee42a5",
+  "legacy": {
+    "commit": "108cf1613b4922fa5548bbbd7042e16b49c55704",
+    "shellcode_sha256": "01b14b82bd74dffd24db7f27fe334f02eb7d5230a97df6a3379423d44a7743e8",
+    "shellcode_bytes": 128,
+    "mu_fd_base": 2802843648,
+    "mu_fd_bytes": 3145728
+  }
+}
