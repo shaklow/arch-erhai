@@ -51,9 +51,9 @@ python3 -B "$LAB/route-a.py" verify "${plan[@]}" "${stage[@]}"
 
 ## 已完成的离线验证
 
-- 17 项路线 A 测试及原分支 60 项回归通过。Arch Erhai [多内核工件 16962417294](https://github.com/shaklow/arch-erhai/actions/runs/49716752744/artifacts/16962417294) 的 ZIP 摘要为 d77eea30b4ce4af2795e7b6fba975c5ae70d124025b963dee95e427f5befed6d。使用其中真实的 7.3.7-perpetua-erhai-4、7.3.7-perpetua-erhai-testing-1、各自 DTB 和完整模块，配 Debian 257.13 AA64 stub（SHA-256 2ca0d2b4e21d10dd67acf564e58570b6d36359e6d9e9aba43d50fc57996dcf94），验证单 stable 和双内核 ESP。此次格式验证使用**模拟 GPT/PARTUUID 和合成 initramfs**；不是可开机的目标系统。
-- QEMU 10.0.13 AArch64 + AAVMF 在 4 KiB 虚拟块设备上运行**实际锁定的 rEFInd**。已观察 stable 默认位置、Testing 和 Android 两个备选项及键盘导航，图形模式中 stable 是 Arch 图标、testing 是企鹅图标。这里验证的是菜单和 FAT 路径，不是 Qualcomm/Mu 固件、真实触屏、Android handoff 或 OPD2413 内核启动。未在 QEMU 执行 AndroidBootPkg。
-- 对照 stock 与新 ESP 的 FAT32 结构：原始镜像为 76,615 个 4 KiB 数据簇，新镜像为 76,618 个；双内核格式样本占 29,685 个簇，另有约 183 MiB 可用。使用实际 initramfs 后要重新核对容量和各文件的来源。
+- 17 项路线 A 测试及原分支 60 项回归通过。Arch Erhai [多内核工件 16962417294](https://github.com/shaklow/arch-erhai/actions/runs/49716752744/artifacts/16962417294) 的 ZIP 摘要为 d77eea30b4ce4af2795e7b6fba975c5ae70d124025b963dee95e427f5befed6d。使用其中真实的 7.3.7-perpetua-erhai-4、7.3.7-perpetua-erhai-testing-1、各自 DTB 和完整模块，配 Debian 257.13 AA64 stub（SHA-256 2ca0d2b4e21d10dd67acf564e58570b6d36359e6d9e9aba43d50fc57996dcf94），验证单 stable 和双内核 ESP。先用合成 initramfs 完成格式检查，再用通过 SHA-256 和签名验证的 [Arch Linux ARM 根文件系统](../../sources.lock)，在断网 ARM64 QEMU 客体中运行原项目的 mkinitcpio 脚本，为两条实际 ABI 各生成一个真实、约 17 MiB 的 zstd initramfs。客体与主机的 lsinitcpio 清单逐字节一致，包含 init、systemd 与匹配 ABI 的模块目录。换入这两个 initramfs 后再次成功生成并读回核验单、双 UKI 镜像。分区记录仍是**合成 GPT/PARTUUID**，未包含目标机的私有固件或系统数据，不能刷机。
+- QEMU 10.0.13 AArch64 + AAVMF 在 4 KiB 虚拟块设备上运行**实际锁定的 rEFInd**。已观察 stable 默认位置、Testing 和 Android 两个备选项及键盘导航，图形模式中 stable 是 Arch 图标、testing 是企鹅图标。在单独的镜像副本里，把两个 UKI 临时替换为只显示标记的 ARM64 EFI；从菜单选择 stable 或 testing 均执行了对应路径的标记。完整性检查也拒绝了这个被替换的镜像。这里验证的是菜单和 FAT 路径，不是 Qualcomm/Mu 固件、真实触屏、Android handoff 或 OPD2413 内核启动。未在 QEMU 执行 AndroidBootPkg。
+- 对照 stock 与新 ESP 的 FAT32 结构：原始镜像为 76,615 个 4 KiB 数据簇，新镜像为 76,618 个；双内核真实 initramfs 样本占 38,291 个簇，约 150 MiB 可用；单 stable 占 19,187 个簇。换用实际设备配置或私有固件时重新核对容量与来源。
 
 可在通用 AArch64 QEMU 用独立的 AAVMF CODE/VARS 副本和一个虚拟 FAT 镜像复验菜单。关闭网络，给虚拟磁盘配置 4096 字节逻辑/物理扇区，启用 ramfb、xHCI 和 USB 键盘，不附加真实磁盘。不要将这个结果当作 Erhai 的硬件仿真。
 
