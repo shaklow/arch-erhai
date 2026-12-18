@@ -2,8 +2,8 @@
   "schema": 1,
   "unixnu": {
     "repository": "https://github.com/yzddmr6/onepluspad-2pro-macos.git",
-    "ref": "v0.9.1",
-    "commit": "aa23e8882080121b10217f15e56ccbdbbdb60450"
+    "ref": "v0.12.2",
+    "commit": "eb01b55f4b1e95a787f996349d958971da9a30ec"
   },
   "ubuntu_device": {
     "repository": "https://github.com/yzddmr6/onepluspad-2pro-mainline.git",
