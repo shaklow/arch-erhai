@@ -5,6 +5,8 @@ on:
     branches: [arch-erhai-unixnu]
     paths:
       - .github/workflows/build-kernel.yml
+      - charging/**
+      - packages/linux-erhai/**
       - scripts/build-kernel.sh
       - kernel/**
       - sources.lock
@@ -17,20 +19,21 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
   package:
     needs: build
-    permissions:
-      actions: read
-      contents: read
     uses: ./.github/workflows/package-kernel.yml
     with:
       kernel_run: ${{ github.run_id }}
       revision: ${{ inputs.revision || github.sha }}
-
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        series: [linux-erhai, linux-erhai-testing]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:
@@ -51,7 +54,12 @@ jobs:
       - name: Build kernel, DTB, modules and external-module headers
         run: |
           python3 tests/audio/verify-impedance.py linux
-          scripts/build-kernel.sh linux build/kernel
+          mkdir -p build
+          if [[ "${{ matrix.series }}" == linux-erhai-testing ]]; then
+            bash charging/build.sh linux build/kernel
+          else
+            scripts/build-kernel.sh linux build/kernel
+          fi
           readelf --wide --section-headers build/kernel/vmlinux | grep -F ' .BTF '
           git rev-parse HEAD > build/kernel/BUILD_REVISION
       - name: Build an external module with the packaged headers
@@ -65,7 +73,7 @@ jobs:
             "$(cat build/kernel-headers/kernelrelease)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: perpetua-erhai-kernel-arm64
+          name: ${{ matrix.series }}-arm64
           path: |
             build/kernel/perpetua-kernel-arm64.tar.zst
             build/kernel/perpetua-kernel-headers-arm64.tar.zst

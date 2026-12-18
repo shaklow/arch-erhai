@@ -1,0 +1,201 @@
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Internal.h b/package/UniXNUPkg/Library/UniXNULib/Internal.h
+index f20cd5e..adba40b 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Internal.h
++++ b/package/UniXNUPkg/Library/UniXNULib/Internal.h
+@@ -410,6 +410,8 @@ ErhaiLoadEntryArgs (
+ // Volumes and files (Volume.c)
+ // ---------------------------------------------------------------------------
+ 
++EFI_STATUS ArchReadIndex (EFI_HANDLE Volume, CHAR8 **Text, UINTN *Size);
++
+ EFI_STATUS
+ UniXNUReadFile (
+   IN  EFI_HANDLE    Volume,
+@@ -641,6 +643,7 @@ typedef struct {
+   CHAR16                          Notice[96];       ///< Result of the last boot attempt.
+   CHAR16                          SourceHint[96];   ///< Cached config source label for footer.
+ } UNIXNU_UI;
++UINTN ArchMenuRun (UNIXNU_UI *Ui, UNIXNU_CONFIG *Config, UNIXNU_ENTRY *Choices, UINTN Count);
+ 
+ /**
+   Decide whether the menu uses the portrait layout. Landscape never does and
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Main.c b/package/UniXNUPkg/Library/UniXNULib/Main.c
+index cf28adb..708aeb9 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Main.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Main.c
+@@ -6,6 +6,7 @@
+ **/
+ 
+ #include "Internal.h"
++#include "ErhaiSeriesMenu.h"
+ 
+ #include <Protocol/SerialIo.h>
+ 
+@@ -107,6 +108,7 @@ UniXNURun (
+   UniXNUInjectAcpi (&Config, &Stats);
+ 
+   ErhaiApplyStage0Handoff (&Config);
++  ArchDiscover (&Config);
+ 
+   UniXNUUiInit (&Config, &Ui);
+ 
+@@ -124,6 +126,16 @@ UniXNURun (
+   for ( ; ;) {
+     Index    = UniXNUMenuRun (&Ui, &Config, MenuMode);
+     Entry    = &Config.Entries[Index];
++    if (Entry == mAdvanced) {
++      UINTN Pick = ArchMenuRun (&Ui, &Config, mChoices, mChoiceCount);
++      if (Pick == 0 || Pick >= mChoiceCount) {
++        MenuMode = UniXNUMenuWait;
++        continue;
++      }
++      // Keep the top-level index for failure bookkeeping. The temporary
++      // payload still carries the canonical Stage 0 Linux identity.
++      Entry = &mChoices[Pick];
++    }
+     BootCopy = *Entry;
+     if (Entry->Confirm != NULL) {
+       UINTN  Choice;
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+index fd3fc80..513673d 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
+@@ -125,7 +125,8 @@ MenuRunInternal (
+   IN UNIXNU_UI         *Ui,
+   IN UNIXNU_CONFIG     *Config,
+   IN UNIXNU_MENU_MODE  Mode,
+-  IN BOOLEAN           IsTools
++  IN BOOLEAN           IsTools,
++  IN BOOLEAN           IsSeries
+   )
+ {
+   EFI_STATUS                     Status;
+@@ -157,7 +158,7 @@ MenuRunInternal (
+   UINTN          Count;
+ 
+   Count             = Config->EntryCount;
+-  Picker            = !IsTools && UniXNUUiPickerIsActive (Ui);
++  Picker            = (!IsTools || IsSeries) && UniXNUUiPickerIsActive (Ui);
+   FocusCount        = Picker ? (Count + 1) : Count;
+   Selected          = Config->DefaultIndex;
+   Touch             = NULL;
+@@ -294,6 +295,9 @@ MenuRunInternal (
+ 
+     Status = MenuWait (EventCount, Events, &Signaled);
+     if (EFI_ERROR (Status)) {
++      if (IsSeries) {
++        Selected = 0;
++      }
+       break;
+     }
+ 
+@@ -404,6 +408,10 @@ MenuRunInternal (
+         CountdownTerminal = FALSE;
+       }
+ 
++      if (IsTools && Key.ScanCode == SCAN_ESC) {
++        Selected = 0;
++        break;
++      }
+       if ((Key.ScanCode == SCAN_UP) || (Key.UnicodeChar == L'k')) {
+         Selected = (Selected + FocusCount - 1) % FocusCount;
+       } else if ((Key.ScanCode == SCAN_DOWN) || (Key.UnicodeChar == L'j')) {
+@@ -432,6 +440,10 @@ MenuRunInternal (
+     if (Selected != Previous) {
+       UniXNUUiDrawEntry (Ui, Config, Previous, FALSE);
+       UniXNUUiDrawEntry (Ui, Config, Selected, TRUE);
++      if (IsSeries && Picker) {
++        // The status band has room for the full kernel ABI even on narrow panels.
++        UniXNUUiDrawStatus (Ui, 2, Selected < Count ? Config->Entries[Selected].Title : L"");
++      }
+     }
+   }
+ 
+@@ -450,7 +462,7 @@ UniXNUMenuRun (
+   IN UNIXNU_MENU_MODE  Mode
+   )
+ {
+-  return MenuRunInternal (Ui, Config, Mode, FALSE);
++  return MenuRunInternal (Ui, Config, Mode, FALSE, FALSE);
+ }
+ 
+ //
+@@ -571,7 +583,7 @@ UniXNUMenuRunTools (
+   CopyMem (SavedNotice, Ui->Notice, sizeof (SavedNotice));
+   Ui->Notice[0] = L'\0';
+   for ( ; ;) {
+-    Selected = MenuRunInternal (Ui, &Tools, UniXNUMenuWait, TRUE);
++    Selected = MenuRunInternal (Ui, &Tools, UniXNUMenuWait, TRUE, FALSE);
+     if ((Selected == 0) || (Selected > PluginCount)) {
+       break;
+     }
+@@ -794,3 +806,26 @@ UniXNUMenuConfirm (
+   gBS->CloseEvent (Timer);
+   return Confirmed;
+ }
++
++UINTN
++ArchMenuRun (UNIXNU_UI *Ui, UNIXNU_CONFIG *Config, UNIXNU_ENTRY *Choices, UINTN Count)
++{
++  UNIXNU_CONFIG Sub = *Config;
++  UINTN Rows = Ui->VisibleRows;
++  Sub.Entries = Choices;
++  Sub.EntryCount = Count;
++  Sub.DefaultIndex = 0;
++  Sub.Title = L"Arch Linux Advanced";
++  Sub.Timeout = -1;
++  BOOLEAN Graphics = UniXNUUiPickerIsActive (Ui);
++  if (Graphics) {
++    UniXNUUiPickerInit (&Sub, Ui);
++  }
++  UINTN Selected = MenuRunInternal (Ui, &Sub, UniXNUMenuWait, TRUE, TRUE);
++  if (Graphics) {
++    Config->Lang = Sub.Lang;
++    UniXNUUiPickerInit (Config, Ui);
++  }
++  Ui->VisibleRows = Rows;
++  return Selected;
++}
+diff --git a/package/UniXNUPkg/Library/UniXNULib/Volume.c b/package/UniXNUPkg/Library/UniXNULib/Volume.c
+index 15b602c..aa912d5 100644
+--- a/package/UniXNUPkg/Library/UniXNULib/Volume.c
++++ b/package/UniXNUPkg/Library/UniXNULib/Volume.c
+@@ -427,3 +427,38 @@ UniXNUResolveImagePath (
+ 
+   return FileDevicePath (Volume, Path);
+ }
++
++EFI_STATUS
++ArchReadIndex (EFI_HANDLE Volume, CHAR8 **Text, UINTN *Size)
++{
++  EFI_FILE_PROTOCOL *File;
++  EFI_STATUS Status;
++  UINTN Limit = 512;
++  Status = OpenPath (Volume, L"\\boot\\erhai\\kernels.toml", &File);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++  EFI_FILE_INFO *Info = GetInfo (File);
++  if (Info == NULL || (Info->Attribute & EFI_FILE_DIRECTORY) || Info->FileSize > Limit) {
++    if (Info != NULL) {
++      FreePool (Info);
++    }
++    File->Close (File);
++    return EFI_INVALID_PARAMETER;
++  }
++  UINTN Expected = (UINTN)Info->FileSize;
++  FreePool (Info);
++  *Text = AllocateZeroPool (Expected + 1);
++  if (*Text == NULL) {
++    File->Close (File);
++    return EFI_OUT_OF_RESOURCES;
++  }
++  *Size = Expected;
++  Status = File->Read (File, Size, *Text);
++  File->Close (File);
++  if (EFI_ERROR (Status) || *Size != Expected) {
++    FreePool (*Text);
++    return EFI_DEVICE_ERROR;
++  }
++  return EFI_SUCCESS;
++}

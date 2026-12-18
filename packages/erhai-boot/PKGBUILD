@@ -1,7 +1,7 @@
 pkgname=erhai-boot
-pkgver=0.1.0
-pkgrel=5
-pkgdesc='Versioned boot deployment and kernel fallback for Arch Erhai'
+pkgver=0.2.0
+pkgrel=2
+pkgdesc='Kernel series and UniXNU menu management for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/shaklow/arch-erhai'
 license=('0BSD')
@@ -13,16 +13,16 @@ source=(
   'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'unixnu-linux.toml' 'LICENSE'
 )
 sha256sums=(
-  '83e3bbb92522f7012f5d5e290dd8aea7b92122f6cf83ed8ee7e3f4261ab25d74'
-  '23649aefa8b3b92c86a71afea4dfbaf984d111de8e5ebefbe758eddcaf0c0683'
-  '1ecc7e020efca0545cbff8618a27a4ab6dd383dcd2fefb829d33a622fd9fa196'
+  'c76edfaf70fe80705b9d975bf080be20428affa0fc60033e61b7e167ddb6fe01'
+  '31f494c1093f0dcf361ccd124fefca3e316eb16dffe03bfa8aed1de554fc9d2e'
+  'f75cf38461f32be711bf87d149389556e566ed409f7baaa01c569afd83b5b4ff'
   'cebdd6b390c50ce2a6b236c405e7a6852e832a976d9dc68e511a96419e962dbf'
   '3debb13b64c1f20ad678ee5e9f593a928de04abbae91a6815f423b255a636d01'
   '3ca94a6bd26b811d6bed42d3e2d64632d83bce07255e23a532794a79399bd01a'
   '666ac337b056e4028f9cac844b9f66be8f76172805a311e5e954a5d3d5a2741d'
-  'df307679b31280499bf92c195eb273151ec2981aca196f350f9d7004a631b492'
-  'c9946376b2a971268c03990e51156175e2bebc223399f32fa1fc446ef93f15bc'
-  '977131448139155d933a3ccdd61c52ad26473157bf3d05b95af275f8b4574540'
+  'ad8adc7818a894a66060007cbbce3612e8725704d240c7a1a45dc44b8f912510'
+  '3491a69f8ad6b6dcf82081917779eb976ae0d71fb7f090222bc2b3f766a8dd43'
+  'db100b0e6a07d6307ed6e7a7d0e1f7943efdb7bc70f7f5a8953eb1cd5e26395c'
   'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010'
 )
 

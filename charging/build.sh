@@ -19,7 +19,9 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-args=(-C "$source_dir" "O=$out" LOCALVERSION=-perpetua-erhai-plc7)
+expected=$(ERHAI_SERIES=linux-erhai-testing bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
+[[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-testing-[0-9]+$ ]]
+args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${expected#*-}")
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \
     -m CHARGER_SC8547A -m OPLUS_UFCS_CLASS -m CHARGER_ERHAI_PPS
@@ -34,7 +36,7 @@ board=$out/arch/arm64/boot/dts/$dtb
 bash "$project/kernel/check-dtb.sh" "$board"
 [[ $(fdtget "$board" /pmic-glink compatible) == oneplus,pad2pro-pmic-glink* ]]
 release=$(make -s "${args[@]}" kernelrelease)
-[[ $release == 7.3.7-perpetua-erhai-plc7 ]]
+[[ $release == "$expected" ]]
 dest=$out/candidate
 make "${args[@]}" INSTALL_MOD_PATH="$dest" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$dest/lib/modules/$release/build" "$dest/lib/modules/$release/source"
@@ -49,3 +51,19 @@ for module in sc8547a qcom_battmgr erhai_pps ufcs_class qcom-iris; do
     grep -E "^\\./lib/modules/$release/kernel/.*/${module}\\.ko(\\.(zst|xz|gz))?$" "$out/candidate-files"
 done
 if grep -E '/sc8547_(charger|svooc)\.ko(\.|$)' "$out/candidate-files"; then exit 1; fi
+
+# Retain the stand-alone candidate artifact and also export the standard pair.
+stage=$out
+headers=$out/headers
+mkdir "$headers"
+cp "$out/charging-candidate.tar.zst" "$stage/perpetua-kernel-arm64.tar.zst"
+ERHAI_HEADERS_DEST=$headers make "${args[@]}" run-command \
+    'KBUILD_RUN_COMMAND="$(srctree)/scripts/package/install-extmod-build" "$$ERHAI_HEADERS_DEST"'
+install -m 0644 "$out/.config" "$out/System.map" "$headers/"
+printf '%s\n' "$release" > "$headers/kernelrelease"
+
+tar -C "$headers" -cf - . | zstd -q -T0 -o "$stage/perpetua-kernel-headers-arm64.tar.zst"
+(
+    cd -- "$stage"
+    sha256sum perpetua-kernel{,-headers}-arm64.tar.zst > SHA256SUMS
+)

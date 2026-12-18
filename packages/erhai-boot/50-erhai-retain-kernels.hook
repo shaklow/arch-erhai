@@ -1,12 +1,13 @@
 [Trigger]
-Type = Path
-Operation = Upgrade
+Type = Package
 Operation = Remove
-Target = usr/lib/erhai/kernels/*/Image
+Target = linux-erhai
+Target = linux-erhai-lts
+Target = linux-erhai-testing
 
 [Action]
-Description = Retaining Erhai kernels referenced by boot entries...
+Description = Protecting the last, default and running Erhai kernel...
 When = PreTransaction
-Exec = /usr/bin/erhai-boot guard-targets
+Exec = /usr/bin/erhai-boot remove-series
 NeedsTargets
 AbortOnFail

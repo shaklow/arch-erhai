@@ -54,7 +54,7 @@ jobs:
           fi
 
           git diff --check
-          git add sources.lock packages/linux-erhai/PKGBUILD packages/erhai-firmware-local
+          git add charging/stage.py sources.lock packages/linux-erhai/PKGBUILD packages/erhai-firmware-local
           if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
             git fetch --depth=1 origin "refs/heads/$branch"
             git diff --cached --exit-code FETCH_HEAD

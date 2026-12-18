@@ -22,4 +22,5 @@ git -C "$dest" checkout --detach "$pin"
 git -C "$dest" apply --index --check "$root/patches/unixnu/0001-single-linux-rootfs.patch"
 git -C "$dest" apply --index "$root/patches/unixnu/0001-single-linux-rootfs.patch"
 git -C "$dest" diff --cached --check
+python3 "$root/scripts/stage-series.py" "$dest"
 echo "Prepared Arch single-root UniXNU installer in $dest at $pin"

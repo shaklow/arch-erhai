@@ -126,9 +126,15 @@ def build(args, api):
     memory = folder / 'memory.json'
     shutil.copyfile(args.memory_map, memory)
     shutil.copyfile(args.installer, folder / 'installer.img')
-    for target, extra in [('stage0', []), ('firmware', ['--esp', '--memory-map', memory])]:
-        run(sys.executable, repo / 'tools/build', target, '--inputs', args.inputs.resolve(),
-            '--output', folder, *extra)
+    # Keep installer and recovery inputs clean. Build the same picker used by
+    # the triple-boot bundle in a private clone, without changing its GPT code.
+    with tempfile.TemporaryDirectory(dir=folder.parent) as scratch:
+        staged = Path(scratch) / "macos"
+        run("git", "clone", "--local", "--no-hardlinks", "--quiet", repo, staged)
+        run(sys.executable, ROOT / "scripts/stage-series.py", staged)
+        for target, extra in [('stage0', []), ('firmware', ['--esp', '--memory-map', memory])]:
+            run(sys.executable, staged / 'tools/build', target, '--inputs', args.inputs.resolve(),
+                '--output', folder, *extra)
     make_shim(repo, folder)
     make_esp(folder, args.layout)
     files = {'installer': 'installer.img', 'stage0': 'stage0.bin', 'uefi_esp': 'uefi.img', 'esp': 'esp.fat'}

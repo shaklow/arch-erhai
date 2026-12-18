@@ -46,3 +46,8 @@ jobs:
           scripts/prepare-unixnu.sh "$patched" "$src"
           python3 tests/unixnu_storage.py "$src" "$patched"
           python3 -m unittest discover -s "$patched/tests/installer" -p test_install.py
+      - name: Exercise the kernel picker and compile the changed firmware units
+        run: |
+          gcc -Wall -Wextra -Werror tests/series_menu.c -o "$RUNNER_TEMP/series-menu"
+          "$RUNNER_TEMP/series-menu"
+          bash tests/check-series-firmware.sh "$RUNNER_TEMP/erhai-single-root" "$RUNNER_TEMP/picker"

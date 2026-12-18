@@ -74,8 +74,13 @@ def verify(archive, profile="minimal"):
                     raise ValueError(f"invalid archive entry {name}")
                 if name == "./etc/pacman.d/gnupg" or name.startswith("./etc/ssh/ssh_host_"):
                     raise ValueError(f"unexpected generated key material {name}")
+                if str(path) in {
+                    "usr/lib/erhai/series/linux-erhai-testing", "usr/lib/erhai/series/linux-erhai-lts",
+                    "usr/bin/erhai-power", "usr/bin/erhai-video",
+                }:
+                    raise ValueError(f"unexpected optional package in base image: {name}")
                 if profile == "phonewave" and name in {
-                    "./usr/bin/erhai-video", "./usr/bin/slot-success", "./usr/lib/slot-success/qbootctl",
+                    "./usr/bin/slot-success", "./usr/lib/slot-success/qbootctl",
                     "./etc/systemd/sleep.conf.d/90-erhai.conf",
                     "./etc/systemd/logind.conf.d/90-erhai.conf",
                     "./etc/systemd/system/display-manager.service",

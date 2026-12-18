@@ -1,0 +1,65 @@
+name: Verify isolated kernel archive and repository routing
+on:
+  workflow_dispatch:
+    inputs:
+      artifact:
+        description: Verified package artifact ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the downloaded package archive without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ inputs.artifact }}
+        run: |
+          [[ $ARTIFACT =~ ^[0-9]+$ ]]
+          repo="repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT"
+          gh api "$repo" > meta.json
+          jq -e '.name == "arch-erhai-unixnu-pacman-packages" and .workflow_run.head_branch == "arch-erhai-unixnu"' meta.json
+          run=$(jq -r .workflow_run.id meta.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e '.conclusion == "success"'
+          gh api "$repo/zip" > artifact.zip
+          echo "$(jq -r '.digest|split(":")[1]' meta.json)  artifact.zip" | sha256sum -c
+          git init -q feed
+          git -C feed fetch --depth=1 https://github.com/shaklow/my-arch-repo.git a4d7c59abb25d1f0c98c85f04d7ea552e2f80df5
+          git -C feed checkout -q --detach FETCH_HEAD
+          python3 -m unittest discover -s feed/tests
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler
+          PYTHONPATH=feed/scripts python3 - <<'PY'
+          import runpy, tarfile, zipfile, subprocess
+          from pathlib import Path
+          router = runpy.run_path("feed/scripts/stage-erhai.py")["channel_packages"]
+          with zipfile.ZipFile("artifact.zip") as z:
+              files = {Path(p).name:p for p in z.namelist() if not p.endswith("/")}
+              assert len(files) == 6
+              artifact = dict(unixnu=True, packages=list(files))
+              for channel, expected in (("main", 4), ("testing", 2)):
+                  pkgs = router("kernel", artifact, channel)
+                  assert len(pkgs) == expected
+                  for name, (filename, version, arch) in pkgs.items():
+                      print(channel, name, version)
+                      Path(filename).write_bytes(z.read(files[filename]))
+                      with tarfile.open(filename) as tar:
+                          info = tar.extractfile(".PKGINFO").read().decode().splitlines()
+                          for key, val in (("pkgname", name), ("pkgver", version), ("arch", arch)):
+                              assert f"{key} = {val}" in info
+                          if name.endswith("-headers"):
+                              assert "depend = " + name[:-8] + "=" + version in info
+                          elif name.startswith("linux-erhai"):
+                              tar.extractall(name, filter="data")
+                              lib = Path(name)/"usr/lib"
+                              release = (lib/"erhai/series"/name).read_text().strip()
+                              kernel = lib/"erhai/kernels"/release
+                              subprocess.run(["bash", "kernel/check-dtb.sh", kernel/"sm8750-erhai.dtb"], check=True)
+                              subprocess.run(["sha256sum","--quiet","-c",(kernel/"modules.sha256").resolve()],
+                                             cwd=lib/"modules"/release, check=True)
+                              print(release, len((kernel/"modules.sha256").read_text().splitlines()),"modules")
+          PY

@@ -105,11 +105,17 @@ def kernel_files(root, pin, tip):
             raise ValueError("stable release is not an ancestor of the new kernel")
         pin.update(base=base, base_version=release)
         rel = 1
+    charge = "charging/stage.py"
+    review = replace_one((root / charge).read_text(), '^BASE = "' + pin["commit"] + '"$', f'BASE = "{tip}"')
+    test_rel = int(re.search(r"^    pkgrel=(\d+)$", recipe, re.M)[1]) + 1 if release == previous else 1
+    recipe = replace_one(recipe, r"^    pkgver=\S+$", f"    pkgver={release}")
+    recipe = replace_one(recipe, r"^    pkgrel=\d+$", f"    pkgrel={test_rel}")
+    recipe = replace_one(recipe, r"^    _release=\S+$", f"    _release={release}-perpetua-erhai-testing-{test_rel}")
     pin.update(commit=tip)
     recipe = replace_one(recipe, r"^pkgver=\S+$", f"pkgver={release}")
     recipe = replace_one(recipe, r"^pkgrel=\d+$", f"pkgrel={rel}")
     recipe = replace_one(recipe, r"^_release=\S+$", f"_release={release}-perpetua-erhai-{rel}")
-    return {path: recipe}
+    return {path: recipe, charge: review}
 
 
 def check(root):

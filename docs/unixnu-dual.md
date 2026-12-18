@@ -55,7 +55,7 @@ PARTUUID=$(python3 -c 'import json,sys; print(next(p["guid"] for p in json.load(
 echo "$PARTUUID"
 ```
 
-在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.1.0-5`、`erhai-boot-switch 0.12.2-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
+在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.2.0-1`、`erhai-boot-switch 0.12.2-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
 
 以下操作回到原来的 Linux 安装主机，沿用第一节定义的 Bash 变量。60 GiB 只是基础镜像尺寸。trial 会先用 GNU coreutils 和 resize2fs 在工作目录扩容镜像副本，检查 ext4 后再生成稀疏镜像，原文件保留。工作目录需支持稀疏文件和硬链接，并预留副本及输出空间。请使用本版 prepare 创建的新计划，旧版分区计划仅用于恢复原厂。不要使用三系统的补丁目录。
 
@@ -86,7 +86,7 @@ sudo boot-switch dump
 "${dual[@]}" commit "${device[@]}" --arch-booted
 ```
 
-Phonewave 默认不提供 display-manager.service，不能依赖上游的 erhai-boot-healthy.service 自动清除计数。实机测试期间，每次成功登录 Arch 后运行 `sudo boot-switch clear-attempts`。分别验证冷启动、Android、Arch 和 `sudo boot-switch next android`。首次安装的 fallback 与 current 相同。先按[内核更新说明](unixnu.md#更新内核与回退)安装 `linux-erhai` 元包，日后使用 `sudo pacman -Syu` 更新和 `sudo erhai-boot status` 检查。切换默认项使用 `sudo boot-switch default android` 或 `sudo boot-switch default linux`。不要使用上游 macOS 的 update 命令维护双系统。
+Phonewave 默认不提供 display-manager.service，不能依赖上游的 erhai-boot-healthy.service 自动清除计数。实机测试期间，每次成功登录 Arch 后运行 `sudo boot-switch clear-attempts`。分别验证冷启动、Android、Arch 和 `sudo boot-switch next android`。使用[多内核管理](kernel-series.md)设置默认系列。单内核时高级选项隐藏。切换默认项使用 `sudo boot-switch default android` 或 `sudo boot-switch default linux`。不要使用上游 macOS 的 update 命令维护双系统。
 
 若试启动失败，停止操作，不要执行 commit。仅当可以进入 bootloader fastboot、原备份仍完整、GPT 与原始表或计划表完全一致时，才可以选择以下**清空数据的恢复流程**。它会恢复原厂 GPT 和启动分区，清除 Android 用户数据，丢失 Arch 分区的访问入口。中断造成 GPT 不匹配时工具会拒绝写入，应保留所有文件并单独评估恢复。
 
