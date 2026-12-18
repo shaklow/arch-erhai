@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.9.1 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
+面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.12.2 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
 
 **仍待实机验证。三种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
 
@@ -26,15 +26,15 @@ export ARCH_ERHAI="$PWD"
 
 ## 更新与恢复
 
-**Arch** 首次部署后，按[内核更新指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#更新内核与回退)安装 `linux-erhai` 等元包，之后用 `sudo pacman -Syu` 更新。升级后用 `sudo erhai-boot status` 检查启动文件。首次安装的两个内核入口指向同一版本，安装第二个内核后才能回退到旧版本。
+**Arch** 默认使用 `linux-erhai`。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)可选装 `linux-erhai-testing`，然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
-**macOS** 单根分区三系统必须使用与目标版本匹配的补丁安装器执行 [增量更新](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)。当前补丁适配 v0.9.1。先备份并预览 `tools/install update`，确认兼容后再执行。原有 `linux_rootfs` 和 `linux_data` 分区不会自动合并。
+**macOS** 单根分区三系统必须使用与目标版本匹配的补丁安装器执行 [增量更新](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)。当前补丁适配 v0.12.2。先备份并预览 `tools/install update`，确认兼容后再执行。原有 `linux_rootfs` 和 `linux_data` 分区不会自动合并。
 
 **恢复** 保留安装器生成的私人安装包、备份和完整工作目录。试启动失败时不要提交常驻引导。按对应安装指南恢复，原厂分区表和启动镜像备份无法恢复个人文件。旧 SDDM 或 UKI/rEFInd 安装请先备份，切换方案需按目标模式重新部署。
 
 ## 构建与验证
 
-`7.3.7-perpetua-erhai-3` 已通过 [ARM64 原生编译](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152234136465) 和 [UniXNU 打包检查](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104)。[离线测试](https://github.com/shaklow/arch-erhai/actions/runs/49192437324) 覆盖单、双系统模拟引导、三系统安装器的更新与恢复流程、分区规划及 ext4 扩容。平板上的启动、硬件功能和数据保留仍需按[实机验收清单](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/hardware-matrix.md)验证。
+[ARM64 构建和打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml)分别编译两个系列，检查内核和头文件配对、菜单生成及卸载保护。主源提供默认内核和引导工具，可选测试源提供 Testing 内核和头文件。LTS 暂未提供。
 
 | 项目 | 获取与说明 |
 | --- | --- |
@@ -51,6 +51,9 @@ export ARCH_ERHAI="$PWD"
 [每日检查](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml)分别跟踪 Denial 的内核分支和 Ubuntu Erhai 固件发布。候选更新通过 ARM64 编译和 UniXNU 打包检查后提交 PR，等待审核。UniXNU 版本升级时还需单独核对安装器补丁。详见[开发说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md)和[维护指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/AGENTS.md)。
 
 ## 上游项目和历史资料
+
+- [原单内核回退方案](https://github.com/shaklow/arch-erhai/tree/archive/unixnu-single-kernel)保留迁移前的安装器、脚本和文档。
+- [独立 Mu-Silicium 和 rEFInd 实验](https://github.com/shaklow/arch-erhai/tree/experiment/refind-mu/experimental/refind-mu)单独维护，不参与 UniXNU 正式发布。
 
 - 早期 UKI/rEFInd 方案已归档。已有安装可使用归档指南和历史签名包。 [归档源码](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind) · [归档指南](https://github.com/shaklow/arch-erhai/blob/archive-uki-refind/docs/uki.md) · [历史 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 - [Denial Mobile](https://github.com/denialwm/linux-perpetua) 提供内核和移动设备适配。[Ubuntu Erhai](https://github.com/yzddmr6/onepluspad-2pro-mainline) 提供国行固件清单和部分设备修复。引导继续使用 [Stage 0 和 UniXNU](https://github.com/yzddmr6/onepluspad-2pro-macos)。
