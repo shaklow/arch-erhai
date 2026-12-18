@@ -114,7 +114,14 @@ while read -r action unit; do
     grep -Fxq "$unit" "$profile/masks" && continue
     systemctl --root="$root" enable "$unit"
 done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
-systemctl --root="$root" enable hexagonrpcd.service accessory-pair.service ufs-boot-lpm.service
+# Check actual target units without starting services or touching the host.
+generated=$(chroot "$root" mktemp -d)
+chroot "$root" /usr/lib/systemd/system-generators/erhai-phonewave "$generated"
+for link in multi-user.target.wants/hexagonrpcd@adsp.service \
+            bluetooth.target.wants/accessory-pair.service sysinit.target.wants/ufs-boot-lpm.service; do
+    [[ -L $root$generated/$link ]] || { echo "Missing Phonewave unit: $link" >&2; exit 1; }
+done
+chroot "$root" rm -r -- "$generated"
 systemctl --root="$root" set-default multi-user.target
 echo LANG=C.UTF-8 > "$root/etc/locale.conf"
 echo arch-erhai > "$root/etc/hostname"

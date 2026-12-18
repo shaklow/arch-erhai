@@ -34,6 +34,10 @@ def verify(archive, profile="minimal"):
             "./etc/systemd/system/denial.service.d/user.conf": b"User=denial-setup",
             "./etc/pacman.conf": b"Include = /etc/pacman.d/myarchrepo.conf",
             "./etc/pacman.d/denial.conf": b"[denial-phone]",
+            "./usr/share/erhai/phone.conf": b"sensors=adsp",
+            "./usr/lib/systemd/system-generators/erhai-phonewave": b'exec /usr/lib/systemd/system-generators/phonewave-tail --tail /usr/share/erhai "$@"',
+            "./usr/lib/systemd/system/hexagonrpcd-stock-sensors@adsp.service.d/60-erhai.conf":
+                b"ExecStart=/usr/bin/python /usr/lib/erhai/stock-sensors.py --dsp adsp /run/hexagonrpcd",
             "./usr/share/erhai/steinerd/top": b"+x",
             "./usr/bin/erhai-sleep": b"#!/usr/bin/python3",
             "./usr/lib/erhai/sleep.conf": b"MemorySleepMode=s2idle",

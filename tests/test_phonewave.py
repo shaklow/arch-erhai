@@ -17,7 +17,7 @@ class PhonewaveIntegration(unittest.TestCase):
         with patch.object(runpy, "run_path", return_value=namespace), \
              patch.object(Path, "exists", return_value=explicit is not None), \
              patch.object(Path, "read_text", return_value=explicit), \
-             patch.object(sys, "argv", [str(SENSORS), "/run/hexagonrpcd"]):
+             patch.object(sys, "argv", [str(SENSORS), "--dsp", "adsp", "/run/hexagonrpcd"]):
             exec(compile(script, str(SENSORS), "exec"), {})
         return namespace["result"]
 

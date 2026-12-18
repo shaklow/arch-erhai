@@ -1,15 +1,15 @@
 pkgbase=linux-erhai
 epoch=1
 pkgver=7.3.7
-pkgrel=4
-_release=7.3.7-perpetua-erhai-4
+pkgrel=5
+_release=7.3.7-perpetua-erhai-5
 case ${ERHAI_SERIES:-linux-erhai} in
   linux-erhai) ;;
   linux-erhai-testing)
     pkgbase=linux-erhai-testing
     pkgver=7.3.7
-    pkgrel=1
-    _release=7.3.7-perpetua-erhai-testing-1
+    pkgrel=2
+    _release=7.3.7-perpetua-erhai-testing-2
     ;;
   *) echo 'Unsupported kernel series' >&2; exit 1 ;;
 esac

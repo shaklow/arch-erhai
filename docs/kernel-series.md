@@ -4,8 +4,8 @@
 
 | 系列 | 文件和模块 | 使用场景 |
 | --- | --- | --- |
-| `linux-erhai` | `7.3.7-perpetua-erhai-4` | 默认安装，使用 Denial 充电驱动 |
-| `linux-erhai-testing` | `7.3.7-perpetua-erhai-testing-1` | 可选，使用 Ubuntu 快充和 Denial PLC。先核对 [C.34 QBG 条件](charging.md) |
+| `linux-erhai` | `7.3.7-perpetua-erhai-5` | 默认安装，使用 Denial 充电驱动 |
+| `linux-erhai-testing` | `7.3.7-perpetua-erhai-testing-2` | 可选，使用 Ubuntu 快充和 Denial PLC。先核对 [C.34 QBG 条件](charging.md) |
 | `linux-erhai-lts` | 待选择并验证基线 | 只预留菜单、安装标记和管理支持，尚未提供软件包 |
 
 ## 菜单和默认项

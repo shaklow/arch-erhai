@@ -1,6 +1,6 @@
 # Denial Mobile kernel for UniXNU
 
-The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 3 uses [linux-perpetua f5ece4d2](https://github.com/denialwm/linux-perpetua/tree/f5ece4d2cb837a652958237e3c547c28bac0ee2f) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 5 uses [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
 
 ## Local differences
 
