@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Fresh ext4 root for UniXNU. Never run Phonewave's Android installer.
 set -euo pipefail
-[[ $# == 2 && $EUID == 0 && $(uname -m) == aarch64 ]] || {
-    echo "Usage on ARM64 Arch as root: $0 OUTPUT LOCAL_ERHAI_OVERRIDES_PACKAGE" >&2
+[[ ($# == 2 || $# == 3) && $EUID == 0 && $(uname -m) == aarch64 ]] || {
+    echo "Usage on ARM64 Arch as root: $0 OUTPUT LOCAL_ERHAI_OVERRIDES_PACKAGE [X265_217_PACKAGE]" >&2
     exit 2
 }
 project=$(cd "$(dirname "$0")/.." && pwd)
 profile=$project/profiles/phonewave
 keys=$project/profiles/denial/repos
 pkg=$(realpath -e "$2")
+compat=
+if [[ $# == 3 ]]; then compat=$(realpath -e "$3"); fi
 mkdir -p "$1"
 out=$(realpath "$1")
 name=arch-erhai-phonewave-aarch64
@@ -64,6 +66,14 @@ pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio \
 printf '[options]\nArchitecture = aarch64\nLocalFileSigLevel = Optional\n' >local.conf
 [[ $(pacman --config "$work/local.conf" -Qqp "$pkg") == erhai-overrides ]]
 pacman --config "$work/local.conf" --root "$root" -U --noconfirm "$pkg"
+# Denial FFmpeg 9.1-4 links ABI 217 while ALARM 4.4 supplies a newer ABI.
+# Retire this bridge when the next upstream build resolves against stock x265.
+if [[ ! -e $root/usr/lib/libx265.so.217 ]] &&
+    readelf -d "$root"/usr/lib/libavcodec.so.* | grep -F 'Shared library: [libx265.so.217]' >/dev/null; then
+    [[ -n $compat ]] || { echo "Build compat/x265-217 and supply its package as argument 3" >&2; exit 1; }
+    [[ $(pacman --config "$work/local.conf" -Qqp "$compat") == erhai-x265-217 ]]
+    pacman --config "$work/local.conf" --root "$root" -U --noconfirm "$compat"
+fi
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
 grep -q '^ffmpeg-denial ' "$out/$name.packages.txt"
@@ -104,7 +114,14 @@ while read -r action unit; do
     grep -Fxq "$unit" "$profile/masks" && continue
     systemctl --root="$root" enable "$unit"
 done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
-systemctl --root="$root" enable hexagonrpcd.service accessory-pair.service ufs-boot-lpm.service
+# Check actual target units without starting services or touching the host.
+generated=$(chroot "$root" mktemp -d)
+chroot "$root" /usr/lib/systemd/system-generators/erhai-phonewave "$generated"
+for link in multi-user.target.wants/hexagonrpcd@adsp.service \
+            bluetooth.target.wants/accessory-pair.service sysinit.target.wants/ufs-boot-lpm.service; do
+    [[ -L $root$generated/$link ]] || { echo "Missing Phonewave unit: $link" >&2; exit 1; }
+done
+chroot "$root" rm -r -- "$generated"
 systemctl --root="$root" set-default multi-user.target
 echo LANG=C.UTF-8 > "$root/etc/locale.conf"
 echo arch-erhai > "$root/etc/hostname"

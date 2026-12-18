@@ -14,16 +14,22 @@ See [Iris video decoding](video.md) for the Phonewave player packages, browser c
 
 ## Build
 
-Use a native aarch64 Arch Linux ARM environment with a populated Arch keyring, arch-install-scripts, base-devel, Python, alsa-utils, m4, curl and zstd. In a clean checkout, use an empty output directory.
+Use a native aarch64 Arch Linux ARM environment with a populated Arch keyring, arch-install-scripts, base-devel, Python, alsa-utils, m4, cmake, curl and zstd. In a clean checkout, use an empty output directory.
 
 ```sh
 scripts/build-packages.sh dist/local-packages erhai-overrides
-sudo scripts/build-phonewave.sh dist dist/local-packages/erhai-overrides-*.pkg.tar.*
+build=$(mktemp -d)
+cp compat/x265-217/PKGBUILD "$build/"
+dest="$PWD/dist/local-packages"
+(cd "$build" && PKGDEST="$dest" makepkg --clean --noconfirm)
+sudo scripts/build-phonewave.sh dist dist/local-packages/erhai-overrides-*.pkg.tar.* dist/local-packages/erhai-x265-217-*.pkg.tar.*
 scripts/verify-rootfs.py dist/arch-erhai-phonewave-aarch64.tar.zst --profile phonewave
 sudo scripts/build-image.sh dist/arch-erhai-phonewave-aarch64.tar.zst dist/test.ext4 12G --profile phonewave
 ```
 
-[Phonewave](https://github.com/denialwm/phonewave/tree/7fc169f5ae505829e17e30a3c6b4b44147abbb69/image) supplies the package lists, NoExtract policy, signed packages, service presets and first-user setup. The [integration recipe](../packages/erhai-overrides/PKGBUILD) pins the source archive and hash for the lists and board files. The package versions come from the live signed repositories. Record the manifest with each build. A rebuild can resolve newer versions.
+[Phonewave](https://github.com/denialwm/phonewave/tree/1165f504b58ba2c082a862ae7be33c68d2255c5c/image) supplies the package lists, NoExtract policy, signed packages, service presets and first-user setup. The [integration recipe](../packages/erhai-overrides/PKGBUILD) pins the source archive and hash for the lists and board files. The package versions come from the live signed repositories. Record the manifest with each build. A rebuild can resolve newer versions.
+
+The `erhai-overrides 1-7` generator passes Erhai’s `phone.conf` to Phonewave for every kernel series. Check `systemctl status hexagonrpcd@adsp.service hexagonrpcd-stock-sensors@adsp.service ufs-boot-lpm.service` after reboot and check `accessory-pair.service` with Bluetooth enabled. Upgrade the overrides with the Phonewave packages to keep the Android slot override active.
 
 ## Rolling updates
 
@@ -51,7 +57,7 @@ Phonewave with `erhai-overrides 1-2` adds an optional command-line policy. Run `
 | `sudo erhai-charge limit 80` | Set an independent end threshold from 20 to 100 percent. The kernel controls hysteresis. |
 | `sudo erhai-charge limit 100` | Clear the saved limit and return full-charge control to firmware. |
 
-The pause policy follows [Ubuntu's pump exit strategy](https://github.com/yzddmr6/linux-sm8750/blob/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/erhai_pps.c#L1319-L1326) through [Perpetua's charge_types interface](https://github.com/denialwm/linux-perpetua/blob/f5ece4d2cb837a652958237e3c547c28bac0ee2f/drivers/power/supply/sc8547_svooc.c#L1979-L2011). It preserves firmware protections and the kernel's low-battery override. Under heavy load the pack may discharge. Check actual battery current over time. A successful command verifies the requested settings only. No new PPS, UFCS or wattage profile is enabled.
+The pause policy follows [Ubuntu's pump exit strategy](https://github.com/yzddmr6/linux-sm8750/blob/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply/erhai_pps.c#L1319-L1326) through [Perpetua's charge_types interface](https://github.com/denialwm/linux-perpetua/blob/3f760a0959937f11f4a8e52587633eee51fa2f71/drivers/power/supply/sc8547_svooc.c#L1979-L2011). It preserves firmware protections and the kernel's low-battery override. Under heavy load the pack may discharge. Check actual battery current over time. A successful command verifies the requested settings only. No new PPS, UFCS or wattage profile is enabled.
 
 The boot service restores explicit settings from `/var/lib/erhai-charge` and retries while drivers initialize. Without saved settings it skips startup. Driver policy handles cable changes. Other desktop controls can change the live policy. Use one controller at a time. Inspect `journalctl -b -u erhai-charge.service` for restore failures. Run both reset commands above to return to defaults. Verify [board variants](erhai-variants.md) before fast-charge testing.
 

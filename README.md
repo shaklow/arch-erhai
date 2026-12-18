@@ -8,7 +8,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via 
 - [Android + Arch](docs/unixnu-dual.md) uses the experimental stock-only installer. It builds the boot components without a macOS system image. Arch is the default.
 - [Android + Arch + macOS](docs/unixnu.md) uses the [patched UniXNU installer](scripts/prepare-unixnu.sh) for both installation and macOS updates. macOS is the default.
 
-Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The signed release is `7.3.7-perpetua-erhai-3`. The kernel, matching DTB, initramfs and command line stay on ext4. Both boot entries initially use the same kernel. A distinct fallback becomes available after a kernel upgrade. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
+Arch now tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. The source release is `7.3.7-perpetua-erhai-4`. Check the signed index before installing. The kernel, matching DTB, initramfs and command line stay on ext4. Both boot entries initially use the same kernel. A distinct fallback becomes available after a kernel upgrade. [Kernel notes and checks](docs/perpetua.md) · [UniXNU installation](docs/unixnu.md)
 
 New installs share one ext4 partition across Arch, applications and home directories. The 60 GiB base image expands offline before flashing. Updates preserve existing split layouts. On unified triple-boot systems, use the patched installer for every macOS update. [Offline installation, upgrade and recovery checks](https://github.com/shaklow/arch-erhai/actions/runs/49190225622)
 
@@ -22,7 +22,7 @@ Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-i
 
 The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.
 
-Perpetua passed the [native ARM64 build](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152234136465) and [UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104). The [signed index](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selects `1:7.3.7-3`. Physical boot and device validation are pending. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
+Release 4 passed the [ARM64 kernel and UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/50045585284). Release 3 passed the [native ARM64 build](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152234136465) and [UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104). The [signed index](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selected `1:7.3.7-3`. Physical boot and device validation are pending. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
 
 ### Historical Mesa experiments
 

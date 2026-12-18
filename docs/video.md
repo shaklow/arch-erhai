@@ -1,6 +1,6 @@
 # Iris video decoding on Erhai
 
-The Phonewave desktop uses Denial's FFmpeg V4L2 M2M decoders. The pinned [Erhai report](https://github.com/denialwm/phonewave/blob/7fc169f5ae505829e17e30a3c6b4b44147abbb69/devices/erhai/README.md#video) covers H.264, HEVC, VP9 and AV1 through FFmpeg and H.264 and HEVC in Firefox. The report applies to the upstream tablet. OPD2413 on UniXNU still needs physical tests.
+The Phonewave desktop uses Denial's FFmpeg V4L2 M2M decoders. The pinned [Erhai report](https://github.com/denialwm/phonewave/blob/1165f504b58ba2c082a862ae7be33c68d2255c5c/devices/erhai/README.md#video) covers H.264, HEVC, VP9 and AV1 through FFmpeg and H.264 and HEVC in Firefox. The report applies to the upstream tablet. OPD2413 on UniXNU still needs physical tests.
 
 ## Installation and checks
 
@@ -60,7 +60,7 @@ erhai-video encode-hevc --device "$node"
 
 ## Browsers
 
-Install Firefox with `sudo pacman -Syu --needed firefox`. Close existing instances and launch from a Wayland terminal with `MOZ_LOG=FFmpegVideo:5,Dmabuf:4 firefox`. Play a known H.264 or HEVC clip. Look for the V4L2 decoder, DRM PRIME negotiation and repeated `V4L2 Got one frame` messages as described in the [Phonewave tests](https://github.com/denialwm/phonewave/blob/7fc169f5ae505829e17e30a3c6b4b44147abbb69/image/recipes/ffmpeg-denial/patches/README.md). Record the browser version and dropped frames. Keep logs local as they can contain browsing data.
+Install Firefox with `sudo pacman -Syu --needed firefox`. Close existing instances and launch from a Wayland terminal with `MOZ_LOG=FFmpegVideo:5,Dmabuf:4 firefox`. Play a known H.264 or HEVC clip. Look for the V4L2 decoder, DRM PRIME negotiation and repeated `V4L2 Got one frame` messages as described in the [Phonewave tests](https://github.com/denialwm/phonewave/blob/1165f504b58ba2c082a862ae7be33c68d2255c5c/image/recipes/ffmpeg-denial/patches/README.md). Record the browser version and dropped frames. Keep logs local as they can contain browsing data.
 
 For a separate Firefox VA trial, close Firefox and run `LIBVA_DRIVER_NAME=v4l2 MOZ_LOG=FFmpegVideo:5,Dmabuf:4 firefox --no-remote -P` with a disposable profile. Compare the same clips and verify VA selection and decoded frames in the log. The environment selects a libva driver only if Firefox actually chooses VA. Keep sandboxing enabled.
 
