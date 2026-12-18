@@ -2,7 +2,7 @@
 
 面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.12.2 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
 
-**仍待实机验证。三种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
+**仍待实机验证。四种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
 
 ## 选择安装方式
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 仅 Arch | 直接启动 Arch，开机按住音量键可选备用内核或 Fastboot | [单系统](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu-linux.md) |
 | Android + Arch | Arch，菜单等待 3 秒 | [双系统](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu-dual.md) |
+| Arch + macOS | macOS，菜单等待 3 秒，不启动 Android | [双系统](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#选择安装布局) |
 | Android + Arch + macOS | macOS，菜单等待 3 秒 | [三系统](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md) |
 
 `main` 提供项目导航、上游跟踪和发布工作流。安装脚本、补丁和软件包配方位于 [arch-erhai-unixnu](https://github.com/shaklow/arch-erhai/tree/arch-erhai-unixnu) 分支。请从该分支的仓库根目录开始操作。
@@ -20,15 +21,15 @@ cd arch-erhai
 export ARCH_ERHAI="$PWD"
 ```
 
-- 单系统和双系统只支持从原厂布局全新安装，要求已解锁、C.34、活动槽 A。两者都无需安装 macOS。仅 Arch 模式保留原厂固件分区和 16 GiB 的 `userdata` 占位。
-- 三系统需用 [prepare-unixnu.sh](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/scripts/prepare-unixnu.sh) 准备打过补丁的上游安装器。各模式的安装包和工作目录不能混用。
+- 仅 Arch 和 Android + Arch 只支持从原厂布局全新安装，要求已解锁、C.34、活动槽 A。两者都无需安装 macOS。仅 Arch 模式保留原厂固件分区和 16 GiB 的 `userdata` 占位。
+- Arch + macOS 和三系统需用 [prepare-unixnu.sh](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/scripts/prepare-unixnu.sh) 准备打过补丁的上游安装器。各模式的安装包和工作目录不能混用。
 - 新装系统的应用、系统文件和 `/home` 共享一个 ext4 分区 `linux_rootfs`。60 GiB 是[基础镜像](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#准备-arch-根文件系统)的大小，刷写前会在主机上扩容副本以匹配实际分区。
 
 ## 更新与恢复
 
 **Arch** 默认使用 `linux-erhai`。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)可选装 `linux-erhai-testing`，然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
-**macOS** 单根分区三系统必须使用与目标版本匹配的补丁安装器执行 [增量更新](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)。当前补丁适配 v0.12.2。先备份并预览 `tools/install update`，确认兼容后再执行。原有 `linux_rootfs` 和 `linux_data` 分区不会自动合并。
+**macOS** 含 macOS 的单根分区系统必须使用与目标版本匹配的补丁安装器执行 [增量更新](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)。当前补丁适配 v0.12.2。先备份并预览 `tools/install update`，确认兼容后再执行。原有 `linux_rootfs` 和 `linux_data` 分区不会自动合并。
 
 **恢复** 保留安装器生成的私人安装包、备份和完整工作目录。试启动失败时不要提交常驻引导。按对应安装指南恢复，原厂分区表和启动镜像备份无法恢复个人文件。旧 SDDM 或 UKI/rEFInd 安装请先备份，切换方案需按目标模式重新部署。
 
