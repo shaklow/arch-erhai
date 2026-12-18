@@ -10,14 +10,18 @@ import tempfile
 
 
 MENU = Path(__file__).resolve().parents[1] / "boot/unixnu/unixnu.toml"
+MENUS = {"android-linux-macos": MENU, "linux-macos": MENU.with_name("unixnu-macos.toml")}
 BUNDLE_VERSION = json.loads((MENU.parents[2] / "sources.lock").read_text())["unixnu"]["ref"].removeprefix("v")
 
 
-def stage_menu(bundle):
+def stage_menu(bundle, expected_layout=None):
     manifest_path = bundle / "install.json"
     manifest = json.loads(manifest_path.read_text())
-    if manifest.get("format") != 2 or manifest.get("layout") != "android-linux-macos":
-        raise ValueError("expected a format-2 android-linux-macos installer bundle")
+    layout = manifest.get("layout")
+    if manifest.get("format") != 2 or layout not in MENUS:
+        raise ValueError("expected a format-2 linux-macos or android-linux-macos installer bundle")
+    if expected_layout is not None and layout != expected_layout:
+        raise ValueError("bundle does not match the requested layout")
     if manifest.get("version") != BUNDLE_VERSION:
         raise ValueError(f"expected a macOS {BUNDLE_VERSION} installer bundle")
     files = manifest["files"]
@@ -30,7 +34,7 @@ def stage_menu(bundle):
     if len(data) != original["bytes"] or hashlib.sha256(data).hexdigest() != original["sha256"]:
         raise ValueError("the menu does not match the current bundle manifest")
 
-    menu = MENU.read_bytes()
+    menu = MENUS[layout].read_bytes()
     name = "unixnu-arch.toml"
     if original["name"] == name and data == menu:
         return
@@ -64,9 +68,10 @@ def stage_menu(bundle):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
+    parser.add_argument("--layout", choices=MENUS, help="require this bundle layout")
     args = parser.parse_args()
     try:
-        stage_menu(args.bundle)
+        stage_menu(args.bundle, args.layout)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f"stage-unixnu-menu: {error}\n")
 

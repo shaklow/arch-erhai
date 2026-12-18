@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Prepare an offline Arch sparse image from a completed triple-boot install."""
+"""Prepare an offline Arch sparse image from a completed Arch + macOS install with or without Android."""
 import argparse
 import json
 import os
@@ -12,8 +12,12 @@ import uuid
 from unixnu_dual import PIN, capture, need, stage_root
 
 
-def planned_root(layout, state, serial, size):
-    need(state['layout'] == 'android-linux-macos' and state['serial'] == serial,
+MAC_LAYOUTS = ('android-linux-macos', 'linux-macos')
+
+
+def planned_root(layout, state, serial, size, expected_layout=None):
+    need(state['layout'] in MAC_LAYOUTS and state['serial'] == serial and
+         (expected_layout is None or state['layout'] == expected_layout),
          'Wrong layout or device')
     need(not state.get('keep_android_linux') and 'flash-boot:boot_a' in state['completed'],
          'Expected a completed fresh install')
@@ -32,6 +36,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('upstream', 'state', 'rootfs', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--layout', choices=MAC_LAYOUTS, help='require this installation layout')
     parser.add_argument('--serial', required=True)
     parser.add_argument('--partition-size', type=lambda s: int(s, 0), required=True)
     args = parser.parse_args()
@@ -43,7 +48,7 @@ def main():
     import layout
     import sparse
 
-    part = planned_root(layout, json.loads(args.state.read_text()), args.serial, args.partition_size)
+    part = planned_root(layout, json.loads(args.state.read_text()), args.serial, args.partition_size, args.layout)
     stage_root(sparse, args.rootfs.resolve(), part, args.output.absolute())
     print(f'linux_rootfs PARTUUID={part.guid.lower()} size={part.size:#x}')
 

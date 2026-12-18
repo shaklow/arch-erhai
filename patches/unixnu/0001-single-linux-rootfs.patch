@@ -77,7 +77,7 @@ index 0692e3e..40e37e3 100644
          self.assertGreater(by_name[MACOS_NAME].size, 0)
          cap_512 = disk_capacity_mib('android-linux-macos', disk_sectors=s512)
          cap_256 = disk_capacity_mib('android-linux-macos', disk_sectors=s256, android_gib=64, linux_gib=72)
-@@ -1996,9 +2001,16 @@ class Acceptance(unittest.TestCase):
+@@ -1996,9 +2001,19 @@ class Acceptance(unittest.TestCase):
                  pack['root_code'](root)
  
      def test_restore_and_readonly_restore(self):
@@ -86,6 +86,9 @@ index 0692e3e..40e37e3 100644
 +
 +    def test_unified_root_restore(self):
 +        self.check_restore('android-linux-macos')
++
++    def test_linux_macos_unified_root_restore(self):
++        self.check_restore('linux-macos')
 +
 +    def check_restore(self, layout):
 +        app = self.app(apply=True, layout=layout)

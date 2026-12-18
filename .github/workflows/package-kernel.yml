@@ -200,6 +200,18 @@ jobs:
               exit 1
             fi
             grep -F "is not installed" "$work/build/boot-switch-reject.log"
+            # Linux + macOS, with no Android kernel in Stage 0.
+            printf "\\000\\000\\000\\014" > "$root$BOOT_SWITCH_DT_DIR/chosen/erhai,installed-os"
+            mac=/usr/share/erhai/unixnu-macos.toml
+            chroot "$root" /usr/bin/boot-switch list --config "$mac" > "$work/build/mac.log"
+            grep -Fxq "* macos" "$work/build/mac.log"
+            grep -Fxq "  linux" "$work/build/mac.log"
+            if grep -qi android "$work/build/mac.log"; then exit 1; fi
+            chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2"
+            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/mac-reject.log" 2>&1; then exit 1; fi
+            grep -F "is not installed" "$work/build/mac-reject.log"
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" | grep -Fxq "mailbox=02fd000000000000"
+            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
             printf "\\000\\000\\000\\010" > "$root$BOOT_SWITCH_DT_DIR/chosen/erhai,installed-os"
             single=/usr/share/erhai/unixnu-linux.toml
             grep -Fxq "timeout = 0" "$root$single"

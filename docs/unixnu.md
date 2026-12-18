@@ -1,14 +1,14 @@
-# UniXNU 全新三系统安装
+# UniXNU 安装 Arch + macOS 或 Android + Arch + macOS
 
-只启动 Arch 请用[单系统流程](unixnu-linux.md)，保留 Android 且无需 macOS 请用[双系统流程](unixnu-dual.md)。三种模式共用[根文件系统制作步骤](#准备-arch-根文件系统)，安装包、工作目录与分区计划各自独立。
+只启动 Arch 请用[单系统流程](unixnu-linux.md)，保留 Android 且无需 macOS 请用[双系统流程](unixnu-dual.md)。四种模式共用[根文件系统制作步骤](#准备-arch-根文件系统)，安装包、工作目录与分区计划各自独立。
 
-适用于 OnePlus Pad 2 Pro OPD2413 的 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 mesa-denial，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
+适用于 OnePlus Pad 2 Pro OPD2413 的 `linux-macos` 和 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 mesa-denial，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
 
 ## 准备上游安装包
 
-**所有新装模式都使用单一 ext4 根分区。** 三系统将上游的 `linux_rootfs` 与 `linux_data` 预算合并。使用相同容量参数时，ESP、NVRAM 与 macOS 的起止位置保持不变，分区编号会改变。已有双分区设备不会自动合并。不要删除分区或在已有系统上运行全新安装流程。
+**所有新装模式都使用单一 ext4 根分区。** 两种含 macOS 的布局都将上游的 `linux_rootfs` 与 `linux_data` 预算合并。使用相同容量参数时，ESP、NVRAM 与 macOS 的起止位置保持不变，分区编号会改变。已有双分区设备不会自动合并。不要删除分区或在已有系统上运行全新安装流程。
 
-三系统必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。双系统和单系统仍使用各自说明中的干净上游目录。
+两种含 macOS 的布局都必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。不含 macOS 的两种布局另见各自的安装指南。
 
 ```bash
 MACOS_PROJECT="$HOME/unixnu-arch-v0.12.2"
@@ -16,17 +16,29 @@ MACOS_PROJECT="$HOME/unixnu-arch-v0.12.2"
 cd "$MACOS_PROJECT"
 ```
 
-使用上游 macOS `v0.12.2` 的固定提交 `eb01b55f4b1e95a787f996349d958971da9a30ec`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md)
+使用上游 macOS `v0.12.2` 的固定提交 `eb01b55f4b1e95a787f996349d958971da9a30ec`，按上游说明执行 `tools/build bundle`，根据下表选择布局。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md)
 
-下面是 256 GB、Android 64 GiB、Arch 72 GiB 的 Bash 示例。请先按上游说明准备构建环境和私人输入，设置 `INPUTS`、`BUILD_DIR`、`INSTALL_WORK` 为仓库外的绝对路径，`DEVICE_SERIAL` 为目标设备序列号。全新安装使用新的工作目录。构建可能临时启动设备以读取内存映射。每一步失败都应停止。
+## 选择安装布局
+
+**全新安装会清空用户数据。** 先备份个人资料、原厂镜像和恢复所需的文件。两种布局都默认启动 macOS，菜单等待 3 秒。安装多个内核时可进入 Arch Advanced。
+
+| 系统 | `LAYOUT` | Android 相关差异 |
+| --- | --- | --- |
+| Arch + macOS | `linux-macos` | Stage 0 不嵌入 Android 内核，菜单没有 Android。保留原厂固件分区和默认 16 GiB 的 `userdata` 占位。 |
+| Android + Arch + macOS | `android-linux-macos` | 保留 Android 启动入口，示例分配 64 GiB 给 Android。 |
+
+以下为 256 GB 设备、Arch 72 GiB 的 Bash 示例。先按上游说明准备私人输入并设置 `DEVICE_SERIAL`、`INPUTS`、`BUILD_DIR` 和全新的 `INSTALL_WORK`。512 GB 设备修改 `--disk-gib`。**只选择一条布局命令**，后续使用同一终端。需要 Android 时改用第二行。
 
 ```bash
+LAYOUT=linux-macos
+# LAYOUT=android-linux-macos
 cd "$MACOS_PROJECT" || exit 1
-allocation=(--layout android-linux-macos --android-gib 64 --linux-gib 72)
+allocation=(--layout "$LAYOUT" --linux-gib 72)
+if [[ $LAYOUT == android-linux-macos ]]; then allocation+=(--android-gib 64); fi
 python3 tools/build bundle --inputs "$INPUTS" --output "$BUILD_DIR" \
   --serial "$DEVICE_SERIAL" --disk-gib 256 "${allocation[@]}" || exit 1
-BUNDLE="$BUILD_DIR/bundle-android-linux-macos"
-python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" "$BUNDLE" || exit 1
+BUNDLE="$BUILD_DIR/bundle-$LAYOUT"
+python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" --layout "$LAYOUT" "$BUNDLE" || exit 1
 install_args=(--serial "$DEVICE_SERIAL" --bundle "$BUNDLE" --work "$INSTALL_WORK" "${allocation[@]}")
 python3 tools/install install "${install_args[@]}"
 ```
@@ -35,7 +47,7 @@ python3 tools/install install "${install_args[@]}"
 
 脚本为安装包添加 `unixnu-arch.toml` 并更新对应的文件校验记录。上游安装器在临时 macOS 启动验证结束后将该菜单写到 ESP 的 `EFI/UniXNU/unixnu.toml`。安装完成前使用同一个安装包和工作目录续跑。
 
-**仅限全新安装。执行会重新分区，清空 Android、Linux 和 macOS 数据。** 先单独备份个人资料和原厂镜像。确认序列号、容量、预览计划以及 8 MiB 的 `macos_nvram`。已有三系统需要升级时直接看[增量升级](#增量升级-macos-和-unixnu)。
+**仅限全新安装。执行会重新分区，清空 Android、Linux 和 macOS 数据。** 先单独备份个人资料和原厂镜像。确认序列号、容量、预览计划以及 8 MiB 的 `macos_nvram`。已有系统需要升级时直接看[增量升级](#增量升级-macos-和-unixnu)。
 
 ```bash
 python3 tools/install install "${install_args[@]}" --erase-android
@@ -44,17 +56,17 @@ python3 tools/install install "${install_args[@]}" --erase-android
 仅在安装成功后读取本次安装分配的 PARTUUID。保留完整工作目录和安装包。
 
 ```bash
-PARTUUID=$(python3 - "$INSTALL_WORK/install-state.json" <<'PY'
+PARTUUID=$(python3 - "$INSTALL_WORK/install-state.json" "$LAYOUT" <<'PY'
 import json
 import sys
 with open(sys.argv[1]) as state_file:
     state = json.load(state_file)
-assert state['layout'] == 'android-linux-macos'
+assert state['layout'] == sys.argv[2] and sys.argv[2] in ('linux-macos', 'android-linux-macos')
 assert 'flash-boot:boot_a' in state['completed']
 [root] = [part for part in state['table']['parts'] if part['name'] == 'linux_rootfs']
 print(root['guid'].lower())
 PY
-)
+) || exit 1
 ```
 
 ## 准备 Arch 根文件系统
@@ -103,16 +115,16 @@ sudo umount "$ROOT" || exit 1
 sudo e2fsck -fn "$IMAGE" || exit 1
 ```
 
-首次安装的 Arch 只有 Perpetua 内核，默认隐藏高级选项。以下步骤仅用于三系统全新安装。单系统和双系统请返回各自的 trial 流程。
+首次安装的 Arch 只有 Perpetua 内核，默认隐藏高级选项。以下步骤仅用于含 macOS 的两种布局全新安装。仅 Arch 和 Android + Arch请返回各自的 trial 流程。
 
-回到打过补丁的 Linux 安装主机。若跨主机制作，传回未挂载的原始镜像并设置 `IMAGE` 为本机的绝对路径。使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和两个内核的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏镜像。此工具不会刷机。
+回到打过补丁的 Linux 安装主机。若跨主机制作，传回未挂载的原始镜像并设置 `IMAGE` 为本机的绝对路径。使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和启动文件中的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏镜像。此工具不会刷机。
 
 ```bash
 fastboot -s "$DEVICE_SERIAL" getvar partition-size:linux_rootfs
 read -r -p 'linux_rootfs 分区字节数（含 0x） ' ROOT_BYTES
 SPARSE="$PWD/linux_rootfs.img"
 python3 "$ARCH_ERHAI/installer/unixnu_root.py" --upstream "$MACOS_PROJECT" \
-  --state "$INSTALL_WORK/install-state.json" --serial "$DEVICE_SERIAL" \
+  --layout "$LAYOUT" --state "$INSTALL_WORK/install-state.json" --serial "$DEVICE_SERIAL" \
   --partition-size "$ROOT_BYTES" --rootfs "$IMAGE" --output "$SPARSE" || exit 1
 ```
 
@@ -123,7 +135,7 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
   fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$SPARSE"
 ```
 
-初次重启时按住音量键打开 UniXNU，先验证 Android 和 macOS，再选择 **Arch Linux** 验证 Perpetua 内核。
+初次重启时按住音量键打开 UniXNU，先验证 macOS，三系统还要验证 Android，再选择 **Arch Linux** 验证 Perpetua 内核。
 
 支持的横屏模式使用上游图形菜单，单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。
 
@@ -131,15 +143,15 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。主源安装默认内核，备用测试内核需另行启用测试源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
-从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。主入口没有通过检测时，仍可从固件菜单手动选择 **Arch Linux (fallback)**。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
+`linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。默认启动 Arch 可在 Arch 中执行 `sudo boot-switch default linux`。从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 
 ## 增量升级 macOS 和 UniXNU
 
-**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.12.2 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.11.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md#升级)
+**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.12.2 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和已安装系统的用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.11.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md#升级)
 
-当前补丁仅适配上游预览版 v0.12.2。使用与目标版本匹配的补丁目录与三系统安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`，先执行只读预览。
+当前补丁仅适配上游预览版 v0.12.2。使用与目标版本匹配的补丁目录与同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`，先执行只读预览。
 
-升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-1` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
+不要通过增量更新添加或移除 Android。两个布局的 GPT 分区名相同，启动镜像不同。升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-1` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
 
 ```bash
 cd "$MACOS_PROJECT" || exit 1
@@ -151,4 +163,4 @@ python3 tools/install update "${update_args[@]}"
 
 ## 真机验收
 
-记录三系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查使用 `mesa-denial`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对信箱全零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。
+记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查使用 `mesa-denial`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对信箱全零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。
