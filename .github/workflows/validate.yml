@@ -45,6 +45,7 @@ jobs:
           patched="$RUNNER_TEMP/erhai-single-root"
           scripts/prepare-unixnu.sh "$patched" "$src"
           python3 tests/unixnu_storage.py "$src" "$patched"
+          python3 tests/unixnu_macos.py "$patched"
           python3 -m unittest discover -s "$patched/tests/installer" -p test_install.py
       - name: Exercise the kernel picker and compile the changed firmware units
         run: |

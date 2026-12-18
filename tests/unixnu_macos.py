@@ -1,0 +1,41 @@
+"""Run our menu through the pinned installer's simulated fastboot and ESP."""
+import json
+from pathlib import Path
+import runpy
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(sys.argv[1]).resolve() / "tests/installer"))
+import test_install as upstream
+
+stage_menu = runpy.run_path(str(ROOT / "scripts/stage-unixnu-menu.py"))["stage_menu"]
+
+
+class ArchInstall(upstream.Acceptance):
+    def test_arch_menu(self):
+        for layout, menu, android in (
+            ("linux-macos", "unixnu-macos.toml", False),
+            ("android-linux-macos", "unixnu.toml", True),
+        ):
+            with self.subTest(layout=layout):
+                bundle, manifest = self.make_bundle(layout)
+                # The fixture names files after their role. Match tools/installer-pack.
+                manifest["version"] = (upstream.REPO / "VERSION").read_text().strip()
+                (bundle / "unixnu_toml").rename(bundle / "unixnu.toml")
+                manifest["files"]["unixnu_toml"]["name"] = "unixnu.toml"
+                (bundle / "install.json").write_text(json.dumps(manifest))
+                stage_menu(bundle, layout)
+                app = self.app(layout=layout, bundle=bundle, apply=True)
+                self.run_app(app)
+                self.assertEqual(app.channel.files["/run/esp/" + upstream.main.MENU],
+                                 (ROOT / "boot/unixnu" / menu).read_bytes())
+                self.assertIn("flash-boot:boot_a", app.state["completed"])
+                boot = (app.work / "boot-target.img").read_bytes()
+                self.assertEqual(upstream.HOOK["inspect_hooked_boot"](boot)["have_android"], android)
+
+
+if __name__ == "__main__":
+    # Run only our integration case. CI runs all upstream tests separately.
+    suite = unittest.TestSuite([ArchInstall("test_arch_menu")])
+    sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
