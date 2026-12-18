@@ -2,7 +2,7 @@
 
 **Development branch** — [Kernel series and recovery](docs/kernel-series.md). Use matching packages from this branch. The production repository still ships the earlier boot manager.
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.11.1. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.12.2. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 ## Installation and status
 

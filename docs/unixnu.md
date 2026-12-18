@@ -11,12 +11,12 @@
 三系统必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。双系统和单系统仍使用各自说明中的干净上游目录。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-v0.11.1"
+MACOS_PROJECT="$HOME/unixnu-arch-v0.12.2"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT"
 ```
 
-使用上游 macOS `v0.11.1` 的固定提交 `deeba04191db69605b1e55a795256ad690935479`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.11.1/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.11.1/docs/INSTALL.md)
+使用上游 macOS `v0.12.2` 的固定提交 `eb01b55f4b1e95a787f996349d958971da9a30ec`，按上游说明执行 `tools/build bundle`，选择 `--layout android-linux-macos`。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md)
 
 下面是 256 GB、Android 64 GiB、Arch 72 GiB 的 Bash 示例。请先按上游说明准备构建环境和私人输入，设置 `INPUTS`、`BUILD_DIR`、`INSTALL_WORK` 为仓库外的绝对路径，`DEVICE_SERIAL` 为目标设备序列号。全新安装使用新的工作目录。构建可能临时启动设备以读取内存映射。每一步失败都应停止。
 
@@ -135,9 +135,11 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 ## 增量升级 macOS 和 UniXNU
 
-**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.11.1 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.11.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.11.1/docs/INSTALL.md#升级)
+**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.12.2 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和三系统用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.11.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md#升级)
 
-当前补丁仅适配 v0.11.1。使用与目标版本匹配的补丁目录与三系统安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`，先执行只读预览。
+当前补丁仅适配上游预览版 v0.12.2。使用与目标版本匹配的补丁目录与三系统安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`，先执行只读预览。
+
+升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-1` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
 
 ```bash
 cd "$MACOS_PROJECT" || exit 1

@@ -1,5 +1,5 @@
 pkgname=erhai-boot-switch
-pkgver=0.11.1
+pkgver=0.12.2
 pkgrel=1
 pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
 arch=('aarch64')
@@ -7,7 +7,7 @@ url='https://github.com/yzddmr6/onepluspad-2pro-macos'
 license=('BSD-2-Clause-Patent')
 depends=('glibc' 'python' 'systemd' 'util-linux')
 makedepends=('gcc')
-_commit='deeba04191db69605b1e55a795256ad690935479'
+_commit='eb01b55f4b1e95a787f996349d958971da9a30ec'
 _source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commit"
 source=(
   "boot-switch.c::$_source/tools/boot-switch/boot-switch.c"
@@ -28,7 +28,7 @@ sha256sums=(
   '1531d9e732c950a844e071b1b2c9e5034678e88d2ed74f541b7e08ed5769c30a'
   '2fba568af2d38cfe04bba58393031d6482b1a2761209fb2c0d92c7407f2146bc'
   '9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b'
-  '61b967d1b2c8a232910a054a2ae3c042835775ab76a286f64ebb312a47dd81c0'
+  '015af69fb6475a8effc3f7857d60663dd2333eb9c4fab413990c3050dbc2b1b8'
   'c4c3abaf39cec6889eda0e372ef887e4cf78bcde8255c7c5f684a94dadc8cead'
   'a8402da1a78ac67699cc510d0730b8a75ad96b52d9f3d9d90417b38a9db755b0'
   'd819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0'
