@@ -59,7 +59,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/package-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。用 v1.0.2 的打包目录构建 [erhai-firmware-local](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
+在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。用 v1.0.2 的打包目录构建 [erhai-firmware-local](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
 
 以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和私有固件包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
@@ -129,7 +129,7 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 ## 更新内核与回退
 
-请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。当前测试分支尚未发布到正式源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
+请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。主源安装默认内核，备用测试内核需另行启用测试源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
 从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。主入口没有通过检测时，仍可从固件菜单手动选择 **Arch Linux (fallback)**。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 

@@ -6,7 +6,7 @@ Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via 
 
 ## Installation and status
 
-- [Arch only](docs/unixnu-linux.md) boots directly into Arch. Hold a volume key during startup for the fallback kernel or Fastboot. Stock firmware partitions remain in place.
+- [Arch only](docs/unixnu-linux.md) boots directly into Arch. Hold a volume key during startup for the kernel menu or Fastboot. Stock firmware partitions remain in place.
 - [Android + Arch](docs/unixnu-dual.md) uses the experimental stock-only installer. It builds the boot components without a macOS system image. Arch is the default.
 - [Android + Arch + macOS](docs/unixnu.md) uses the [patched UniXNU installer](scripts/prepare-unixnu.sh) for both installation and macOS updates. macOS is the default.
 
@@ -24,7 +24,7 @@ Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-i
 
 The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.
 
-Perpetua passed the [native ARM64 build](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152234136465) and [UniXNU package checks](https://github.com/shaklow/arch-erhai/actions/runs/49453958054/job/152243617104). The [signed index](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selects `1:7.3.7-3`. Physical boot and device validation are pending. Check the installed release before selecting a kernel. [Signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
+The [ARM64 workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml) builds both kernel series and checks the package pairs, menu and uninstall guards. Use the [signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) and the [migration guide](docs/kernel-series.md). Device testing is pending.
 
 ### Historical Mesa experiments
 

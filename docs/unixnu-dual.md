@@ -55,7 +55,7 @@ PARTUUID=$(python3 -c 'import json,sys; print(next(p["guid"] for p in json.load(
 echo "$PARTUUID"
 ```
 
-在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.2.0-1`、`erhai-boot-switch 0.12.2-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
+在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.2.0-2`、`erhai-boot-switch 0.12.2-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
 
 以下操作回到原来的 Linux 安装主机，沿用第一节定义的 Bash 变量。60 GiB 只是基础镜像尺寸。trial 会先用 GNU coreutils 和 resize2fs 在工作目录扩容镜像副本，检查 ext4 后再生成稀疏镜像，原文件保留。工作目录需支持稀疏文件和硬链接，并预留副本及输出空间。请使用本版 prepare 创建的新计划，旧版分区计划仅用于恢复原厂。不要使用三系统的补丁目录。
 

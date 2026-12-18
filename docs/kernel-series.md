@@ -23,16 +23,26 @@ sudo erhai-boot verify
 
 ## 安装与更新
 
-使用同一次通过检查的 ARM64 构建产物。首次部署遵循[根文件系统说明](unixnu.md#准备-arch-根文件系统)，只安装主力内核、引导工具和私有固件。头文件按需安装。保留外部恢复备份，尤其是只有一个内核时。测试包尚未签名发布，须先验证构建来源和工件校验值。不要关闭 pacman 签名验证或把开发分支指向生产签名流程。
+使用同一次通过检查的 ARM64 构建产物。首次部署遵循[根文件系统说明](unixnu.md#准备-arch-根文件系统)，只安装主力内核、引导工具和私有固件。头文件按需安装。保留外部恢复备份，尤其是只有一个内核时。
 
-在已有新版主力内核的测试系统中，以 `TEST_PKG` 指定已核验的测试内核包，避免用通配符安装整个归档。测试版默认不安装。如需编译外部模块，同一事务加入相同版本的 `linux-erhai-testing-headers`。
+仅在需要备用测试内核时启用 `[myarchrepo-erhai-testing]`。这个源也包含实验性 Mesa。只使用测试内核时，将下面的条目放在现有源之后，保持原有图形驱动的优先级。已配置此源的用户不要重复添加。沿用主源公钥，保持签名验证。
+
+```ini
+[myarchrepo-erhai-testing]
+SigLevel = Required TrustedOnly
+Server = https://repo.erenche.one/testing/$arch
+Server = https://github.com/shaklow/my-arch-repo/releases/download/packages-erhai-testing-$arch
+```
 
 ```bash
-sudo pacman -U "$TEST_PKG"
+sudo pacman -Syu --needed linux-erhai-testing
+sudo erhai-boot list
 sudo erhai-boot verify
 ```
 
-将来启用配套的签名源后，使用 `sudo pacman -Syu`。同名包替换旧文件，pacman 钩子会重新生成每个系列的 initramfs 并更新列表。手动修改启动参数或 initramfs 配置后运行 `sudo erhai-boot refresh`。不要在新内核启动前卸载仍在运行或设为默认的系列。先切换默认项、启动目标系列并核对 `uname -r`。卸载测试版时，如果还安装了对应头文件，需一并删除。
+编译外部模块时一并安装 `linux-erhai-testing-headers`。测试内核使用实验充电驱动，尚未实机验证。安装后保留测试源以便更新。
+
+常规更新使用 `sudo pacman -Syu`。同名包替换旧文件，pacman 钩子会重新生成每个系列的 initramfs 并更新列表。手动修改启动参数或 initramfs 配置后运行 `sudo erhai-boot refresh`。不要在新内核启动前卸载仍在运行或设为默认的系列。先切换默认项、启动目标系列并核对 `uname -r`。卸载测试版时，如果还安装了对应头文件，需一并删除。
 
 ```bash
 sudo pacman -R linux-erhai-testing
@@ -56,7 +66,7 @@ sudo erhai-boot verify
 
 - [v0.11.1 安装器回归](https://github.com/shaklow/arch-erhai/actions/runs/49713528511)覆盖离线引导、安装、增量更新、恢复及 ext4 扩容。
 - [两套 ARM64 内核](https://github.com/shaklow/arch-erhai/actions/runs/49714030751)都完成了外部模块编译。[打包流程](https://github.com/shaklow/arch-erhai/actions/runs/49716752744)验证了 pacman 双系列共存、切换默认、移除保护及卸载测试系列。测试根目录使用预生成的 initramfs，实机固件和真实 ext4 挂载上的升级钩子仍需验证。
-- [六个开发包](https://github.com/shaklow/arch-erhai/actions/runs/49716752744/artifacts/16962417294)的 ZIP 摘要为 `d77eea30b4ce4af2795e7b6fba975c5ae70d124025b963dee95e427f5befed6d`。[归档检查](https://github.com/shaklow/arch-erhai/actions/runs/49717331973)已从 Actions 下载该 ZIP，核对内核与头文件版本、两个 DTB、每版 963 个模块的摘要和分流结果。软件源使用 [my-arch-repo 开发分支](https://github.com/shaklow/my-arch-repo/tree/arch-erhai-kernels)。
+- [六个开发包](https://github.com/shaklow/arch-erhai/actions/runs/49716752744/artifacts/16962417294)的 ZIP 摘要为 `d77eea30b4ce4af2795e7b6fba975c5ae70d124025b963dee95e427f5befed6d`。[归档检查](https://github.com/shaklow/arch-erhai/actions/runs/49717331973)已从 Actions 下载该 ZIP，核对内核与头文件版本、两个 DTB、每版 963 个模块的摘要和分流结果。软件源使用 [my-arch-repo 最初的分流实现](https://github.com/shaklow/my-arch-repo/commit/a4d7c59abb25d1f0c98c85f04d7ea552e2f80df5)。
 - [菜单检查](https://github.com/shaklow/arch-erhai/actions/runs/49716087493)验证索引解析、安装布局、看门狗和改动的四个 ARM64 编译单元。完整 EFI 链接与平板启动还需私有构建输入。
 
 ## 实机验收

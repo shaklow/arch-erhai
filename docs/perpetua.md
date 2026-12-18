@@ -24,7 +24,7 @@ python3 -m unittest discover -s tests
 
 On 2026-12-13 the upstream Erhai keyboard and WCD939x sources matched the pin byte for byte. Both local fixes remain necessary. All three patches applied cleanly. The 17 impedance cases, 43 project tests and board checks passed. Standalone dtc retained the 19 upstream warnings.
 
-The [release 3 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49453958054) passed the external module and UniXNU boot file checks. The [signed feed](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selects `1:7.3.7-3` and retains release 2. After verifying the database and four package signatures and SHA-256 values, extract the versioned kernel package. From its root, run
+The [release 3 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49453958054) passed the external module and UniXNU boot file checks. The [signed feed](https://github.com/shaklow/my-arch-repo/actions/runs/49457121096) selected `1:7.3.7-3` and retained release 2 at the time. After verifying the database and four package signatures and SHA-256 values, extract the versioned kernel package. From its root, run
 
 ```sh
 release=7.3.7-perpetua-erhai-3
