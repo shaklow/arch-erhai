@@ -1,8 +1,8 @@
 {
   "unixnu": {
     "repository": "https://github.com/yzddmr6/onepluspad-2pro-macos",
-    "commit": "a7d97d915a5b6a8b1b5a2fd35abec824da023beb",
-    "version": "v0.12.0",
+    "commit": "eb01b55f4b1e95a787f996349d958971da9a30ec",
+    "version": "v0.12.2",
     "files": {
       "boot/stage0/handoff.h": "ce57738c37324201cefb47730d656c0de540511a771cfe4e98a02976f240e966",
       "boot/stage0/stage0.c": "f656ca22deea18a51ec32c4303e1eb16128cedc0a22b332b5e59477886153d62",

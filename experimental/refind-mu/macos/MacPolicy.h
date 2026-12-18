@@ -6,7 +6,7 @@
 
 enum ra_facts {
     RA_VERIFIED_ROUTER = 1u << 0, // measured current AND next boot use same outer router
-    RA_VERIFIED_SHIM   = 1u << 1, // pinned v0.11.1 ABI, non-overlapping load window
+    RA_VERIFIED_SHIM   = 1u << 1, // pinned v0.12.2 ABI, non-overlapping load window
     RA_VERIFIED_ESP    = 1u << 2, // unambiguous separate macos_esp and matching volumes
     RA_VERIFIED_SPMI   = 1u << 3, // verified private provider for pinned SDAM access
     RA_VERIFIED_DRAM   = 1u << 4, // mapped/validated v0.11.1 same-boot handoff area

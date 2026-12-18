@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// Optional Route A -> separate v0.12.0 macOS environment. Not a trust boundary.
+// Optional Route A -> separate v0.12.2 macOS environment. Not a trust boundary.
 #pragma once
 
 #define RA_MAC_ABI 1U

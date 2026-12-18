@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
 #include "Wire.h"
-// Public v0.12.0 Stage 0 MMIO helpers copied verbatim after source-pin check.
+// Public v0.12.2 Stage 0 MMIO helpers copied verbatim after source-pin check.
 #include "Stage0Hw.inc"
 
 static volatile const stage0_u32 cold_armed=RA_REAL_INPUTS;

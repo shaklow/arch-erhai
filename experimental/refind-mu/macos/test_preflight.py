@@ -70,9 +70,9 @@ class ByteAudit(TestCase):
     def test_old_and_update_bundles_not_mislabeled(self):
         with TemporaryDirectory() as folder:
             d = Path(folder)
-            for fmt, version in ((2, "v0.11.1"), ("update-1", "v0.12.0"), (2, "v9.0.0")):
+            for fmt, version in ((2, "v0.11.1"), ("update-1", "v0.12.2"), (2, "v9.0.0")):
                 (d / "install.json").write_text(json.dumps(dict(format=fmt, version=version, layout="macos")))
-                with self.assertRaisesRegex(ValueError, "full v0.12.0"):
+                with self.assertRaisesRegex(ValueError, "full v0.12.2"):
                     p.store_bundle(d, d / "mem", d, {})
 
     def test_no_enabled_hardware_bindings(self):

@@ -10,7 +10,7 @@
 | 菜单 | 原版 `EFI/BOOT/bootaa64.efi`（锁定的 ARM64 rEFInd 0.14.2），配最小手写菜单。默认选中 **Arch stable**，但实验期不开自动倒计时；Testing 仅显式提供配套 initramfs 时出现。禁止自动扫描、选项编辑和记住上次启动项。 |
 | Arch | rEFInd 直接加载同一实验 ESP 上的 `EFI/ArchErhai/<系列>-<发行版>.efi`。内核、专属 DTB、initramfs、命令行都在 UKI 内。Linux 自己用 `root=PARTUUID=… rootfstype=ext4` 挂载根分区。 |
 | Android | 手动条目直接加载原 ESP 中逐字节保留的 `EFI/android/AndroidBootPkg.efi`。不生成替代 Android 加载器，不改槽位。实际能否返回当前 Android 槽位仍待实测。 |
-| macOS / Windows | 无设备入口、无依赖、无扫描。[macOS v0.12.0 可选交接原型](macos/README.md)独立进行离线验证，真实入口保持关闭。不复用旧分派器、旧 BootShim 或 UniXNU 实验桥。Windows 仅为未来方向。 |
+| macOS / Windows | 无设备入口、无依赖、无扫描。[macOS v0.12.2 可选交接原型](macos/README.md)独立进行离线验证，真实入口保持关闭。不复用旧分派器、旧 BootShim 或 UniXNU 实验桥。Windows 仅为未来方向。 |
 
 第一版有意把 UKI 放在 FAT32 ESP，不沿用 [归档路线](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind) 的 ext4 `/boot` 扫描。这样能先排除 EFI ext4 驱动兼容性。测试镜像使用原参考容量 300 MiB、4 KiB 逻辑扇区和 4 KiB 簇，并保留至少 16 MiB 余量；实际 ESP 如不匹配，计划检查会停止，不会尝试调整分区。Linux 本身仍使用 ext4。实验不会安装 `erhai-boot`、`boot-switch` 或 pacman 自动更新钩子。
 

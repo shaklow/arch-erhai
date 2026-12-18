@@ -49,7 +49,7 @@ def record(path, maxbytes=4 * MIB):
 
 def source(root):
     a.need(a.read("git", "-C", root, "rev-parse", "HEAD").decode().strip() == PIN["commit"],
-           "need exact v0.12.0 preview commit")
+           "need exact v0.12.2 preview commit")
     for name, digest in PIN["files"].items():
         p = root / name
         a.need(p.resolve().is_relative_to(root) and p == p.resolve(), "linked pinned source")
@@ -190,8 +190,8 @@ def mu_inventory(data, avb_parse, expected_fd=None, legacy=LEGACY):
 def store_bundle(bundle, mem, root, rows):
     a.need(not bundle.is_symlink() and bundle.is_dir(), "need private local macOS bundle directory")
     manifest = record(bundle / "install.json")
-    a.need(manifest["format"] == 2 and manifest["version"].removeprefix("v") == "0.12.0" and
-           manifest["layout"] in ("macos", "android-macos"), "need a full v0.12.0 dedicated environment manifest")
+    a.need(manifest["format"] == 2 and manifest["version"].removeprefix("v") == "0.12.2" and
+           manifest["layout"] in ("macos", "android-macos"), "need a full v0.12.2 dedicated environment manifest")
     a.need(manifest["store_bytes"] == rows["macos"]["size"], "private store does not match saved macos GPT size")
     mem_rules = runpy.run_path(str(root / "tools/erhai-memory.py"))
     obj = record(mem)
@@ -294,7 +294,7 @@ def audit(x):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--upstream", type=Path, required=True, help="verified clean macOS v0.12.0 preview source")
+    p.add_argument("--upstream", type=Path, required=True, help="verified clean macOS v0.12.2 preview source")
     for name in ("observations", "stock-backup", "route-manifest", "mu-boot", "bundle", "memory-map"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--layout", type=Path, action="append", default=[], help="saved sfdisk JSON per UFS LUN")
