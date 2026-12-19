@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.12.2 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
+面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.13.0 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
 
 **仍待实机验证。四种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
 
@@ -29,7 +29,7 @@ export ARCH_ERHAI="$PWD"
 
 **Arch** 默认使用 `linux-erhai`。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)可选装 `linux-erhai-testing`，然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
-**macOS** 含 macOS 的单根分区系统必须使用与目标版本匹配的补丁安装器执行 [增量更新](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)。当前补丁适配 v0.12.2。先备份并预览 `tools/install update`，确认兼容后再执行。原有 `linux_rootfs` 和 `linux_data` 分区不会自动合并。
+**macOS** 当前适配 v0.13.0（macOS 27.3 正式版）。从 v0.12.x 或更早版本升级必须重装 macOS，**会清空 macOS 文件和设置**。单根分区用户请先备份，使用带补丁的完整包，按[保留 Arch 和 Android 的迁移指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)核对布局并预览。仅更新 Arch 无需重装 macOS。
 
 **恢复** 保留安装器生成的私人安装包、备份和完整工作目录。试启动失败时不要提交常驻引导。按对应安装指南恢复，原厂分区表和启动镜像备份无法恢复个人文件。旧 SDDM 或 UKI/rEFInd 安装请先备份，切换方案需按目标模式重新部署。
 
