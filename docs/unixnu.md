@@ -18,6 +18,22 @@ cd "$MACOS_PROJECT"
 
 使用上游 macOS `v0.13.0` 的固定提交 `43924be7749f865430edbfbf91ecc5a96e1469f3`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md)
 
+### 可选的免编译模式
+
+**当前受[上游 #396](https://github.com/yzddmr6/onepluspad-2pro-macos/issues/396) 阻塞。** v0.13.0 发布清单的 input 驱动指纹与原版源码不一致。遇到 `drivers: mismatch` 请停止，等待上游修复，不要改清单或跳过校验。
+
+上游提供预编译组件。使用原版固件时，菜单提供 Arch Linux 和 fallback 两个固定入口，分别指向默认和备用系列，只有一个系列时启动同一内核。没有 Arch Advanced 子菜单。仍需在 Linux 主机上使用 KVM、获取 Apple 系统文件并组装私人安装包，无需 Xcode、KDK 或 Docker。
+
+上游清单匹配后，可用以下命令**替换**上面的准备步骤。此模式仅应用单根分区补丁。全新安装和更新都要保持所选固件模式。
+
+```bash
+MACOS_PROJECT="$HOME/unixnu-arch-prebuilt-v0.13.0"
+"$ARCH_ERHAI/scripts/prepare-unixnu.sh" --prebuilt "$MACOS_PROJECT" || exit 1
+cd "$MACOS_PROJECT" || exit 1
+```
+
+将下方 `tools/build bundle` 命令中的 `--from-source` 替换为 `--prebuilt auto`，保留容量、布局和写入 Arch 菜单的步骤。不要在已应用 Arch Advanced 补丁的目录中使用上游预构建组件。
+
 ## 选择安装布局
 
 **全新安装会清空用户数据。** 先备份个人资料、原厂镜像和恢复所需的文件。两种布局都默认启动 macOS，菜单等待 3 秒。安装多个内核时可进入 Arch Advanced。
@@ -137,7 +153,7 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 初次重启时按住音量键打开 UniXNU，先验证 macOS，三系统还要验证 Android，再选择 **Arch Linux** 验证 Perpetua 内核。
 
-支持的横屏模式使用上游图形菜单，单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。
+使用 Arch Advanced 固件时，支持的横屏模式使用上游图形菜单，单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。
 
 ## 更新内核与回退
 
@@ -166,7 +182,7 @@ python3 tools/install install "${keep_args[@]}"
 
 使用与目标版本匹配的补丁安装器和同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`。先备份并预览。安装器会检查系统盘输入和启动镜像，更新可能重写 boot_a 和 ESP 启动组件。兼容更新保留用户数据和原有菜单。
 
-不要通过增量更新添加或移除 Android。两个布局的 GPT 分区名相同，启动镜像不同。升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-<布局>` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
+不要通过增量更新添加或移除 Android。两个布局的 GPT 分区名相同，启动镜像不同。升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-<布局>` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。需要 Arch Advanced 子菜单时须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
 
 ```bash
 cd "$MACOS_PROJECT" || exit 1

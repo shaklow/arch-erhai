@@ -2,8 +2,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Prepare a dedicated upstream checkout. Never change an existing source tree.
 set -euo pipefail
+prebuilt=false
+if [[ ${1:-} == --prebuilt ]]; then
+    prebuilt=true
+    shift
+fi
 if (( $# < 1 || $# > 2 )); then
-    echo "Usage: $0 NEW_DIRECTORY [LOCAL_PINNED_CHECKOUT]" >&2
+    echo "Usage: $0 [--prebuilt] NEW_DIRECTORY [LOCAL_PINNED_CHECKOUT]" >&2
     exit 2
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,5 +27,9 @@ git -C "$dest" checkout --detach "$pin"
 git -C "$dest" apply --index --check "$root/patches/unixnu/0001-single-linux-rootfs.patch"
 git -C "$dest" apply --index "$root/patches/unixnu/0001-single-linux-rootfs.patch"
 git -C "$dest" diff --cached --check
-python3 "$root/scripts/stage-series.py" "$dest"
+if [[ $prebuilt == true ]]; then
+    echo "Using upstream firmware with fixed Arch and fallback entries. Use tools/build bundle --prebuilt auto."
+else
+    python3 "$root/scripts/stage-series.py" "$dest"
+fi
 echo "Prepared Arch single-root UniXNU installer (linux-macos or android-linux-macos) in $dest at $pin"
