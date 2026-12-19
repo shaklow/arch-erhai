@@ -34,6 +34,21 @@ cd "$MACOS_PROJECT" || exit 1
 
 将下方 `tools/build bundle` 命令中的 `--from-source` 替换为 `--prebuilt auto`，保留容量、布局和写入 Arch 菜单的步骤。不要在已应用 Arch Advanced 补丁的目录中使用上游预构建组件。
 
+## 全新安装前检查
+
+在 Linux 主机上准备 e2fsprogs、C 编译器和 libext2fs 开发文件（Debian/Ubuntu 安装 `e2fsprogs gcc libext2fs-dev`，Arch 安装 `e2fsprogs gcc`）。输出目录所在文件系统需支持运行临时程序。使用本版 `prepare-unixnu.sh` 在新目录准备补丁安装器，旧检出不会自动更新。
+
+平板进入 bootloader fastboot 后先执行 `fastboot -s "$DEVICE_SERIAL" getvar snapshot-update-status`。四种全新安装流程都要求返回 `none`。若为 `merging`、`snapshotted` 或无法查询，先停止。原分区未改动时，按原厂方式完成 Android 更新和合并，再次检查。安装器不会执行 `snapshot-update cancel`，在合并期间取消可能导致 Android 无法启动。
+
+**旧安装流程若已改写 GPT、暂存 RAM 安装器，并在 erase userdata 遭拒**，不要重跑全新安装或强行启动原系统。先保留原始备份、同一 bundle 和完整工作目录，核对设备、GPT 和快照状态。仅针对含 macOS 的全新安装，状态恢复为 none 后，从原匹配补丁目录预览：
+
+```bash
+resume_args=(--serial "$DEVICE_SERIAL" --bundle "$BUNDLE" --work "$INSTALL_WORK")
+python3 tools/install resume "${resume_args[@]}"
+```
+
+确认备份完整、安装器认可当前布局且仍接受清除 Android 数据时，才执行 `python3 tools/install resume "${resume_args[@]}" --erase-android`。空的 completed 列表不能单独证明可恢复。此命令不适用于保留数据的重装、系统更新或下文的 Arch 分片续刷。
+
 ## 选择安装布局
 
 **全新安装会清空用户数据。** 先备份个人资料、原厂镜像和恢复所需的文件。两种布局都默认启动 macOS，菜单等待 3 秒。安装多个内核时可进入 Arch Advanced。
@@ -133,23 +148,30 @@ sudo e2fsck -fn "$IMAGE" || exit 1
 
 首次安装的 Arch 只有 Perpetua 内核，默认隐藏高级选项。以下步骤仅用于含 macOS 的两种布局全新安装。仅 Arch 和 Android + Arch请返回各自的 trial 流程。
 
-回到打过补丁的 Linux 安装主机。若跨主机制作，传回未挂载的原始镜像并设置 `IMAGE` 为本机的绝对路径。使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和启动文件中的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏镜像。此工具不会刷机。
+回到打过补丁的 Linux 安装主机。若跨主机制作，传回未挂载的原始镜像并设置 `IMAGE` 为本机的绝对路径。使用本次安装的 `install-state.json` 和已卸载的 60 GiB 镜像。设置 `DEVICE_SERIAL`，在 bootloader fastboot 中检查设备和分区容量。将输出的十六进制字节数输入下面的提示。工具会检查设备序列号、分区布局、容量和启动文件中的 PARTUUID，再通过 resize2fs 扩容副本、检查文件系统并生成稀疏分片。以下制作命令不会刷机。
 
 ```bash
 fastboot -s "$DEVICE_SERIAL" getvar partition-size:linux_rootfs
 read -r -p 'linux_rootfs 分区字节数（含 0x） ' ROOT_BYTES
-SPARSE="$PWD/linux_rootfs.img"
-python3 "$ARCH_ERHAI/installer/unixnu_root.py" --upstream "$MACOS_PROJECT" \
-  --layout "$LAYOUT" --state "$INSTALL_WORK/install-state.json" --serial "$DEVICE_SERIAL" \
-  --partition-size "$ROOT_BYTES" --rootfs "$IMAGE" --output "$SPARSE" || exit 1
+SPARSE="$PWD/linux-root.parts"
+root_args=(--upstream "$MACOS_PROJECT" --layout "$LAYOUT" --state "$INSTALL_WORK/install-state.json"
+  --serial "$DEVICE_SERIAL" --partition-size "$ROOT_BYTES" --output "$SPARSE")
+python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --rootfs "$IMAGE" || exit 1
 ```
 
-仅在生成成功且输出的 PARTUUID 和容量与目标一致时执行。**这会清空 linux_rootfs。** 不要用于系统更新、恢复或保留已有 Linux 的安装。
+### 分片刷写与续刷
+
+默认使用 libext2fs 读取离线 4 KiB ext4 分配位图，仅跳过未分配且全部为零的块。已分配的零块和文件系统末尾无法判断的零块仍写零。跳过空闲空间不保证清除旧介质内容。需要完整覆盖时，在**制作**分片的命令加 `--full-overwrite`，按原始容量写入可能耗时数小时。ESP、NVRAM 和 macOS 的编码不受影响。
+
+每片覆盖完整逻辑地址范围，按 RAW 与 FILL 展开后的合计写入量限制为 1800 MiB。实际文件可能很小，fastboot 仍可能拆成更细的传输。单块 Writing 等待时间长不代表死机，切勿强制重启。输出目录保存所有分片、manifest.json 和 SHA256SUMS。
+
+**以下 --flash 会清空 linux_rootfs。** 仅用于本次全新安装。确认生成的 PARTUUID、序列号和容量符合计划，平板仍处于 bootloader fastboot，未做任何其他分区改动。不要手工逐片擦除或在升级、恢复、保留 Linux 时执行。
 
 ```bash
-fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
-  fastboot -s "$DEVICE_SERIAL" -S 256M flash linux_rootfs "$SPARSE"
+python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 ```
+
+首次校验后擦除一次，保存 progress.json，每片收到成功响应后记录进度。若传输中断且该文件存在，保持原平板、安装状态、分区表和输出目录不变，回到 bootloader fastboot，用同一组参数将 `--flash` 替换为 `--resume`。续刷重新检查计划、大小和全部分片，从首个未确认分片开始，不会再次擦除。记录基于 fastboot 确认，不能代替读回验证。中间若曾重分区、擦除或另行写入，请停止，不能复用进度。
 
 初次重启时按住音量键打开 UniXNU，先验证 macOS，三系统还要验证 Android，再选择 **Arch Linux** 验证 Perpetua 内核。
 

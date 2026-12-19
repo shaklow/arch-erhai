@@ -19,6 +19,12 @@ import tomllib
 from types import SimpleNamespace
 import uuid
 
+if __package__:
+    from . import ext4_sparse, flash_rootfs
+else:
+    import ext4_sparse
+    import flash_rootfs
+
 ROOT = Path(__file__).resolve().parents[1]
 PIN = json.loads((ROOT / 'sources.lock').read_text())['unixnu']['commit']
 MENU = ROOT / 'boot/unixnu/unixnu-dual.toml'
@@ -183,17 +189,15 @@ def expand_ext4(image, target, size):
     need(target.stat().st_size == size, 'Unexpected raw image length')
 
 
-def stage_root(api, image, part, sparse):
+def stage_root(image, part, sparse, identity, full=False):
     need(not sparse.exists() and not sparse.is_symlink(), 'Choose a new sparse output path')
     need(image.is_file() and image.stat().st_size == 60 * GIB, 'Expected raw 60 GiB Arch image')
     check_root(image, part)
     with tempfile.TemporaryDirectory(dir=sparse.parent) as tmp:
         grown = Path(tmp) / 'root.ext4'
-        pending = Path(tmp) / 'root.sparse'
         expand_ext4(image, grown, part.size)
-        api.encode(grown, pending)
-        need(api.logical_size(pending) == part.size, 'Invalid sparse root image')
-        os.link(pending, sparse)
+        ext4_sparse.encode(grown, sparse, identity, full)
+    flash_rootfs.validate(sparse, identity)
 
 
 def check_trial(report):
@@ -285,13 +289,37 @@ def load_plan(app, api, layout):
 
 def trial(app, api, layout, record, old, new):
     work = app.work
-    root = app.args.rootfs
-    sparse = work / 'linux-root.sparse'
-    stage_root(api, root, new.part('linux_rootfs'), sparse)
+    sparse = work / 'linux-root.parts'
+    part = new.part('linux_rootfs')
+    identity = dict(serial=app.args.serial, layout=app.args.layout, guid=part.guid,
+                    size=part.size, plan=sha(work / 'dual.json'))
+    flash_rootfs.snapshot(app.fb)
+    if app.args.resume:
+        need(not (work / 'trial.json').exists(), 'Trial already completed')
+        need((sparse / 'progress.json').is_file(), 'No root flash checkpoint')
+        flash_rootfs.validate(sparse, identity)
+        app.connect()
+        app.check_memory()
+        need(app.table == new, 'Live GPT differs from saved plan')
+        info = app.boot_info()
+        need(info['boot_a']['sha256'] == sha(app.file('installer')) and
+             all(info[n] == record['current'][n] for n in api.TRIPLET if n != 'boot_a'),
+             'Boot partitions changed')
+        to_fastboot(app)
+    else:
+        stage_root(app.args.rootfs, part, sparse, identity, app.args.full_overwrite)
+        prepare_trial(app, layout, record, old, new)
+    flash_rootfs.flash(app.fb, sparse, identity, app.args.resume)
+    start_trial(app, api, new)
+
+
+def prepare_trial(app, layout, record, old, new):
+    work = app.work
     app.connect()
     app.check_memory()
     need(app.table == old and app.boot_info() == record['current'], 'Device changed since preparation')
     to_fastboot(app)
+    flash_rootfs.snapshot(app.fb)
     app.park_boot()
     need(layout.parse(app.channel.run('installer-device inspect')) == old, 'GPT changed before write')
     disk = layout.CFG['disk']
@@ -303,11 +331,15 @@ def trial(app, api, layout, record, old, new):
     for part in new.parts[14:]:
         need(int(app.fb.variable('partition-size:' + part.name), 16) == part.size,
              'Stale fastboot partition ' + part.name)
-    for name in ('userdata', 'metadata', 'linux_rootfs'):
+    flash_rootfs.snapshot(app.fb)
+    for name in ('userdata', 'metadata'):
         app.fb.run('erase', name)
-    for name, path in ((layout.ESP_NAME, work / 'esp.sparse'), (layout.NVRAM_NAME, work / 'nvram.sparse'),
-                       ('linux_rootfs', sparse)):
+    for name, path in ((layout.ESP_NAME, work / 'esp.sparse'), (layout.NVRAM_NAME, work / 'nvram.sparse')):
         app.fb.flash(name, path)
+
+
+def start_trial(app, api, new):
+    work = app.work
     app.reconnect()
     need(app.table == new, 'Wrong GPT before trial')
     app.channel.run('installer-device clear-boot-state')
@@ -356,12 +388,17 @@ def main():
         if action == 'prepare':
             cmd.add_argument('--android-gib', type=int)
         if action == 'trial':
-            cmd.add_argument('--rootfs', type=Path, required=True)
+            source = cmd.add_mutually_exclusive_group(required=True)
+            source.add_argument('--rootfs', type=Path)
+            source.add_argument('--resume', action='store_true')
+            cmd.add_argument('--full-overwrite', action='store_true')
         if action in ('trial', 'restore'):
             cmd.add_argument('--erase-android', action='store_true', required=True)
         if action == 'commit':
             cmd.add_argument('--arch-booted', action='store_true', required=True)
     args = parser.parse_args()
+    if args.action == 'trial' and args.resume and args.full_overwrite:
+        parser.error('Cannot change sparse mode on resume')
     if args.action == 'prepare':
         if args.layout == 'linux' and args.android_gib is not None:
             parser.error('--android-gib is unavailable for Linux-only installation')
@@ -396,6 +433,8 @@ def transact(app, api, layout):
     need(app.manifest['layout'] == args.layout and app.manifest['revision'] == PIN,
          'Expected a bundle for the requested layout and revision')
     app.verify_files(['installer', 'esp', 'uefi_esp', 'stage0'])
+    if args.action in ('prepare', 'restore'):
+        flash_rootfs.snapshot(app.fb)
     if args.action == 'prepare':
         if args.layout == 'linux':
             args.android_gib = layout.CFG['android_gib']

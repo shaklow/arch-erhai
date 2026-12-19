@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Prepare an offline Arch sparse image from a completed Arch + macOS install with or without Android."""
+"""Prepare or flash Arch sparse parts from a completed Arch + macOS install with or without Android."""
 import argparse
 import json
 import os
@@ -9,7 +9,10 @@ import subprocess
 import sys
 import uuid
 
-from unixnu_dual import PIN, capture, need, stage_root
+if __package__:
+    from .unixnu_dual import PIN, capture, need, stage_root, sha, flash_rootfs
+else:
+    from unixnu_dual import PIN, capture, need, stage_root, sha, flash_rootfs
 
 
 MAC_LAYOUTS = ('android-linux-macos', 'linux-macos')
@@ -34,7 +37,12 @@ def planned_root(layout, state, serial, size, expected_layout=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('upstream', 'state', 'rootfs', 'output'):
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--rootfs', type=Path)
+    mode.add_argument('--flash', action='store_true', help='erase and flash linux_rootfs on a fresh installation')
+    mode.add_argument('--resume', action='store_true', help='continue a previously started flash')
+    parser.add_argument('--full-overwrite', action='store_true')
+    for name in ('upstream', 'state', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--layout', choices=MAC_LAYOUTS, help='require this installation layout')
     parser.add_argument('--serial', required=True)
@@ -46,15 +54,21 @@ def main():
     need(capture('git', '-C', repo, 'rev-parse', 'HEAD') == PIN, 'Wrong upstream revision')
     sys.path.insert(0, str(repo / 'tools/installer'))
     import layout
-    import sparse
+    from transport import Fastboot
 
     part = planned_root(layout, json.loads(args.state.read_text()), args.serial, args.partition_size, args.layout)
-    stage_root(sparse, args.rootfs.resolve(), part, args.output.absolute())
+    identity = dict(serial=args.serial, guid=part.guid, size=part.size, plan=sha(args.state))
+    if args.rootfs:
+        stage_root(args.rootfs.resolve(), part, args.output.absolute(), identity, args.full_overwrite)
+    else:
+        if args.full_overwrite:
+            parser.error('--full-overwrite only applies to image preparation')
+        flash_rootfs.flash(Fastboot(args.serial), args.output.absolute(), identity, args.resume)
     print(f'linux_rootfs PARTUUID={part.guid.lower()} size={part.size:#x}')
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         sys.exit(f'unixnu-root: {exc}')

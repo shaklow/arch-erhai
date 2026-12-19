@@ -89,13 +89,52 @@ class DualTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'cmdline'):
                     dual.check_root(Path(root.name), part)
 
+    def test_snapshot_blocks_trial_before_staging_or_device_writes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = MagicMock()
+            app.work = Path(folder)
+            (app.work / 'dual.json').write_text('{}')
+            app.fb.variable.return_value = 'merging'
+            with patch.object(dual, 'stage_root') as stage, self.assertRaisesRegex(ValueError, 'merging'):
+                dual.trial(app, MagicMock(), MagicMock(), {}, object(), MagicMock())
+            stage.assert_not_called()
+            app.connect.assert_not_called()
+            app.park_boot.assert_not_called()
+
+    def test_resume_rechecks_gpt_and_never_repartitions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app, api, new = MagicMock(), MagicMock(), MagicMock()
+            app.work = Path(folder)
+            (app.work / 'dual.json').write_text('{}')
+            (app.work / 'linux-root.parts').mkdir()
+            (app.work / 'linux-root.parts/progress.json').write_text('{}')
+            app.args.resume = True
+            app.fb.variable.side_effect = lambda name: 'none' if name == 'snapshot-update-status' else 'a'
+            app.file.return_value = app.work / 'dual.json'
+            app.boot_info.return_value = {'boot_a': {'sha256': dual.sha(app.file.return_value)}}
+            api.TRIPLET = ('boot_a',)
+            with patch.object(dual.flash_rootfs, 'validate'), patch.object(dual.flash_rootfs, 'flash') as flash, \
+                    patch.object(dual, 'start_trial') as start:
+                with self.assertRaisesRegex(ValueError, 'Live GPT'):
+                    dual.trial(app, api, None, {}, object(), new)
+                flash.assert_not_called()
+                app.table = new
+                dual.trial(app, api, None, {}, object(), new)
+                self.assertTrue(flash.call_args.args[-1])
+                start.assert_called_once()
+                app.park_boot.assert_not_called()
+                app.fb.run.assert_not_called()
+                app.fb.flash.assert_not_called()
+
     def test_interrupted_trial_never_flashes_permanent_boot(self):
         with tempfile.TemporaryDirectory() as folder:
             app, api, layout = MagicMock(), MagicMock(), MagicMock()
             app.work = Path(folder)
             app.table = old = object()
             app.boot_info.return_value = {'boot_a': 'stock'}
-            app.fb.variable.return_value = 'a'
+            app.args.resume = False
+            (app.work / 'dual.json').write_text('{}')
+            app.fb.variable.side_effect = lambda name: 'none' if name == 'snapshot-update-status' else 'a'
             layout.parse.return_value = old
             layout.commands.return_value = ['sgdisk', '/dev/sda']
             layout.CFG = {'disk': '/dev/sda'}

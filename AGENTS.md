@@ -41,6 +41,11 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and s
 - Run `gcc -Wall -Wextra -Werror tests/series_menu.c -o /tmp/series-menu && /tmp/series-menu` and `bash tests/check-series-firmware.sh PATCHED_MACOS NEW_WORK_DIR`. Check the matching Mu and UniXNU pins, ABI directory, TOML grammar and fallback links together. Never publish private firmware.
 - Keep the temporary x265 ABI compatibility recipe scoped to images with a missing ABI 217 dependency. Repeat the [Phonewave checks](docs/desktop.md#build) after any multimedia update.
 
+## Root flashing
+
+- Check Android snapshot status before destructive provisioning. Never auto-cancel a merge. Keep the macOS installer patch and the standalone trial checks aligned.
+- Only use bitmap-based sparse encoding for a fresh Arch linux_rootfs. Keep full-span ordering, checkpoint validation and the separate trial/commit boundary. Run the storage and mocked fastboot tests with gcc, libext2fs development files and e2fsprogs. Keep all images, manifests and checkpoints private.
+
 ## Handoff
 
 1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use erhai-firmware and verify erhai-dsp.service before testing sensors. Preserve a working fallback on upgrades.

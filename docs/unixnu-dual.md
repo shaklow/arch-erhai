@@ -18,6 +18,8 @@
 
 ## 1. 生成专用引导包
 
+先按[全新安装前检查](unixnu.md#全新安装前检查)准备 libext2fs 开发文件和 C 编译器，确认 Android 快照状态为 `none`。
+
 使用 x86_64 Linux、Python 3.12+、Docker、Git、make、Clang、LLD、LLVM、mtools、e2fsprogs 和 fastboot。按照[上游主机准备说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md)设置 USB 权限和 udev 规则。使用干净的上游检出目录。输入、输出、备份均放在两个仓库之外。不要公开个人安装包和备份。
 
 在 arch-erhai 仓库根目录打开 Bash。下面的命令使用同一个终端及工作目录。先替换序列号并确认 fastboot 只列出目标设备。
@@ -65,6 +67,13 @@ echo "$PARTUUID"
 ```bash
 "${dual[@]}" trial "${device[@]}" --rootfs "$PRIVATE/arch-linux_rootfs.ext4" --erase-android
 ```
+
+试启动使用[稀疏分片](unixnu.md#分片刷写与续刷)，需要完整覆盖时在上述 trial 命令加 `--full-overwrite`。只有在 linux_rootfs 写入中断且 `$WORK/linux-root.parts/progress.json` 已生成时，才可用下面的命令恢复。保持原设备、bundle、工作目录和分区内容不变，回到 bootloader fastboot。此处保留 trial 的显式确认参数。续刷会核对已修改的 GPT 和暂存的 boot_a，不会再分区、擦除或重写 ESP。若在更早阶段中断或已试启动成功，请勿使用此命令。
+
+```bash
+"${dual[@]}" trial "${device[@]}" --resume --erase-android
+```
+
 
 确认图形菜单没有 macOS，进入 Arch。核对根分区 PARTUUID、显示、键盘和触控。只有成功进入本机 Arch，且 `boot-switch list` 正确显示 Android 与 Linux，才在平板上执行以下操作。
 

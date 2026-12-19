@@ -92,7 +92,7 @@ def boot(repo, folder, api, layout, mode):
                                action='prepare', layout=mode, work=work)
     app.work, app.bundle, app.table = work, folder, old
     app.boot_info.return_value = {'boot_a': {'bytes': 0x6000000}}
-    app.fb.variable.return_value = 'a'
+    app.fb.variable.side_effect = lambda name: 'none' if name == 'snapshot-update-status' else 'a'
     app.file.side_effect = lambda role: folder / {
         'stage0': 'stage0.bin', 'uefi_esp': 'uefi.img', 'esp': 'esp.fat', 'installer': 'installer.img'}[role]
 

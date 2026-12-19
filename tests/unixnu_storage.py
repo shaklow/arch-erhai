@@ -75,3 +75,60 @@ with tempfile.TemporaryDirectory() as folder:
     assert dual.capture('debugfs', '-R', 'cat /probe', grown) == 'preserved'
     reject(dual.expand_ext4, source, grown, 4096)
 print('Unified GPT, both macOS layouts and offline ext4 expansion checks passed')
+
+# Reconstruct onto dirty storage and check every skipped block against ext4.
+from ext4_sparse import BLOCK, HEADER, CHUNK, RAW, FILL, SKIP, WINDOW, encode
+from flash_rootfs import validate
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    raw, restored = folder / 'base', folder / 'restored'
+    files = folder / 'files'
+    files.mkdir()
+    (files / 'data').write_bytes(b'X' * (WINDOW + BLOCK))
+    dual.run('mkfs.ext4', '-q', '-F', '-b', '4096', '-d', files, raw, '64M')
+    identity = {'size': raw.stat().st_size}
+    for full in (False, True):
+        out = folder / str(full)
+        encode(raw, out, identity, full=full, limit=WINDOW)
+        _, parts = validate(out, identity)
+        assert len(parts) > 1
+        dirty = b'Z' * BLOCK
+        restored.write_bytes(dirty * (identity['size'] // BLOCK))
+        with restored.open('r+b') as target:
+            for part in parts:
+                with (out / part['name']).open('rb') as image:
+                    target.seek(0)
+                    for _ in range(HEADER.unpack(image.read(28))[-2]):
+                        kind, _, n, length = CHUNK.unpack(image.read(12))
+                        data = image.read(length - 12)
+                        if kind == RAW:
+                            target.write(data)
+                        elif kind == FILL:
+                            target.write(data * (n * BLOCK // 4))
+                        else:
+                            assert kind == SKIP
+                            target.seek(n * BLOCK, 1)
+                    assert target.tell() == identity['size']
+        if full:
+            assert dual.sha(raw) == dual.sha(restored)
+        else:
+            # dumpe2fs free ranges are independent of the sparse decoder.
+            import re
+            free = set()
+            for line in dual.capture('dumpe2fs', raw).splitlines():
+                if line.startswith('  Free blocks:'):
+                    for lo, hi in re.findall(r'(\d+)(?:-(\d+))?', line):
+                        free.update(range(int(lo), int(hi or lo) + 1))
+            skipped = filled = 0
+            with raw.open('rb') as before, restored.open('rb') as after:
+                for index in range(identity['size'] // BLOCK):
+                    a, b = before.read(BLOCK), after.read(BLOCK)
+                    if a != b:
+                        assert index in free and a == bytes(BLOCK) and b == dirty
+                        skipped += 1
+                    elif index not in free and b == bytes(BLOCK):
+                        filled += 1
+            assert skipped and filled
+        dual.run('e2fsck', '-fn', restored)
+print('Full-span part reconstruction, allocation and zero-fill checks passed')

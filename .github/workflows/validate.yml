@@ -33,7 +33,7 @@ jobs:
       - name: Verify Android and Arch against the pinned UniXNU sources without a device
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm mtools device-tree-compiler e2fsprogs
+          sudo apt-get install -y clang lld llvm mtools device-tree-compiler e2fsprogs libext2fs-dev
           src="$RUNNER_TEMP/erhai-unixnu"
           git init -q "$src"
           git -C "$src" fetch --depth=1 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$(jq -r .unixnu.commit sources.lock)"
