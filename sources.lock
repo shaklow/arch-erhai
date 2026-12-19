@@ -26,11 +26,11 @@
     "base_version": "7.4.0-rc2",
     "dtb": "qcom/sm8750-erhai.dtb"
   },
-  "ubuntu_firmware": {
-    "repository": "https://github.com/yzddmr6/onepluspad-2pro-mainline.git",
-    "ref": "v1.0.2",
-    "commit": "c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a",
-    "manifest_sha256": "d57fe58bc23cf809b4eaa9bd02d37e080942240f7c1c9c247bd0f9728d483423"
+  "denial_firmware": {
+    "package": "erhai-firmware",
+    "recipe": "https://github.com/shaklow/my-arch-repo/tree/main/pkgs/erhai-firmware",
+    "baseline": "https://packages.denialwm.org/images/boot/erhai/erhai-boot-157.zip",
+    "sha256": "40c8f798d8448caf04284552614c37e334956ccd997d46861706ec28d46fe6d9"
   },
   "omarchy_device": {
     "repository": "https://github.com/TheMojoMan/oneplus-erhai-omarchy.git",

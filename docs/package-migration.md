@@ -4,12 +4,24 @@
 
 ## Current Phonewave packages
 
-Follow [Phonewave setup](desktop.md) and [Arch root preparation](unixnu.md#准备-arch-根文件系统). Use the signed kernel, boot tools and erhai-overrides. Build only the local firmware as an unprivileged Arch user from the pinned Ubuntu v1.0.2 checkout. Keep the output private.
+使用 [Phonewave](desktop.md) 和 [Arch 根文件系统制作流程](unixnu.md#准备-arch-根文件系统)。四种布局共用 `myarchrepo/erhai-firmware`。在已配置软件源的 aarch64 主机上用 `sudo pacman -Sw --cachedir "$PWD" erhai-firmware` 下载并核验签名，将 `FIRMWARE_PKG` 指向下载的包。仅将包文件放入 chroot。
+
+### 已安装设备
+
+先在外部保留原有本地固件包和可引导备份。确保本机仍有正确的 modem 槽及 super、persist 分区。原厂系统使用 B 槽且 EFI 未报告时，把 `_b` 写入 `/etc/erhai/android-slot`。升级会提示替换 `erhai-firmware-local`。安装后钩子会刷新已配置的 UniXNU 引导文件。
 
 ```bash
-ERHAI_FIRMWARE_PACKAGING=/absolute/path/to/ubuntu-v1.0.2/packaging \
-  scripts/build-packages.sh dist/local-packages erhai-firmware-local
+sudo pacman -Syu erhai-firmware
+sudo erhai-boot verify
 ```
+
+没有网络时可从另一台电脑获取[软件源包和签名](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)，将匹配的两个文件放入同一目录，在已信任仓库密钥的平板上执行 `sudo pacman-key --verify erhai-firmware-157-1-aarch64.pkg.tar.zst.sig erhai-firmware-157-1-aarch64.pkg.tar.zst`，成功后用 `sudo pacman -U ./erhai-firmware-157-1-aarch64.pkg.tar.zst` 安装。再次执行 `sudo erhai-boot verify`。不要强制覆盖其他包的文件。钩子或验证失败时保持开机，先修复再重启。
+
+重启后检查 `systemctl status erhai-dsp.service hexagonrpcd@adsp.service steinerd.service`、`steinerctl list` 和 Wi-Fi 关联、获取地址及联网。仅能扫描不代表已连通。
+
+### 固件来源
+
+[软件源配方](https://github.com/shaklow/my-arch-repo/tree/main/pkgs/erhai-firmware) 从 Denial Erhai 的公开启动镜像提取 81 个文件，包含 WCN7860 的 board.bin。为现有内核补充触控和功放路径。保留 Phonewave 音频拓扑的机型映射。引导镜像本身无需刷写。设备启动时只读挂载对应的 modem 分区，加载 ADSP、CDSP 和 SOCCP 所需文件。未指定槽位时先检测 Android 槽，缺省 A，缺少 DSP 文件时尝试另一槽。单机配置和校准不进入软件源。
 
 ## Historical migration inventory
 

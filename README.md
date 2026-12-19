@@ -43,7 +43,7 @@ Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, wh
 
 ## Upstream updates
 
-[Track Perpetua and Erhai firmware](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) checks the Denial kernel branch and Ubuntu firmware releases daily. It validates candidate updates on ARM64 before opening a PR for review. Use the preview input to inspect the proposed changes.
+[Track Perpetua for Erhai](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml) checks the Denial kernel branch daily. It validates candidate updates on ARM64 before opening a PR for review. Use the preview input to inspect the proposed changes.
 
 ## Build the minimal root filesystem
 

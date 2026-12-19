@@ -11,7 +11,6 @@ Target = linux-erhai-testing
 Type = Package
 Operation = Upgrade
 Target = mkinitcpio
-Target = erhai-firmware-local
 Target = erhai-boot
 
 [Action]

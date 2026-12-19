@@ -1,13 +1,13 @@
 # Upstream sources
 
-[sources.lock](../sources.lock) pins the source commits, kernel bases and checked binary inputs. The UniXNU test branch uses Denial Mobile with local Ubuntu Erhai firmware. The original v0.7.0 inputs remain the provenance for userspace packages derived from that release.
+[sources.lock](../sources.lock) pins the source commits, kernel bases and checked binary inputs. The UniXNU test branch uses Denial Mobile with signed Denial Erhai firmware. The original v0.7.0 inputs remain the provenance for userspace packages derived from that release.
 
 | Input | Role and evidence |
 | --- | --- |
 | [UniXNU v0.13.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/43924be7749f865430edbfbf91ecc5a96e1469f3) | Arch-only and Android + Arch use a clean checkout. Both macOS layouts require [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
 | [denialwm/linux-perpetua](https://github.com/denialwm/linux-perpetua) | Active kernel. See [board differences](perpetua.md). |
 | [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Previous kernel, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
-| [Ubuntu Erhai v1.0.2 firmware manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/firmware-manifest.json) | Source for the 99 locally packaged firmware files, including the stock OPD2413 Bluetooth pair. |
+| [Denial Erhai firmware](https://github.com/shaklow/my-arch-repo/tree/main/pkgs/erhai-firmware) | Public Erhai boot tail, pinned archive and per-file hashes. The device supplies DSP firmware from modem and sensor data from super and persist. |
 | [yzddmr6/onepluspad-2pro-mainline v0.7.0](https://github.com/yzddmr6/onepluspad-2pro-mainline/tree/v0.7.0) | OPD2413 hardware integration. `kernel/source.json` links the kernel revision and `packaging/` contains user-space sources, build metadata and provenance. |
 | [yzddmr6/linux-sm8750-erhai erhai-v0.7.0](https://github.com/yzddmr6/linux-sm8750-erhai/tree/erhai-v0.7.0) | First Ubuntu candidate. The tag resolves to `e69430234491e2a02e6898cedbf02c57f296fbd1` and is based on stable Linux 7.2.15. |
 | [TheMojoMan/oneplus-erhai-omarchy 4.5.0](https://github.com/TheMojoMan/oneplus-erhai-omarchy/releases/tag/4.5.0) | Omarchy boot reference. The release ships the boot patch ZIP and installer, while the tagged tree contains Arch packages including kernel `7.3.4-5`. |

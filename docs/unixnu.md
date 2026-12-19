@@ -87,9 +87,9 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。用 v1.0.2 的打包目录构建 [erhai-firmware-local](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
+在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。从 myarchrepo 下载并验证 [erhai-firmware](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
 
-以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和私有固件包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
+以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和签名的 `erhai-firmware` 包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
 ```bash
 IMAGE="$PWD/arch-linux_rootfs.ext4"

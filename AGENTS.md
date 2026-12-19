@@ -1,11 +1,11 @@
 # Arch Erhai
 
-Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and local OPD2413 firmware with UniXNU. Keep the minimal profile independent.
+Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and signed erhai-firmware with UniXNU. Keep the minimal profile independent.
 
 ## Repositories and scope
 
 - Maintain both kernel series on `arch-erhai-unixnu`. The signer runs on `shaklow/my-arch-repo:main`. Route only linux-erhai-testing and its headers to the optional testing database. See [series management](docs/kernel-series.md). Reserve LTS until verified.
-- The default branch runs `sync-ubuntu-upstream.yml`. Keep both workflow copies aligned. The script independently tracks Perpetua and Ubuntu firmware. Preview with `python3 scripts/sync-ubuntu-upstream.py`. Review updates after native checks. Preserve the package epoch in .PKGINFO. The artifact upload escapes its colon as `_epoch_` and my-arch-repo decodes it for version comparisons. Rotate the module release on each kernel change.
+- The default branch runs `sync-ubuntu-upstream.yml`. Keep both workflow copies aligned. The script tracks Perpetua. Maintain the public Denial Erhai firmware recipe in shaklow/my-arch-repo:pkgs/erhai-firmware. Never include modem partitions, ROM or calibration in it. Preview with `python3 scripts/sync-ubuntu-upstream.py`. Review updates after native checks. Preserve the package epoch in .PKGINFO. The artifact upload escapes its colon as `_epoch_` and my-arch-repo decodes it for version comparisons. Rotate the module release on each kernel change.
 - The macOS layouts are `linux-macos` (Arch + macOS without Android) and `android-linux-macos` from the pinned upstream macOS `v0.13.0`. Run scripts/prepare-unixnu.sh into a new directory and use the patched installer for updates and to provision Stage 0, ESP and `macos_nvram`. Build Arch Advanced from patched source. scripts/prepare-unixnu.sh --prebuilt keeps stock firmware and fixed entries. Verify the upstream release manifest before recommending it (issue #396). Crossing from v0.12.x to v0.13.0 requires a full matching bundle and a macOS-only reinstall with --keep-android-linux, which erases macOS data. Keep the four Arch boot files on the `linux_rootfs` ext4 filesystem. `linux` is the canonical one-shot PMIC SDAM2 mailbox ID and supplies Arch's installed-system detection. Keep the recovery paths as hard links. The picker turns linux-fallback into Arch Advanced for multiple series. Follow [UniXNU provisioning](docs/unixnu.md) and review upstream update behavior whenever its pin changes.
 - Use [Android and Arch](docs/unixnu-dual.md) for stock-only dual boot. Keep the Linux default and both Arch slots. Preserve the backup, exact GPT checks and separate trial and commit operations. The [Arch-only path](docs/unixnu-linux.md) uses the same installer with global `--layout linux`. Preserve the minimum userdata reservation, v2 ABL DTB and standalone Stage 0. Never embed the Android kernel in this mode. All three layouts use SDAM2 header 0x44 and mailbox 0x50. Run `python3 tests/unixnu_host.py CLEAN_UPSTREAM` against the pinned checkout with Clang, LLD, LLVM, mtools and device-tree-compiler. Keep the private bundle and device state outside Git.
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
@@ -43,7 +43,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and l
 
 ## Handoff
 
-1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use local Ubuntu Erhai v1.0.2 firmware. Preserve a working fallback on upgrades.
+1. Follow [UniXNU provisioning](docs/unixnu.md). Match the Perpetua kernel with its modules and DTB. Use erhai-firmware and verify erhai-dsp.service before testing sensors. Preserve a working fallback on upgrades.
 2. Verify Ext4Dxe reads the split files, ABL display handoff, the live device tree, stock Bluetooth firmware and PMIC SDAM2 access. Phonewave lacks display-manager.service. Clear attempts manually after verified Arch login. Only test erhai-boot-healthy.service with a compatible display manager.
 3. Verify first-user login, Denial Mesa, battery, auto-pairing, +x rotation, pen, local firmware, and boot acceptance for all four layouts. Record hardware results separately.
 

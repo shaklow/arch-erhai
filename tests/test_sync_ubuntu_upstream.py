@@ -15,10 +15,8 @@ class UpstreamTests(unittest.TestCase):
     def setUp(self):
         self.lock = json.loads((REPO / "sources.lock").read_text())
         self.pin = self.lock["perpetua_kernel"]
-        self.fw = self.lock["ubuntu_firmware"]["ref"]
         self.head = f"repos/{SYNC['KERNEL']}/commits/{self.pin['ref']}"
-        self.latest = f"repos/{SYNC['UBUNTU']}/releases/latest"
-        self.api = {self.head: {"sha": self.pin["commit"]}, self.latest: {"tag_name": self.fw}}
+        self.api = {self.head: {"sha": self.pin["commit"]}}
         self.files = {}
         self.context = patch.dict(CHECK.__globals__, {
             "github": self.api.__getitem__, "file_at": lambda *key: self.files[key],
@@ -28,24 +26,6 @@ class UpstreamTests(unittest.TestCase):
 
     def test_current(self):
         self.assertEqual(CHECK(REPO)[0], {})
-
-    def test_firmware_only(self):
-        tag = "v99.1.0"
-        sha = "1" * 40
-        self.api[self.latest] = {"tag_name": tag}
-        self.api[f"repos/{SYNC['UBUNTU']}/commits/{tag}"] = {"sha": sha}
-        manifest = json.dumps({"files": [
-            {"install": path, "sha256": "a" * 64} for path in SYNC["REQUIRED_FIRMWARE"]
-        ]}).encode()
-        self.files[SYNC["UBUNTU"], "packaging/firmware-manifest.json", sha] = manifest
-        changes, _ = CHECK(REPO)
-        lock = json.loads(changes["sources.lock"])
-        self.assertEqual(lock["perpetua_kernel"], self.pin)
-        self.assertEqual(lock["ubuntu_firmware"]["commit"], sha)
-        self.assertNotIn(PATH, changes)
-        stager = changes["packages/erhai-firmware-local/stage-firmware.py"]
-        self.assertIn(SYNC["checksum"](manifest), stager)
-        self.assertIn(SYNC["checksum"](stager.encode()), changes["packages/erhai-firmware-local/PKGBUILD"])
 
     def kernel(self, version):
         sha = "2" * 40
@@ -65,7 +45,7 @@ class UpstreamTests(unittest.TestCase):
         self.assertIn(f'BASE = "{sha}"', changes["charging/stage.py"])
         testing = int((REPO / PATH).read_text().split("pkgrel=")[2].splitlines()[0])
         self.assertIn(f"_release={v}-perpetua-erhai-testing-{testing+1}\n", changes[PATH])
-        self.assertEqual(lock["ubuntu_firmware"], self.lock["ubuntu_firmware"])
+        self.assertEqual(lock["denial_firmware"], self.lock["denial_firmware"])
         rel = int((REPO / PATH).read_text().split("pkgrel=")[1].splitlines()[0])
         self.assertIn(f"_release={v}-perpetua-erhai-{rel+1}\n", changes[PATH])
 

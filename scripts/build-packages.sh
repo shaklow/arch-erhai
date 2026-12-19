@@ -26,8 +26,7 @@ packages=("$@")
 if (( $# == 0 )); then
     for recipe in "$project"/packages/*/PKGBUILD; do
         package=$(basename -- "$(dirname -- "$recipe")")
-        if [[ $package == erhai-firmware-local && -z ${ERHAI_FIRMWARE_PACKAGING:-} ]] ||
-           [[ $package == erhai-sensor-rom-local && -z ${ERHAI_SENSOR_ROM:-} ]] ||
+        if [[ $package == erhai-sensor-rom-local && -z ${ERHAI_SENSOR_ROM:-} ]] ||
            [[ $package == linux-erhai && -z ${ERHAI_KERNEL_DIST:-} ]]; then
             continue
         fi

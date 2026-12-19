@@ -43,7 +43,7 @@ From each Linux boot, record `uname -r`, `cat /proc/cmdline`, `findmnt -no SOURC
 
 1. Record the device, ColorOS build, active slot and original GPT. Back up personal data separately. Retain the installer’s own work directory, private bundle and original boot images off-device.
 2. Follow the selected [Arch only](unixnu-linux.md), [Android + Arch](unixnu-dual.md) or [triple-boot](unixnu.md) procedure. Verify fastboot recovery access and the new root PARTUUID. Test only the OS entries in that layout.
-3. Boot the matching Perpetua kernel and record UEFI logs, DTB and ABL display handoff. Verify local Ubuntu Erhai v1.0.2 firmware, Bluetooth, both USB-C orientations and pen charging.
+3. Boot the matching Perpetua kernel and record UEFI logs, DTB and ABL display handoff. Verify erhai-firmware and erhai-dsp.service, Bluetooth, both USB-C orientations and pen charging.
 4. Record `sudo boot-switch list`, `sudo boot-switch dump` and `sudo boot-switch boot-stage`. After a successful Arch login and root verification, run `sudo boot-switch clear-attempts` and confirm a zero mailbox with `sudo boot-switch dump`. Phonewave lacks the display-manager.service required by erhai-boot-healthy.service. Follow the trial and commit gates in the chosen guide. After an upgrade test both kernel slots and [rollback](unixnu.md#更新内核与回退).
 
 ## Offline backup files

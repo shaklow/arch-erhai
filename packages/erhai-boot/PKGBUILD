@@ -1,13 +1,13 @@
 pkgname=erhai-boot
 pkgver=0.2.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Kernel series and UniXNU menu management for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/shaklow/arch-erhai'
 license=('0BSD')
 options=(!strip !debug)
 depends=('python' 'mkinitcpio' 'systemd' 'systemd-ukify' 'util-linux')
-optdepends=('erhai-firmware-local: OPD2413 firmware for on-device boot generation')
+optdepends=('erhai-firmware: OPD2413 firmware for on-device boot generation')
 source=(
   'erhai-boot' '50-erhai-retain-kernels.hook' '95-erhai-install-uki.hook'
   'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'unixnu-linux.toml' 'unixnu-macos.toml' 'LICENSE'
@@ -15,7 +15,7 @@ source=(
 sha256sums=(
   'c76edfaf70fe80705b9d975bf080be20428affa0fc60033e61b7e167ddb6fe01'
   '31f494c1093f0dcf361ccd124fefca3e316eb16dffe03bfa8aed1de554fc9d2e'
-  'f75cf38461f32be711bf87d149389556e566ed409f7baaa01c569afd83b5b4ff'
+  '9fb9ae78df98a6aaf883936db255650fef1e871457cc5891af120dc160e45414'
   'cebdd6b390c50ce2a6b236c405e7a6852e832a976d9dc68e511a96419e962dbf'
   '3debb13b64c1f20ad678ee5e9f593a928de04abbae91a6815f423b255a636d01'
   '3ca94a6bd26b811d6bed42d3e2d64632d83bce07255e23a532794a79399bd01a'
