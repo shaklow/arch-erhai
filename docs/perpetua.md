@@ -1,6 +1,6 @@
 # Denial Mobile kernel for UniXNU
 
-The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 5 uses [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 6 uses [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
 
 ## Local differences
 
@@ -10,6 +10,24 @@ The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 
 - [WCD939x](../kernel/erhai-headset.patch) keeps the Arch impedance, early plug and error cleanup changes with [Ubuntu's runtime PM fix](https://github.com/yzddmr6/linux-sm8750/commit/b2de39d2af48). Use Denial's own USBSS suspend handling, MBHC and connector graph. Verify UCM routing, speaker channels, headphone gain, microphone, charging with an adapter, plug at boot and suspend/resume on hardware. Keep the local firmware and ROM configuration private.
 
 - [Iris decode order](../kernel/iris-decode-order.patch) adapts [Ubuntu's HFI gen2 controls](https://github.com/yzddmr6/linux-sm8750/commit/8165d466fb01b9c45d48513dc8571588be7ca154) for synchronous VA clients. Firmware ordering stays unchanged until requested. Recheck the [VA and V4L2 paths](video.md) together when updating Perpetua.
+
+## WCN7860 recovery and scans
+
+Both series apply [ath12k-erhai.patch](../kernel/ath12k-erhai.patch) to the pinned Perpetua driver. Keep the Denial 157 firmware, DSP loader, NetworkManager defaults and radio power sequencing unchanged for comparison. The old audit compares Omarchy with Ubuntu. Its shared column does not describe Perpetua.
+
+The following changes come from [oneplus-erhai-linux](https://github.com/TheMojoMan/oneplus-erhai-linux). The recovery gate also handles CRASH_FLUSH. The SBS backport uses Perpetua's existing MAC configuration command and honors qcom,no-dbs first. Only WCN7860 hw2.0 with asynchronous SBS enabled changes its advertised mode.
+
+- [408b3056](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/408b3056815d7b8f159a20d8d903570b96f20505) skip the links without a radio when a scan fails (Vladyslav Tymoshchuk)
+- [b84a9a24](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/b84a9a245c80493dc072460d29e5eb90cbcce89b) prevent scan during firmware recovery (Jose Ignacio Tornos Martinez)
+- [7a9988b9](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/7a9988b92d7be463d40fd586d6aa15fd07435d42) track the firmware generation across recovery (Teguh Sobirin)
+- [df00eefb](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/df00eefbf5fe80e715410f9eda4e1c9af04ca2cd) replenish the RX buffers reaped without a complete MSDU (Joonhoe Kim)
+- [0018c123](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/0018c123698beb1e9a159711e22bd06daae50da1) disable and enable the CE interrupts only once (Vladyslav Tymoshchuk)
+- [0078c372](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/0078c372b4f9a59b94a9a246846cb94ee9af9e81) send the computed scan priority to the firmware (Edouard Durand)
+- [8f32c5ac](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/8f32c5ac12d401cf127c8b8163f50510a2f5e2fd) keep the WCN7860 firmware out of asynchronous SBS (yzddmr6)
+
+The observed 0x252 flags include REGISTERED, CRASH_FLUSH and RECOVERY. FW_READY_COMPLETE can be cleared by firmware stop. The log alone cannot identify the first failure. MHI RDDM and recovery FW_READY messages now record flags and generation. Do not bypass the reset guard or force a reset loop.
+
+On OPD2413, keep a known bootable backup and save the previous boot journal. Test cold boots, repeated scans, association, DHCP and sustained traffic separately on 2.4 and 5 GHz. Check that a failed connection returns control without a kernel Oops. If recovery stays busy, capture the earliest MHI, QMI, PCIe and ath12k lines through the next FW_READY, including time stamps. Confirm Bluetooth and sensors still work. Hardware acceptance is pending.
 
 ## Checks and updates
 

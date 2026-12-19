@@ -16,7 +16,7 @@ cleanup() {
 trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
-git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order}.patch
+git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
 expected=$(ERHAI_SERIES=linux-erhai-testing bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
@@ -32,6 +32,7 @@ done
 if grep -Eq '^CONFIG_CHARGER_SC8547(_SVOOC)?=' "$out/.config"; then exit 1; fi
 dtb=qcom/sm8750-oneplus-erhai.dtb
 make "${args[@]}" -j"${JOBS:-$(nproc)}" Image "$dtb" modules
+bash "$project/kernel/check-ath12k.sh" "$out"
 board=$out/arch/arm64/boot/dts/$dtb
 bash "$project/kernel/check-dtb.sh" "$board"
 [[ $(fdtget "$board" /pmic-glink compatible) == oneplus,pad2pro-pmic-glink* ]]
