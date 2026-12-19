@@ -43,13 +43,13 @@ export ARCH_ERHAI="$PWD"
 | 可选 Iris 视频加速 | [VA-API 驱动、GStreamer 播放与硬编码检查](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/video.md#optional-iris-va-support) |
 | Phonewave 桌面根文件系统 | [构建记录与下载](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/desktop.md#verified-arm64-artifacts) |
 | 最小根文件系统 | [构建说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md#build-the-minimal-root-filesystem) |
-| OPD2413 本地固件 | [从 Ubuntu Erhai v1.0.2 构建私有包](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/package-migration.md#current-phonewave-packages) |
+| OPD2413 设备固件 | [安装 Denial 版 erhai-firmware](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/package-migration.md#current-phonewave-packages) |
 
 根文件系统归档还需配套内核、启动工具和本地固件，不能直接刷入设备。请勿公开设备备份、校准数据和私有固件。
 
 ## 跟踪上游
 
-[每日检查](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml)分别跟踪 Denial 的内核分支和 Ubuntu Erhai 固件发布。候选更新通过 ARM64 编译和 UniXNU 打包检查后提交 PR，等待审核。UniXNU 版本升级时还需单独核对安装器补丁。详见[开发说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md)和[维护指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/AGENTS.md)。
+[每日检查](https://github.com/shaklow/arch-erhai/actions/workflows/sync-ubuntu-upstream.yml)跟踪 Denial 的内核分支。候选更新通过 ARM64 编译和 UniXNU 打包检查后提交 PR，等待审核。UniXNU 版本升级时还需单独核对安装器补丁。详见[开发说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/README.md)和[维护指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/AGENTS.md)。
 
 ## 上游项目和历史资料
 
@@ -57,5 +57,5 @@ export ARCH_ERHAI="$PWD"
 - [独立 Mu-Silicium 和 rEFInd 实验](https://github.com/shaklow/arch-erhai/tree/experiment/refind-mu/experimental/refind-mu)单独维护，不参与 UniXNU 正式发布。
 
 - 早期 UKI/rEFInd 方案已归档。已有安装可使用归档指南和历史签名包。 [归档源码](https://github.com/shaklow/arch-erhai/tree/archive-uki-refind) · [归档指南](https://github.com/shaklow/arch-erhai/blob/archive-uki-refind/docs/uki.md) · [历史 ARM64 软件包](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64)
-- [Denial Mobile](https://github.com/denialwm/linux-perpetua) 提供内核和移动设备适配。[Ubuntu Erhai](https://github.com/yzddmr6/onepluspad-2pro-mainline) 提供国行固件清单和部分设备修复。引导继续使用 [Stage 0 和 UniXNU](https://github.com/yzddmr6/onepluspad-2pro-macos)。
+- [Denial Mobile](https://github.com/denialwm/linux-perpetua) 提供内核、Erhai 设备固件和移动设备适配。[Ubuntu Erhai](https://github.com/yzddmr6/onepluspad-2pro-mainline) 提供充电适配和部分设备修复。引导继续使用 [Stage 0 和 UniXNU](https://github.com/yzddmr6/onepluspad-2pro-macos)。
 - Omarchy 是项目早期的移植参考，原始说明与致谢保留在历史提交中。 [Omarchy 历史说明](https://github.com/shaklow/arch-erhai/blob/fb53c9ddad10fa19ac9fdf0b10ace45e85f357b4/README.md) · [上游致谢](docs/credits.md) · [原项目](https://github.com/TheMojoMan/oneplus-erhai-omarchy)
