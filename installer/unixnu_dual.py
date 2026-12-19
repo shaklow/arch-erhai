@@ -123,8 +123,6 @@ def build(args, api):
         need(head.startswith(b'ANDROID!') and b'erhai.installer=1' in head and stream.read(4) == b'AVBf',
              'Expected upstream sealed RAM installer')
     folder.mkdir(mode=0o700)
-    memory = folder / 'memory.json'
-    shutil.copyfile(args.memory_map, memory)
     shutil.copyfile(args.installer, folder / 'installer.img')
     # Keep installer and recovery inputs clean. Build the same picker used by
     # the triple-boot bundle in a private clone, without changing its GPT code.
@@ -132,14 +130,14 @@ def build(args, api):
         staged = Path(scratch) / "macos"
         run("git", "clone", "--local", "--no-hardlinks", "--quiet", repo, staged)
         run(sys.executable, ROOT / "scripts/stage-series.py", staged)
-        for target, extra in [('stage0', []), ('firmware', ['--esp', '--memory-map', memory])]:
+        for target, extra in [('stage0', []), ('firmware', ['--esp'])]:
             run(sys.executable, staged / 'tools/build', target, '--inputs', args.inputs.resolve(),
                 '--output', folder, *extra)
     make_shim(repo, folder)
     make_esp(folder, args.layout)
     files = {'installer': 'installer.img', 'stage0': 'stage0.bin', 'uefi_esp': 'uefi.img', 'esp': 'esp.fat'}
     api.save_json(folder / 'install.json', dict(
-        layout=args.layout, revision=PIN, memory_sha256=api.memory_identity(json.loads(memory.read_text())),
+        layout=args.layout, revision=PIN,
         files={role: dict(name=name, bytes=(folder / name).stat().st_size, sha256=sha(folder / name))
                for role, name in files.items()}))
 
@@ -349,7 +347,7 @@ def main():
     parser.add_argument('--layout', choices=MENUS, default='android-linux')
     subs = parser.add_subparsers(dest='action', required=True)
     builder = subs.add_parser('build')
-    for option in ('inputs', 'installer', 'memory-map'):
+    for option in ('inputs', 'installer'):
         builder.add_argument('--' + option, type=Path, required=True)
     for action in ('prepare', 'trial', 'commit', 'restore'):
         cmd = subs.add_parser(action)

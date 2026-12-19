@@ -1,6 +1,6 @@
 # OPD2413 的 Android + Arch 双系统
 
-这是实验性全新安装路径，尚未实机验证。它复用 [上游 v0.12.2](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.12.2) 的 Stage 0、UniXNU 图形菜单、Ext4Dxe 和 RAM 安装环境。不需要 macOS 系统盘、Apple SDK、IPSW 或 BOOT.BIN。只保留 Arch 引导时请使用[单系统流程](unixnu-linux.md)。需要 macOS 时请改用[三系统流程](unixnu.md)。
+这是实验性全新安装路径，尚未实机验证。它复用 [上游 v0.13.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.13.0) 的 Stage 0、UniXNU 图形菜单、Ext4Dxe 和 RAM 安装环境。不需要 macOS 系统盘、Apple SDK、IPSW 或 BOOT.BIN。只保留 Arch 引导时请使用[单系统流程](unixnu-linux.md)。需要 macOS 时请改用[三系统流程](unixnu.md)。
 
 **试启动阶段会重新分区并清空 Android 用户数据。** 先独立备份个人文件、恢复所需的原厂固件和解锁信息。工具备份 GPT 与三个启动分区，无法恢复用户数据。只支持已解锁、原厂 GPT 和原厂启动镜像、活动槽 A、C.34 的 OPD2413。已有双系统或三系统会被拒绝。不要直接删除三系统的 macOS 分区。不要在改动引导后接受 Android OTA 或回锁。
 
@@ -18,7 +18,7 @@
 
 ## 1. 生成专用引导包
 
-使用 x86_64 Linux、Python 3.12+、Docker、Git、make、Clang、LLD、LLVM、mtools、e2fsprogs 和 fastboot。按照[上游主机准备说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md)设置 USB 权限和 udev 规则。使用干净的上游检出目录。输入、输出、备份均放在两个仓库之外。不要公开个人安装包、备份或内存映射。
+使用 x86_64 Linux、Python 3.12+、Docker、Git、make、Clang、LLD、LLVM、mtools、e2fsprogs 和 fastboot。按照[上游主机准备说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md)设置 USB 权限和 udev 规则。使用干净的上游检出目录。输入、输出、备份均放在两个仓库之外。不要公开个人安装包和备份。
 
 在 arch-erhai 仓库根目录打开 Bash。下面的命令使用同一个终端及工作目录。先替换序列号并确认 fastboot 只列出目标设备。
 
@@ -30,20 +30,19 @@ WORK="$PRIVATE/work"
 DEVICE_SERIAL=REPLACE_WITH_DEVICE_SERIAL
 umask 077
 mkdir -p "$PRIVATE/inputs"
-git clone --depth=1 --branch v0.12.2 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$UP"
-test "$(git -C "$UP" rev-parse HEAD)" = eb01b55f4b1e95a787f996349d958971da9a30ec || exit 1
+git clone --depth=1 --branch v0.13.0 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$UP"
+test "$(git -C "$UP" rev-parse HEAD)" = 43924be7749f865430edbfbf91ecc5a96e1469f3 || exit 1
 dual=(python3 "$ARCH_ERHAI/installer/unixnu_dual.py" --upstream "$UP" --bundle "$PRIVATE/bundle")
 device=(--serial "$DEVICE_SERIAL" --work "$WORK")
 cd "$PRIVATE"
 fastboot devices
 python3 -B "$UP/tools/installer-build" --inputs "$PRIVATE/inputs" --output "$PRIVATE/ram"
 python3 -B "$UP/tools/install" inspect --serial "$DEVICE_SERIAL" \
-  --installer-image "$PRIVATE/ram/installer.img" --memory-output "$PRIVATE/memory.json"
-"${dual[@]}" build --inputs "$PRIVATE/inputs" --installer "$PRIVATE/ram/installer.img" \
-  --memory-map "$PRIVATE/memory.json"
+  --installer-image "$PRIVATE/ram/installer.img"
+"${dual[@]}" build --inputs "$PRIVATE/inputs" --installer "$PRIVATE/ram/installer.img"
 ```
 
-`inspect` 通过 fastboot 临时启动 RAM 环境，读取本机的内存布局后返回引导加载器。不要跨设备复用这份映射。双系统使用独立的构建入口，不能把生成的包交给上游 macOS 安装器。
+`inspect` 通过 fastboot 临时启动 RAM 环境，校验本机设备树后返回引导加载器。v0.13.0 在启动时生成内存表，12 GB 和 16 GB 机型构建时不再需要导出映射。双系统使用独立的构建入口，不能把生成的包交给上游 macOS 安装器。
 
 ## 2. 只读准备与备份
 
@@ -55,7 +54,7 @@ PARTUUID=$(python3 -c 'import json,sys; print(next(p["guid"] for p in json.load(
 echo "$PARTUUID"
 ```
 
-在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.2.0-2`、`erhai-boot-switch 0.12.2-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
+在 ARM64 Arch 主机上设置本机的 `ARCH_ERHAI` 和上面打印的 `PARTUUID`。按[准备 Arch 根文件系统](unixnu.md#准备-arch-根文件系统)创建 60 GiB ext4 镜像，安装 `erhai-boot 0.2.0-2`、`erhai-boot-switch 0.13.0-1` 或后续兼容版本、Perpetua 实体包和本地固件。**只执行到卸载镜像并完成 e2fsck 为止**，跳过三系统的分区、稀疏转换和刷写命令。将未挂载的原始 ext4 文件传回主机的 `$PRIVATE/arch-linux_rootfs.ext4`。
 
 以下操作回到原来的 Linux 安装主机，沿用第一节定义的 Bash 变量。60 GiB 只是基础镜像尺寸。trial 会先用 GNU coreutils 和 resize2fs 在工作目录扩容镜像副本，检查 ext4 后再生成稀疏镜像，原文件保留。工作目录需支持稀疏文件和硬链接，并预留副本及输出空间。请使用本版 prepare 创建的新计划，旧版分区计划仅用于恢复原厂。不要使用三系统的补丁目录。
 

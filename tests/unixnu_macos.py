@@ -13,6 +13,25 @@ stage_menu = runpy.run_path(str(ROOT / "scripts/stage-unixnu-menu.py"))["stage_m
 
 
 class ArchInstall(upstream.Acceptance):
+    def test_keep_arch_on_macos_reinstall(self):
+        for layout, menu, boot in (
+            ("linux-macos", "unixnu-macos.toml", self.hooked_macos_boot),
+            ("android-linux-macos", "unixnu.toml", self.hooked_android_boot),
+        ):
+            with self.subTest(layout=layout):
+                table = upstream.distinct(upstream.installed_table(layout))
+                app = self.keep_app(layout, table, boot, layout=layout)
+                path = "/run/esp/" + upstream.main.MENU
+                saved = (ROOT / "boot/unixnu" / menu).read_bytes()
+                app.channel.files[path] = saved
+                self.run_app(app)
+                self.assertEqual(app.channel.files[path], saved)
+                self.assertEqual(app.channel.table.parts, table.parts)
+                for command in app.fb.commands:
+                    self.assertNotIn("erase", command)
+                    if "flash" in command:
+                        self.assertIn(command[-2], ("boot_a", "macos_esp", "macos_nvram", upstream.MACOS_NAME))
+
     def test_arch_menu(self):
         for layout, menu, android in (
             ("linux-macos", "unixnu-macos.toml", False),
@@ -37,5 +56,5 @@ class ArchInstall(upstream.Acceptance):
 
 if __name__ == "__main__":
     # Run only our integration case. CI runs all upstream tests separately.
-    suite = unittest.TestSuite([ArchInstall("test_arch_menu")])
+    suite = unittest.TestSuite(ArchInstall(name) for name in ("test_arch_menu", "test_keep_arch_on_macos_reinstall"))
     sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())

@@ -1,6 +1,6 @@
 # UniXNU 多内核管理
 
-`arch-erhai-unixnu` 统一维护两个系列。首次部署需从带菜单补丁的 macOS v0.12.2 源码构建固件。日常内核升级不改 ESP。旧方案保存在 [archive/unixnu-single-kernel](https://github.com/shaklow/arch-erhai/tree/archive/unixnu-single-kernel)。
+`arch-erhai-unixnu` 统一维护两个系列。首次部署需从带菜单补丁的 macOS v0.13.0 源码构建固件。日常内核升级不改 ESP。旧方案保存在 [archive/unixnu-single-kernel](https://github.com/shaklow/arch-erhai/tree/archive/unixnu-single-kernel)。
 
 | 系列 | 文件和模块 | 使用场景 |
 | --- | --- | --- |

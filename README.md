@@ -2,7 +2,7 @@
 
 [Kernel series and migration guide](docs/kernel-series.md). Install `linux-erhai` by default. The separate testing repository provides the optional `linux-erhai-testing` kernel.
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.12.2. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.13.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 ## Installation and status
 
@@ -38,6 +38,8 @@ The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-re
 ### Current UniXNU packages
 
 Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, which `my-arch-repo` signs and indexes. This branch uses fixed-name kernel and header packages. Its CI artifacts stay outside production. [Publishing workflow](https://github.com/shaklow/arch-erhai/actions/workflows/publish-unixnu.yml)
+
+**Upgrading from v0.12.x or earlier:** v0.13.0 requires a [macOS-only reinstall](docs/unixnu.md#增量升级-macos-和-unixnu). Back up macOS files and settings first. Arch-only updates do not require this step.
 
 ## Upstream updates
 

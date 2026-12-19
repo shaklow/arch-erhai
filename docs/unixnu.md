@@ -11,12 +11,12 @@
 两种含 macOS 的布局都必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。不含 macOS 的两种布局另见各自的安装指南。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-v0.12.2"
+MACOS_PROJECT="$HOME/unixnu-arch-v0.13.0"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT"
 ```
 
-使用上游 macOS `v0.12.2` 的固定提交 `eb01b55f4b1e95a787f996349d958971da9a30ec`，按上游说明执行 `tools/build bundle`，根据下表选择布局。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md)
+使用上游 macOS `v0.13.0` 的固定提交 `43924be7749f865430edbfbf91ecc5a96e1469f3`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md)
 
 ## 选择安装布局
 
@@ -36,7 +36,7 @@ cd "$MACOS_PROJECT" || exit 1
 allocation=(--layout "$LAYOUT" --linux-gib 72)
 if [[ $LAYOUT == android-linux-macos ]]; then allocation+=(--android-gib 64); fi
 python3 tools/build bundle --inputs "$INPUTS" --output "$BUILD_DIR" \
-  --serial "$DEVICE_SERIAL" --disk-gib 256 "${allocation[@]}" || exit 1
+  --from-source --disk-gib 256 "${allocation[@]}" || exit 1
 BUNDLE="$BUILD_DIR/bundle-$LAYOUT"
 python3 "$ARCH_ERHAI/scripts/stage-unixnu-menu.py" --layout "$LAYOUT" "$BUNDLE" || exit 1
 install_args=(--serial "$DEVICE_SERIAL" --bundle "$BUNDLE" --work "$INSTALL_WORK" "${allocation[@]}")
@@ -147,11 +147,26 @@ fastboot -s "$DEVICE_SERIAL" erase linux_rootfs &&
 
 ## 增量升级 macOS 和 UniXNU
 
-**单根分区设备必须从上面打过补丁的目录运行 `tools/install update`。** 原版 v0.12.2 会拒绝新布局。补丁仍识别原版双分区三系统，执行 update 时不会合并分区。升级上游版本前需重新适配并通过自动化测试。更新前备份数据，不要重跑全新安装或刷入 Linux 镜像。先预览计划，再按上游说明执行。以安装器的兼容性检查为准。Stage 0 或 UEFI 有变化时，更新可能重写 boot_a。通过后更新 ESP 启动组件，保留 Arch 菜单 `unixnu.toml` 和已安装系统的用户数据。新图形菜单由新版 `UniXNU.efi` 提供。Arch 可继续使用现有内核和 `erhai-boot-switch-0.11.1-1`。 [上游升级说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.12.2/docs/INSTALL.md#升级)
+### 从 v0.12.x 或更早版本迁移
 
-当前补丁仅适配上游预览版 v0.12.2。使用与目标版本匹配的补丁目录与同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`，先执行只读预览。
+**v0.13.0 换用 macOS 27.3 正式版（26C62）。旧系统盘无法增量更新，也无法用 update 降回旧版。只重装 macOS 会清空 macOS 文件和设置。** 先在设备外备份全部系统的数据、旧安装包和工作目录。仅更新 Arch 无需重装 macOS。
 
-不要通过增量更新添加或移除 Android。两个布局的 GPT 分区名相同，启动镜像不同。升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-1` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
+以下适用于已经采用单一 `linux_rootfs` 的设备。旧式 `linux_rootfs` + `linux_data` 分区不适用，不要强行合并。按上文从补丁源码构建同布局的**完整包**并写入菜单，沿用原来的设备容量和分区参数，不要执行全新安装。将 `OLD_WORK` 指向上次安装的工作目录，`REINSTALL_WORK` 指向全新目录。核对 `allocation` 数组中的布局和容量与首次安装一致。
+
+```bash
+cd "$MACOS_PROJECT" || exit 1
+keep_args=(--serial "$DEVICE_SERIAL" --bundle "$BUNDLE" --work "$REINSTALL_WORK"
+  "${allocation[@]}" --keep-android-linux --android-backup "$OLD_WORK/backup/android")
+python3 tools/install install "${keep_args[@]}"
+```
+
+确认备份来自本机原厂启动分区，预览显示 `PLAN GPT unchanged`，没有擦除 userdata、metadata 或改写 Linux 的操作。确认接受 macOS 数据丢失后才可执行 `python3 tools/install install "${keep_args[@]}" --execute`。不要加 `--erase-android`，不要重刷 Arch。安装器重写 macOS、ESP 和 NVRAM，恢复原有身份与菜单，必要时试启动后更新 boot_a。失败时保留同一安装包和工作目录，按[上游恢复说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md#只重装-macos)处理。任何布局不符都应停止。
+
+### 系统盘兼容时的增量更新
+
+使用与目标版本匹配的补丁安装器和同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`。先备份并预览。安装器会检查系统盘输入和启动镜像，更新可能重写 boot_a 和 ESP 启动组件。兼容更新保留用户数据和原有菜单。
+
+不要通过增量更新添加或移除 Android。两个布局的 GPT 分区名相同，启动镜像不同。升级可用同布局完整包，或在构建时加 `--update-only` 生成 `update-<布局>` 增量包。增量包只用于 `tools/install update`，不要对它执行菜单写入脚本，也不要传 `--installer-image`。多内核设备须从带有菜单补丁的源码构建，避免更新覆盖内核选择功能。
 
 ```bash
 cd "$MACOS_PROJECT" || exit 1

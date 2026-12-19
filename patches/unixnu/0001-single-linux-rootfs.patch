@@ -1,8 +1,8 @@
 diff --git a/tests/installer/test_install.py b/tests/installer/test_install.py
-index 0692e3e..40e37e3 100644
+index ceb3379..206dba3 100644
 --- a/tests/installer/test_install.py
 +++ b/tests/installer/test_install.py
-@@ -763,10 +763,10 @@ class Acceptance(unittest.TestCase):
+@@ -792,10 +792,10 @@ class Acceptance(unittest.TestCase):
          installed = distinct(installed_table())
          kept = keep_partitions(installed, plan(installed, layout, 0))
          # Every entry bit for bit (geometry, type, name, unique GUID, attributes), and nothing is written.
@@ -16,7 +16,7 @@ index 0692e3e..40e37e3 100644
          self.assertEqual(len(kept.parts), len(installed.parts))
          self.assertEqual(keep_partitions(kept, plan(kept, layout, 0)), installed)
          self.assertIsNone(commands(installed, kept))
-@@ -781,13 +781,13 @@ class Acceptance(unittest.TestCase):
+@@ -810,13 +810,13 @@ class Acceptance(unittest.TestCase):
          anew = plan(installed, layout, 0)
          anew = replace(anew, parts=anew.parts[:15] + [replace(p, guid=GUID) for p in anew.parts[15:]])
          self.assertEqual([a for a in commands(installed, anew) if a.startswith('--delete=')],
@@ -32,7 +32,7 @@ index 0692e3e..40e37e3 100644
                               (stock_table(), 'partition 15 \\(userdata\\)')):
              with self.subTest(moved=moved), self.assertRaisesRegex(ValueError, 'Keeping Android and Linux needs ' + moved):
                  keep_partitions(table, plan(table, layout, 0))
-@@ -806,10 +806,10 @@ class Acceptance(unittest.TestCase):
+@@ -835,10 +835,10 @@ class Acceptance(unittest.TestCase):
                  app.channel.live['boot_a'] = boot
                  self.run_app(app)
                  final = app.channel.table
@@ -47,7 +47,7 @@ index 0692e3e..40e37e3 100644
                  gpt = [c for c in app.channel.commands if c.startswith('sgdisk --set-alignment=')]
                  self.assertEqual(gpt, [])
                  self.assertFalse([c for c in app.fb.commands if 'erase' in c])
-@@ -1000,7 +1000,7 @@ class Acceptance(unittest.TestCase):
+@@ -1029,7 +1029,7 @@ class Acceptance(unittest.TestCase):
                  self.assertNotIn(main.TRIAL_BOOT_ARGS, esp_toml)
                  self.assertEqual(esp_toml, app.file('unixnu_toml').read_text(encoding='utf-8'))
                  if 'linux' in LAYOUT_SYSTEMS[layout]:
@@ -56,7 +56,7 @@ index 0692e3e..40e37e3 100644
  
      def test_android_layout_refuses_modified_init_or_vendor_boot(self):
          for layout in ('android-macos', 'android-linux-macos'):
-@@ -1376,6 +1376,9 @@ class Acceptance(unittest.TestCase):
+@@ -1562,6 +1562,9 @@ class Acceptance(unittest.TestCase):
          self.run_app(app3)
          writes3 = self.writes(app3)
          self.assertTrue(writes3)
@@ -66,7 +66,7 @@ index 0692e3e..40e37e3 100644
          self.assertNotIn('macos_nvram', str(writes3))
          self.assertEqual(app3.channel.files['/run/esp/EFI/DARWIN/BOOT.BIN'], app3.file('payload').read_bytes())
  
-@@ -1481,7 +1484,9 @@ class Acceptance(unittest.TestCase):
+@@ -1679,7 +1682,9 @@ class Acceptance(unittest.TestCase):
                      android_gib=64, linux_gib=72)
          by_name = {p.name: p for p in t256.parts}
          self.assertEqual(by_name['userdata'].size, 64 * GIB)
@@ -77,7 +77,7 @@ index 0692e3e..40e37e3 100644
          self.assertGreater(by_name[MACOS_NAME].size, 0)
          cap_512 = disk_capacity_mib('android-linux-macos', disk_sectors=s512)
          cap_256 = disk_capacity_mib('android-linux-macos', disk_sectors=s256, android_gib=64, linux_gib=72)
-@@ -1996,9 +2001,19 @@ class Acceptance(unittest.TestCase):
+@@ -2350,9 +2355,19 @@ class Acceptance(unittest.TestCase):
                  pack['root_code'](root)
  
      def test_restore_and_readonly_restore(self):
@@ -99,23 +99,23 @@ index 0692e3e..40e37e3 100644
              restore = self.app(action='restore-android', apply=apply, table=after)
              restore.args.backup = app.work / 'backup'
 diff --git a/tools/build b/tools/build
-index bc9da7e..7762ac6 100755
+index cce4023..9e0ba01 100755
 --- a/tools/build
 +++ b/tools/build
-@@ -1740,7 +1740,7 @@ def main():
+@@ -1730,7 +1730,7 @@ def main():
      parser.add_argument('--android-gib', type=int,
                          help='Android userdata allocation in GiB (default: board minimum)')
      parser.add_argument('--linux-gib', type=int,
 -                        help='total Linux (linux_rootfs + linux_data) allocation in GiB (default: 50/50 split)')
 +                        help='total Linux (linux_rootfs) allocation in GiB (default: 50/50 split)')
-     parser.add_argument('--memory-map', type=Path, help='target ABL/DDR map from tools/erhai-memory.py')
-     parser.add_argument('--serial', help='bundle: read a missing memory map from this tablet in bootloader fastboot')
      parser.add_argument('--esp-files', type=Path, help='bundle: extra shared ESP file tree')
+     parser.add_argument('--update-only', action='store_true', help='bundle: package only the files for tools/install update')
+     parser.add_argument('--prebuilt', metavar='DIR|URL|auto',
 diff --git a/tools/installer-pack b/tools/installer-pack
-index b6eb906..d74d7e0 100755
+index dd4d81f..88180b1 100755
 --- a/tools/installer-pack
 +++ b/tools/installer-pack
-@@ -87,7 +87,7 @@ def main():
+@@ -79,7 +79,7 @@ def main():
      p.add_argument('--android-gib', type=int,
                     help='Android userdata allocation in GiB (default: board minimum)')
      p.add_argument('--linux-gib', type=int,
@@ -175,10 +175,10 @@ index 0893af6..30a1bf0 100644
          need(linux_gib is None, '--linux-gib applies only to layouts with Linux')
      add('macos_esp', GIB // SECTOR)
 diff --git a/tools/installer/main.py b/tools/installer/main.py
-index fe3e663..ff122e4 100644
+index 717e0e0..a3d6bdd 100644
 --- a/tools/installer/main.py
 +++ b/tools/installer/main.py
-@@ -823,12 +823,8 @@ class Installer:
+@@ -879,12 +879,8 @@ class Installer:
          self.fb.run('reboot')
  
      def linux_next(self):
@@ -193,7 +193,7 @@ index fe3e663..ff122e4 100644
  
      def installed_version(self):
          need(all(any(p.name == name and p.kind == TYPES[name] for p in self.table.parts)
-@@ -1114,7 +1110,7 @@ def cli(argv=None):
+@@ -1164,7 +1160,7 @@ def cli(argv=None):
      p.add_argument('--bundle', type=Path, help='Local bundle produced by tools/installer-pack')
      p.add_argument('--layout', choices=LAYOUTS, default='macos')
      p.add_argument('--android-gib', type=int, help='install: Android userdata size in GiB (default: board minimum)')
