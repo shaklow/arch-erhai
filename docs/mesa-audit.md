@@ -1,4 +1,25 @@
-# Mesa 26.3.1 source audit
+# Erhai Mesa test builds
+
+## Mesa 26.3.2
+
+The test set `1:26.3.2-2.3` builds [the Arch Linux ARM recipe](https://github.com/archlinuxarm/PKGBUILDs/tree/273a20264540eb1105fc7e91903d2971c9120fd8/extra/mesa) with its graphics driver selection, Panfrost fix, source signature and four split packages. The [Ubuntu Erhai driver manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/mesa/shared/mesa/source.json) targets Mesa 26.2.6. Only its Adreno changes are in scope. Ubuntu distribution packaging, Snap and system settings stay outside this build.
+
+| Source of the change | Coverage of the 11 Ubuntu patches |
+| --- | --- |
+| Already in 26.3.2 | A830v1 chip ID, imported syncobj fd lifetime, IR3 relative constant alias, float helper ordering and float saturation folding |
+| Applied fixes | Shared context publication, thread-safe texture sequence numbers and explicit sync. Requesting an output fence alone no longer disables implicit synchronization. |
+| Rebased A8xx passes | Runtime loop unrolling, exact-width typed SSBO reads and reuse of a read-only word across loop iterations |
+
+All eight entries in the first two rows pass reverse patch checks on the staged source. The runtime unroll port retains the 26.3 test interpreter. The SSBO port uses the 26.3 base descriptor count plus three typed aliases on A8xx with isam.v and preserves the 64-byte set alignment. The new compute pass keeps the original byte offset as its cache key. Four tests exercise signed boundaries, writes, volatile loads and lowered signed division. In the last test 33 loads become 9 for the specified input.
+
+Stage a new directory with `scripts/stage-mesa.sh --a8xx-typed-ssbo build/mesa`. The complete build includes the runtime-unroll and word-reuse passes. The default and `--a8xx-runtime-unroll` modes stage `-2.1` and `-2.2` for debugging. Use the manual `build-mesa.yml` workflow on `arch-erhai-unixnu` for the full set.
+
+Keep all four packages together. Follow [test repository installation and rollback](https://github.com/shaklow/my-arch-repo#erhai-mesa-测试源). Verify the loaded renderer after restarting. Compare the same compositor, output mode and thermal conditions on both builds. Check frame pacing, suspend/resume, rendering artifacts and compute results on OPD2413 before drawing performance conclusions. The CI runner lacks an Adreno GPU.
+
+## Historical 26.3.1 builds
+
+The recipes and commands below refer to [the previous checkout](https://github.com/shaklow/arch-erhai/tree/2a10da4/). Use that revision when reproducing older artifacts.
+
 
 The Arch Linux ARM mirror listed Mesa and vulkan-freedreno `1:26.3.1-3` for aarch64. This audit uses the verified Mesa 26.3.1 source tarball. Its SHA-256 is `4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961`. The six inputs are the patches in Ubuntu Erhai's `v0.7.0` source manifest. All six match the published hashes. [Mesa release checksums](https://docs.mesa3d.org/relnotes/26.3.1.html) · [Ubuntu patch manifest](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/v0.7.0/packaging/mesa/source.json)
 
