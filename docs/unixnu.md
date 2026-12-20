@@ -4,7 +4,7 @@
 
 只启动 Arch 请用[单系统流程](unixnu-linux.md)，保留 Android 且无需 macOS 请用[双系统流程](unixnu-dual.md)。四种模式共用[根文件系统制作步骤](#准备-arch-根文件系统)，安装包、工作目录与分区计划各自独立。
 
-适用于 OnePlus Pad 2 Pro OPD2413 的 `linux-macos` 和 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 mesa-denial，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
+适用于 OnePlus Pad 2 Pro OPD2413 的 `linux-macos` 和 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 [Arch Linux ARM 官方 Mesa](desktop.md#erhai-graphics)，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
 
 ## 准备上游安装包
 
@@ -219,4 +219,4 @@ python3 tools/install update "${update_args[@]}"
 
 ## 真机验收
 
-记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查使用 `mesa-denial`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对信箱全零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。
+记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对信箱全零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。

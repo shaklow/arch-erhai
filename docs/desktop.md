@@ -37,7 +37,21 @@ The `erhai-overrides 1-7` generator passes Erhai’s `phone.conf` to Phonewave f
 
 ## Rolling updates
 
-Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools and erhai-overrides. Upstream maintains phonewave-system, phonewave-image, the session, Mesa, Bluetooth, audio routing, scheduling and applications. Install the [kernel selector packages](unixnu.md#更新内核与回退) after provisioning so `sudo pacman -Syu` can pull new release-specific kernels. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The public firmware package loads DSP files from the local modem partition. There is no per-package phone mirror.
+Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools and erhai-overrides. The project tracks phonewave-image through phonewave-image-erhai. Denial maintains phonewave-system, the session, Bluetooth, audio routing, scheduling and applications. Install the [kernel selector packages](unixnu.md#更新内核与回退) after provisioning so `sudo pacman -Syu` can pull new release-specific kernels. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The public firmware package loads DSP files from the local modem partition. There is no per-package phone mirror.
+
+## Erhai graphics
+
+New images use the signed [phonewave-image-erhai metapackage](https://github.com/shaklow/my-arch-repo/tree/main/packaging/phonewave-image-erhai) and Arch Linux ARM Mesa, Turnip and implicit layers. The metapackage provides phonewave-image for phonewave-system. The repository checks upstream every six hours and preserves other dependencies. Mali Panfrost is omitted on Adreno. Existing installations opt in.
+
+For an existing tablet already running official Mesa with a locally modified phonewave-image, run the following in a TTY. Accept removal of the old metapackage. If pacman proposes removing phonewave-system or the desktop, cancel and inspect the transaction.
+
+```sh
+sudo pacman -Syu myarchrepo/phonewave-image-erhai mesa vulkan-freedreno vulkan-mesa-implicit-layers
+pacman -Dk
+pacman -Q phonewave-image-erhai phonewave-system mesa vulkan-freedreno vulkan-mesa-implicit-layers
+```
+
+If migrating from the four Denial graphics packages, add `vulkan-panfrost` to the same transaction to replace the old driver and allow switching the shared implicit layers. An existing official vulkan-panfrost can stay installed. Remove it with `sudo pacman -R vulkan-panfrost` only if unused and unrequired. Never skip dependency checks. Restart the session after driver changes. Future upgrades use `sudo pacman -Syu`. To return to Denial, install `denial-phone/phonewave-image` and the four corresponding `-denial` packages together with `sudo pacman -Syu`.
 
 ## Board integration and acceptance
 

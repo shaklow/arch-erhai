@@ -37,12 +37,23 @@ curl -fsSL --retry 3 "https://codeload.github.com/denialwm/phonewave/tar.gz/$pin
 echo "$sha  upstream.tar.gz" | sha256sum --check
 tar xzf upstream.tar.gz "phonewave-$pin/image/packages" "phonewave-$pin/image/rootfs/etc/pacman.d"
 image=$work/phonewave-$pin/image
-mapfile -t packages < <(grep -hvE '^\s*(#|$)' "$image"/packages/{base,phonewave})
+# The signed Erhai metapackage tracks current Phonewave dependencies.
+# Preserve pinned explicit targets (including Denial's FFmpeg and BlueZ).
+packages=(phonewave-image-erhai mesa vulkan-freedreno vulkan-mesa-implicit-layers)
+while read -r target; do
+    case "$target" in
+        phonewave-image|mesa-denial|vulkan-freedreno-denial|vulkan-panfrost-denial|vulkan-mesa-implicit-layers-denial) continue ;;
+        *mesa*|*vulkan*|*panfrost*|*freedreno*|*turnip*) echo "Review graphics target: $target" >&2; exit 1 ;;
+        *) packages+=("$target") ;;
+    esac
+done < <(grep -hvE '^\s*(#|$)' "$image"/packages/{base,phonewave})
 mkdir -m700 keys
 pacman-key --gpgdir "$work/keys" --init
 pacman-key --gpgdir "$work/keys" --populate archlinuxarm
 pacman-key --gpgdir "$work/keys" --add "$keys/denial.asc"
 pacman-key --gpgdir "$work/keys" --lsign-key AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+pacman-key --gpgdir "$work/keys" --add "$keys/myarchrepo.asc"
+pacman-key --gpgdir "$work/keys" --lsign-key 38E378A8C6A8B675A7409D975E6CB40C1A5C6EF8
 cat > build.conf <<CONF
 [options]
 Architecture = aarch64
@@ -52,6 +63,7 @@ ParallelDownloads = 5
 DisableSandbox
 Include = $profile/noextract.conf
 Include = $image/rootfs/etc/pacman.d/phonewave-noextract.conf
+Include = $profile/myarchrepo.conf
 Include = $image/rootfs/etc/pacman.d/denial.conf
 CONF
 for repo in core extra alarm aur; do
@@ -76,7 +88,14 @@ if [[ ! -e $root/usr/lib/libx265.so.217 ]] &&
 fi
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
-grep -q '^ffmpeg-denial ' "$out/$name.packages.txt"
+for required in phonewave-image-erhai phonewave-system mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
+    grep -q "^$required " "$out/$name.packages.txt" || { echo "Missing $required" >&2; exit 1; }
+done
+if grep -E '^(phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
+    echo 'Unexpected upstream metapackage or graphics dependency' >&2
+    exit 1
+fi
+grep -E '^(phonewave-image-erhai|phonewave-system|mesa|vulkan-.*) ' "$out/$name.packages.txt"
 chroot "$root" ffmpeg -hide_banner -decoders > "$work/decoders"
 for codec in h264 hevc vp9 av1; do
     grep -qw "${codec}_v4l2m2m" "$work/decoders"
