@@ -436,9 +436,9 @@ index 74b36ec193bd42aa34e35892d58810bf27b1849a..603ab5114296331aeea0efa183276860
 +   return ir3_ssbo_base_descriptors(info) + (tu_has_typed_ssbo(info) ? 3 : 0);
 +}
 +
- /* The vma heap reserves 0 to mean NULL; we have to offset by some amount to
-  * ensure we can allocate the entire BO without hitting zero. The actual
-  * amount doesn't matter.
+ /* The bindless base address of a descriptor set must be 64-byte aligned.
+  * Otherwise the hardware reads descriptors from the wrong place.
+  */
 diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
 index 28198219675afec157f9e69c5a67326f219922cb..5f2cb25fc4926b59ec26458f7a82ab9f5ae2ea8c 100644
 --- a/src/freedreno/vulkan/tu_device.cc

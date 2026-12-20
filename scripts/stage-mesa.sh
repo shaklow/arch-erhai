@@ -49,7 +49,7 @@ tar -xzf "$work/arch-recipes.tar.gz" -C "$work/mesa" --strip-components=3 \
 cd "$work/mesa"
 printf '%s  PKGBUILD\n' "$recipe_hash" | sha256sum --check --strict
 
-sed -i -e 's/^arch=(x86_64)$/arch=(aarch64)/' -e "s/^pkgrel=3$/pkgrel=$release/" PKGBUILD
+sed -i -e 's/^arch=(x86_64)$/arch=(aarch64)/' -e "s/^pkgrel=2$/pkgrel=$release/" PKGBUILD
 
 # The upstream split-package function stages Vulkan outputs while packaging mesa.
 # Retain the package order and take all smoke-test components from one build.
@@ -73,6 +73,11 @@ while IFS=$'\t' read -r patch hash; do
     curl -fsSL --retry 3 "$url" -o "$patch"
     append_patch "$patch" "$hash"
 done <<< "$patches"
+
+shared=$(jq -er .arch_mesa.shared.commit "$lock")
+patch=freedreno-explicit-sync.patch
+curl -fsSL --retry 3 "https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-mainline/$shared/packaging/mesa/shared/mesa/$patch" -o "$patch"
+append_patch "$patch" "$(jq -er .arch_mesa.shared.explicit_sync_sha256 "$lock")"
 
 if (( runtime_unroll )); then
     patch=$(jq -er .arch_mesa.a8xx_runtime_unroll.patch "$lock")
@@ -98,6 +103,9 @@ if (( typed_ssbo )); then
     hash=$(jq -er .arch_mesa.a8xx_typed_ssbo.sha256 "$lock")
     cp -- "$project/patches/mesa/$patch" "$patch"
     append_patch "$patch" "$hash"
+    patch=$(jq -er .arch_mesa.shared.word_reuse_patch "$lock")
+    cp -- "$project/patches/mesa/$patch" "$patch"
+    append_patch "$patch" "$(jq -er .arch_mesa.shared.word_reuse_sha256 "$lock")"
     printf "_erhai_ssbo_tests='nir_typed_ssbo_test.*:'\n" >> PKGBUILD
 fi
 bash -n PKGBUILD
