@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.13.0 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 `mesa-denial`，也可选最小 Arch 系统。
+面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.13.0 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 [Arch Linux ARM 官方 Mesa](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/desktop.md#erhai-graphics)（通过 `phonewave-image-erhai` 跟踪上游依赖），也可选最小 Arch 系统。
 
 **仍待实机验证。四种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
 
