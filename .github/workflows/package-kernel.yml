@@ -150,8 +150,10 @@ jobs:
               chroot "$root" /usr/bin/pacman -U --noconfirm "${lts[@]}"
               ltsrel=$(cat "$root/usr/lib/erhai/series/linux-erhai-lts")
               test "$ltsrel" != "$release"
+              echo "Checking fast charge ($release) and Denial ($ltsrel) configurations"
               grep -qx CONFIG_CHARGER_SC8547A=m "$root/usr/lib/erhai/kernels/$release/config"
-              grep -Eq '^CONFIG_CHARGER_SC8547=[my]$' "$root/usr/lib/erhai/kernels/$ltsrel/config"
+              grep -qx CONFIG_CHARGER_SC8547=m "$root/usr/lib/erhai/kernels/$ltsrel/config"
+              echo "Checking LTS headers and boot slots"
               test -s "$root/usr/lib/modules/$ltsrel/build/Module.symvers"
               chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
                 "/usr/lib/erhai/kernels/$ltsrel" "$fixture/$ltsrel.initramfs"
