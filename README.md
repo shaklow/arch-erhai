@@ -25,6 +25,14 @@ export ARCH_ERHAI="$PWD"
 - Arch + macOS 和三系统需用 [prepare-unixnu.sh](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/scripts/prepare-unixnu.sh) 准备打过补丁的上游安装器。各模式的安装包和工作目录不能混用。
 - 新装系统的应用、系统文件和 `/home` 共享一个 ext4 分区 `linux_rootfs`。60 GiB 是[基础镜像](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#准备-arch-根文件系统)的大小，刷写前会在主机上扩容副本以匹配实际分区。
 
+## UniXNU 启动主题
+
+从源码构建时默认使用 [Omokage](https://github.com/shaklow/arch-erhai/tree/arch-erhai-unixnu/firmware/omokage)，保留触摸、按键、语言切换和高级内核菜单。构建主机需安装 Pillow。要保留原版卡片，构建前设置 `export ERHAI_PICKER=stock`。上游预构建 EFI 不含此主题。已安装设备请按[兼容更新说明](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#系统盘兼容时的增量更新)检查布局和版本，不要为换肤重新分区。
+
+![UniXNU Omokage 菜单模拟预览](https://raw.githubusercontent.com/shaklow/arch-erhai/arch-erhai-unixnu/firmware/omokage/preview.png)
+
+主题来自 [CECHAMO81](https://github.com/CECHAMO81/Omokage_Grub_Theme)，插画作者为 [Rella](https://www.pixiv.net/en/users/163536)。初音未来 © Crypton Future Media, INC.，美术素材遵循原作署名和非商业使用条件。
+
 ## 更新与恢复
 
 **Arch** 默认使用 `linux-erhai`，集成 Ubuntu 快充和 Denial PLC，适用于 C.34 QBG。升级前请核对[电量计类型](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/erhai-variants.md)。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)从同一正式源可选装 `linux-erhai-lts`（Denial 充电，项目备用系列，与主力版共享 Perpetua 基线），然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
