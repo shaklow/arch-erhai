@@ -28,7 +28,7 @@ jobs:
           gh api "$repo/zip" > artifact.zip
           echo "$(jq -r '.digest|split(":")[1]' meta.json)  artifact.zip" | sha256sum -c
           git init -q feed
-          git -C feed fetch --depth=1 https://github.com/shaklow/my-arch-repo.git a4d7c59abb25d1f0c98c85f04d7ea552e2f80df5
+          git -C feed fetch --depth=1 https://github.com/shaklow/my-arch-repo.git 40b7d887b21d2407c1c0e4ab5b56f8fe8318d9d0
           git -C feed checkout -q --detach FETCH_HEAD
           python3 -m unittest discover -s feed/tests
           sudo apt-get update
