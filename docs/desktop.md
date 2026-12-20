@@ -37,23 +37,7 @@ The `erhai-overrides 1-7` generator passes Erhai’s `phone.conf` to Phonewave f
 
 ## Rolling updates
 
-Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools, erhai-overrides and erhai-session-switch. The project tracks phonewave-image through phonewave-image-erhai. Denial maintains phonewave-system, the session, Bluetooth, audio routing, scheduling and applications. Install the [kernel selector packages](unixnu.md#更新内核与回退) after provisioning so `sudo pacman -Syu` can pull new release-specific kernels. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The public firmware package loads DSP files from the local modem partition. There is no per-package phone mirror.
-
-## Session switching
-
-`erhai-session-switch` provides `erhai-session` to switch between the Denial and Umbriel sessions on tty1 without manually stopping and starting their services:
-
-```sh
-erhai-session status
-sudo erhai-session umbriel      # switch and make Umbriel the boot default
-sudo erhai-session denial       # switch and make Denial the boot default
-sudo erhai-session toggle
-sudo erhai-session -t umbriel   # temporary switch; boot default unchanged
-sudo erhai-session -t denial
-sudo erhai-session -t toggle
-```
-
-A temporary switch uses the `-temp` helper instance and does not change `denial.service` or `umbriel-session.service` enablement. A persistent switch enables the selected session and disables the other. When the requested session is already active, the command reports that state and exits without stopping, restarting or killing services; persistent mode only updates the boot default. The helper runs as a detached systemd unit so stopping the current graphical session does not terminate an in-progress switch. Install the [signed package](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) with `sudo pacman -Syu erhai-session-switch`.
+Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pacman hooks recognize their original Include lines. The project repository supplies the versioned kernel, boot tools and erhai-overrides. The project tracks phonewave-image through phonewave-image-erhai. Denial maintains phonewave-system, the session, Bluetooth, audio routing, scheduling and applications. Install the [kernel selector packages](unixnu.md#更新内核与回退) after provisioning so `sudo pacman -Syu` can pull new release-specific kernels. Review pacnew files and check `erhai-boot status` before restarting after a kernel upgrade. The public firmware package loads DSP files from the local modem partition. There is no per-package phone mirror.
 
 ## Erhai graphics
 

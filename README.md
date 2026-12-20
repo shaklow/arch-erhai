@@ -25,7 +25,7 @@ Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-i
 
 ## CI artifacts
 
-The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides and erhai-session-switch through the existing signed device feed. `erhai-session-switch` provides `erhai-session` for switching between Denial and Umbriel; see [Session switching](docs/desktop.md#session-switching).
+The minimal workflow verifies the signed Arch package replay and publishes erhai-overrides for Phonewave through the existing signed device feed.
 
 The [ARM64 workflow](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml) builds both kernel series and checks the package pairs, menu and uninstall guards. Use the [signed ARM64 packages](https://github.com/shaklow/my-arch-repo/releases/tag/packages-aarch64) and the [migration guide](docs/kernel-series.md). Device testing is pending.
 
