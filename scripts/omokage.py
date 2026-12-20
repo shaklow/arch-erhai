@@ -80,10 +80,28 @@ def compile_theme(path):
 
 def stage(manager, assets):
     picker = manager / "UiPicker.c"
-    code = (Path(__file__).resolve().parents[1] / "firmware/Omokage.h").read_text()
+    firmware = Path(__file__).resolve().parents[1] / "firmware"
+    code = (firmware / "Omokage.h").read_text()
+    masks = (firmware / "omokage/han.bin").read_bytes()
+    if not masks or len(masks) % 1026 or len(masks) > 256 * 1026:
+        raise ValueError("invalid Omokage bitmap atlas")
+    codes = [int.from_bytes(masks[i:i+2], "big") for i in range(0, len(masks), 1026)]
+    if codes != sorted(set(codes)):
+        raise ValueError("expected unique sorted Han characters")
+    han = array("mHan", masks) + (firmware / "OmokageHan.h").read_text()
     ui = picker.read_text()
     for token, replacement in (
         ("PIX (0x0A, 0x0B, 0x0E)", "PIX (20, 20, 20)"),
+        ("STATIC VOID DrawText (", han + "\nSTATIC VOID DrawText ("),
+        ("    INTN                Gx =", """    CONST UINT8 *Mask = mInkActive ? InkHan (*S) : NULL;
+    if (Mask && X + G->Adv <= MaxX) {
+      DrawHan (Gop, Mask, X, Y + (PICKER_FONT_HEIGHT - G->Adv) / 2, G->Adv, Fg, Bg);
+      X += G->Adv;
+      continue;
+    }
+    INTN                Gx ="""),
+        ("if (mLay.slots[i].kind != PICKER_SLOT_OS)",
+         "if (mInkActive || mLay.slots[i].kind != PICKER_SLOT_OS)"),
         ("VOID UniXNUUiPickerInit (", assets + code + "\nVOID UniXNUUiPickerInit ("),
         ("  mActive = FALSE;", "  mInkActive = FALSE;\n  mActive = FALSE;"),
         ("    Ui->VisibleRows = mLay.count;", "    Ui->VisibleRows = mLay.count;\n    InkLayout ();"),

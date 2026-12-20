@@ -1,5 +1,4 @@
 /* Compiled into UiPicker.c only for local Omokage builds. */
-STATIC BOOLEAN mInkActive;
 STATIC UINTN mArtW, mArtH, mArtY;
 
 STATIC VOID InkLayout (VOID)
@@ -76,6 +75,12 @@ STATIC CONST CHAR16 *InkLabel (CONST UNIXNU_CONFIG *Cfg, UINTN Index,
                                CONST CHAR16 *Label, BOOLEAN *Default)
 {
   *Default = FALSE;
+  if (mLang && Label) {
+    if (!StrCmp (Label, L"Back"))
+      return L"\x8FD4\x56DE";
+    if (!StrCmp (Label, L"Arch Advanced"))
+      return L"Arch \x9AD8\x7EA7\x9009\x9879";
+  }
   if (!Index || Index >= Cfg->EntryCount || !Cfg->Entries[0].Id ||
       AsciiStriCmp (Cfg->Entries[0].Id, "back") != 0)
     return Label;
@@ -95,6 +100,14 @@ STATIC CONST CHAR16 *InkLabel (CONST UNIXNU_CONFIG *Cfg, UINTN Index,
   return Short;
 }
 
+// All advances are measured in the brush font's 74-unit row.
+STATIC UINTN InkAdvance (UINT16 Cp)
+{
+  if (Cp >= 32 && Cp <= 126 && mBrush[Cp - 32][4])
+    return (UINTN)mBrush[Cp - 32][4];
+  return InkHan (Cp) ? 44 : FindGlyph (Cp)->Adv;
+}
+
 STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slot *S,
                       CONST CHAR16 *Text, BOOLEAN Selected, BOOLEAN Default)
 {
@@ -112,15 +125,9 @@ STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slo
   // The brush font lacks an asterisk. Render it separately from the label.
   if (Default)
     DrawText (Gop, X - 42, S->y + (S->h - PICKER_FONT_HEIGHT) / 2, X, L"*", Fg, Bg);
-  // Use the bilingual font for CJK and other unsupported glyphs.
   UINTN Width = 0;
-  for (CONST CHAR16 *P = Text; *P; ++P) {
-    if (*P < 32 || *P > 126 || !mBrush[*P - 32][4]) {
-      Width = 0;
-      break;
-    }
-    Width += (UINTN)mBrush[*P - 32][4];
-  }
+  for (CONST CHAR16 *P = Text; *P; ++P)
+    Width += InkAdvance (*P);
   if (!Width || Width * S->h / 74 > S->w - X - 48) {
     UINTN Len = 0;
     for (CONST CHAR16 *P = Text; *P; ++P)
@@ -132,6 +139,20 @@ STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slo
   }
   INTN Pen = 0;
   for (; *Text; ++Text) {
+    if (*Text < 32 || *Text > 126 || !mBrush[*Text - 32][4]) {
+      UINTN Pos = X + (UINTN)Pen * S->h / 74;
+      UINTN Advance = InkAdvance (*Text);
+      CONST UINT8 *Mask = InkHan (*Text);
+      if (Mask) {
+        UINTN Size = Advance * S->h / 74;
+        DrawHan (Gop, Mask, Pos, S->y + (S->h - Size) / 2, Size, Fg, Bg);
+      } else {
+        CHAR16 Single[2] = { *Text, 0 };
+        DrawText (Gop, Pos, S->y + (S->h - PICKER_FONT_HEIGHT) / 2, S->w - 24, Single, Fg, Bg);
+      }
+      Pen += (INTN)Advance;
+      continue;
+    }
     CONST INTN *G = mBrush[*Text - 32];
     INTN Left = (INTN)X + (Pen + G[2]) * (INTN)S->h / 74;
     INTN Top = (45 - G[1] - G[3]) * (INTN)S->h / 74;

@@ -4,7 +4,7 @@
 
 Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.13.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
-Source builds include the [Omokage picker](firmware/omokage/README.md) with the artwork by Rella, brush selection and touch support. Install Pillow on the build host. Use `ERHAI_PICKER=stock` to keep the original cards.
+Source builds include the [Omokage picker](firmware/omokage/README.md) with the artwork by Rella, brush selection, [Chinese lettering](firmware/omokage/chinese.png) and touch support. Install Pillow on the build host. Use `ERHAI_PICKER=stock` to keep the original cards.
 
 ## Installation and status
 

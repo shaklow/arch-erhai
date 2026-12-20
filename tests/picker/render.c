@@ -41,6 +41,22 @@ int main(int argc, char **argv)
       assert(screen[s.y+s.h/2][s.w/10] == 20);
     }
     UniXNUUiPickerToggleLang(&ui,&cfg,1);
+    BOOLEAN def;
+    assert(!StrCmp(InkLabel(&cfg,2,entries[2].Title,&def),L"Arch \x9AD8\x7EA7\x9009\x9879"));
+    assert(InkHan(0x4E2D) && InkHan(0x6587) && !InkHan('A') && !InkHan(0x9fff));
+    for (UINTN n=0;n<PICKER_GLYPH_COUNT;n++) {
+      UINT16 cp=gPickerGlyphs[n].Cp;
+      if (cp>=0x3400 && cp<=0x9fff) assert(InkHan(cp));
+    }
+    UniXNUUiPickerDrawStatus(&ui,0,L"3 \x79D2\x540E\x542F\x52A8 Arch Linux");
+    UniXNUUiPickerDrawStatus(&ui,1,gPickerStr[1][PICKER_STR_HINT_TIMER]);
+    if (argc>3 && k==2) {
+      FILE *zh=fopen(argv[3],"wb");
+      assert(zh);
+      fprintf(zh,"P5\n3392 2400\n255\n");
+      assert(fwrite(screen,1,sizeof(screen),zh)==sizeof(screen));
+      fclose(zh);
+    }
     UniXNUUiPickerToggleLang(&ui,&cfg,1);
     UniXNUUiPickerDrawEntry(&ui,&cfg,1,TRUE);
     UniXNUUiPickerDrawStatus(&ui,0,L"Booting Arch Linux in 3 s");
@@ -82,6 +98,10 @@ int main(int argc, char **argv)
     assert(fwrite(screen,1,sizeof(screen),f)==sizeof(screen));
     fclose(f);
   }
+  UniXNUUiPickerToggleLang(&ui,&cfg,0);
+  assert(!StrCmp(InkLabel(&cfg,0,advanced[0].Title,&marker),L"\x8FD4\x56DE") && !marker);
+  assert(InkHan(0x8FD4) && InkHan(0x56DE));
+  UniXNUUiPickerToggleLang(&ui,&cfg,0);
   advanced[1].ArgsFile=L"\\boot\\erhai\\linux-erhai-testing\\cmdline";
   assert(!StrCmp(InkLabel(&cfg,1,L"* Testing old",&marker),L"Arch Linux Testing") && marker);
   ui.Portrait=TRUE;
