@@ -62,7 +62,7 @@ def font(data):
             raise ValueError("unsupported brush glyph")
         glyphs[code] = (w, h, x, y, advance, len(bits))
         bits.extend(data[pos+10:end])
-    if not all(c in glyphs for c in b" ArchLinuxmacOSAndroid"):
+    if not all(c in glyphs for c in b" ArchLinuxmacOSAndroidLTSBackTesting"):
         raise ValueError("incomplete brush font")
     rows = ["{" + ",".join(map(str, glyphs.get(c, (0,)*6))) + "}" for c in range(32,127)]
     return array("mInk", bits) + "STATIC CONST INTN mBrush[95][6] = {\n" + ",\n".join(rows) + "\n};\n"
@@ -88,7 +88,9 @@ def stage(manager, assets):
         ("  mActive = FALSE;", "  mInkActive = FALSE;\n  mActive = FALSE;"),
         ("    Ui->VisibleRows = mLay.count;", "    Ui->VisibleRows = mLay.count;\n    InkLayout ();"),
         ("  EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Fill = mPal[Selected", """  if (mInkActive) {
-    InkEntry (Ui->Gop, S, Lbl, Selected);
+    BOOLEAN IsDefault;
+    Lbl = InkLabel (Config, Index, Lbl, &IsDefault);
+    InkEntry (Ui->Gop, S, Lbl, Selected, IsDefault);
     return;
   }
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL  Fill = mPal[Selected"""),

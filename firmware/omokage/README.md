@@ -2,7 +2,7 @@
 
 ![Omokage on a simulated 3392 × 2400 display](preview.png)
 
-The preview uses the actual staged picker with a host framebuffer and a sample countdown. The [advanced menu](advanced.png) shows both kernel series. On the tablet, installed systems, default, countdown, language and notices come from UniXNU.
+The preview uses the actual staged picker with a host framebuffer and a sample countdown. The [advanced menu](advanced.png) uses the same brush labels as the main picker. The asterisk marks the default kernel. The status band shows the selected kernel’s full release. On the tablet, installed systems, default, countdown, language and notices come from UniXNU.
 
 ## Build
 

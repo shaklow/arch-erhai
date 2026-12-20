@@ -11,7 +11,7 @@
 
 ## 菜单和默认项
 
-平板开机时按住音量键打开菜单。选择 **Arch Linux** 启动默认内核。安装多个系列后，选择 **Arch Advanced** 查看各内核，星号标明默认项。选中卡片时状态栏显示完整版本。选择另一个系列只影响这次启动。选择 **Back** 或等待超时可返回主菜单。Android 与 macOS 仍由原来的选择器管理。
+平板开机时按住音量键打开菜单。选择 **Arch Linux** 启动默认内核。安装多个系列后，选择 **Arch Advanced** 查看各内核，星号标明默认项。Omokage 菜单用手写体显示 `Arch Linux` 和 `Arch Linux LTS`，底部状态栏随选中项显示完整内核版本。选择另一个系列只影响这次启动。选择 **Back** 或等待超时可返回主菜单。Android 与 macOS 仍由原来的选择器管理。
 
 `boot-switch default linux` 设置默认操作系统。`erhai-boot set-default` 只更改 Arch 内部的默认内核。例子假定两个系列都已经安装。
 

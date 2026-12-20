@@ -30,7 +30,7 @@ struct Gop {
 enum { EfiBltBufferToVideo, EfiBltVideoFill, UniXNUUiGraphics, UniXNUThemePicker,
        UniXNUEntryAction, UniXNUActionReset, UniXNUActionShutdown, UniXNUActionFastboot,
        UniXNUActionTools, UniXNUActionExit };
-typedef struct {const char *Id; const CHAR16 *Title; int Type, Action;} UNIXNU_ENTRY;
+typedef struct {const char *Id; const CHAR16 *Title; int Type, Action; const CHAR16 *ArgsFile;} UNIXNU_ENTRY;
 typedef struct {
   UNIXNU_ENTRY *Entries;
   UINTN EntryCount, Lang, FallbackTimeout;

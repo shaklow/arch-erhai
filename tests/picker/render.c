@@ -55,19 +55,25 @@ int main(int argc, char **argv)
   }
   UNIXNU_ENTRY advanced[] = {
     {"back", L"Back", UniXNUEntryAction, 0},
-    {"linux", L"* Arch 7.3.7-perpetua-erhai-7", 0, 0},
-    {"linux", L"LTS 7.3.7-perpetua-erhai-lts-1", 0, 0}
+    {"linux", L"* Arch 7.3.7-perpetua-erhai-7", 0, 0, L"\\boot\\erhai\\linux-erhai\\cmdline"},
+    {"linux", L"LTS 7.3.7-perpetua-erhai-lts-1", 0, 0, L"\\boot\\erhai\\linux-erhai-lts\\cmdline"}
   };
   cfg.Entries=advanced;
   cfg.EntryCount=ARRAY_SIZE(advanced);
   UniXNUUiPickerInit(&cfg,&ui);
   assert(mInkActive && ui.VisibleRows == 4);
+  BOOLEAN marker;
+  assert(!StrCmp(InkLabel(&cfg,0,advanced[0].Title,&marker),L"Back") && !marker);
+  assert(!StrCmp(InkLabel(&cfg,1,advanced[1].Title,&marker),L"Arch Linux") && marker);
+  assert(!StrCmp(InkLabel(&cfg,2,advanced[2].Title,&marker),L"Arch Linux LTS") && !marker);
+  assert(!StrCmp(InkLabel(&cfg,3,L"EN",&marker),L"EN") && !marker);
   UniXNUUiPickerDrawFrame(&ui,&cfg);
   for (UINTN i=0; i<mLay.count; i++) {
     struct picker_slot s=mLay.slots[i];
     assert(UniXNUUiPickerHitTest(s.w/2,s.y+s.h/2)==(INTN)i);
     UniXNUUiPickerDrawEntry(&ui,&cfg,i,i==2);
   }
+  assert(!StrCmp(advanced[2].Title,L"LTS 7.3.7-perpetua-erhai-lts-1"));
   UniXNUUiPickerDrawStatus(&ui,2,advanced[2].Title);
   if (argc>2) {
     FILE *f=fopen(argv[2],"wb");
@@ -76,6 +82,8 @@ int main(int argc, char **argv)
     assert(fwrite(screen,1,sizeof(screen),f)==sizeof(screen));
     fclose(f);
   }
+  advanced[1].ArgsFile=L"\\boot\\erhai\\linux-erhai-testing\\cmdline";
+  assert(!StrCmp(InkLabel(&cfg,1,L"* Testing old",&marker),L"Arch Linux Testing") && marker);
   ui.Portrait=TRUE;
   UniXNUUiPickerInit(&cfg,&ui);
   assert(!mInkActive && !UniXNUUiPickerIsActive(&ui));

@@ -70,8 +70,33 @@ STATIC VOID InkImage (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST UINT8 *Data, UINT
   }
 }
 
+// Keep the full title for MenuRunInternal's status band and the stock picker.
+// ArchDiscover assigns a canonical argument path even if only two series exist.
+STATIC CONST CHAR16 *InkLabel (CONST UNIXNU_CONFIG *Cfg, UINTN Index,
+                               CONST CHAR16 *Label, BOOLEAN *Default)
+{
+  *Default = FALSE;
+  if (!Index || Index >= Cfg->EntryCount || !Cfg->Entries[0].Id ||
+      AsciiStriCmp (Cfg->Entries[0].Id, "back") != 0)
+    return Label;
+  CONST CHAR16 *Args = Cfg->Entries[Index].ArgsFile;
+  if (!Args)
+    return Label;
+  CONST CHAR16 *Short;
+  if (!StrCmp (Args, L"\\boot\\erhai\\linux-erhai\\cmdline"))
+    Short = L"Arch Linux";
+  else if (!StrCmp (Args, L"\\boot\\erhai\\linux-erhai-lts\\cmdline"))
+    Short = L"Arch Linux LTS";
+  else if (!StrCmp (Args, L"\\boot\\erhai\\linux-erhai-testing\\cmdline"))
+    Short = L"Arch Linux Testing";
+  else
+    return Label;
+  *Default = Label && Label[0] == L'*';
+  return Short;
+}
+
 STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slot *S,
-                      CONST CHAR16 *Text, BOOLEAN Selected)
+                      CONST CHAR16 *Text, BOOLEAN Selected, BOOLEAN Default)
 {
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL Paper = PIX (20, 20, 20);
   EFI_GRAPHICS_OUTPUT_BLT_PIXEL Light = PIX (201, 201, 201);
@@ -84,7 +109,10 @@ STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slo
     FillRect (Gop, 0, S->y, S->w, S->h, Paper);
   if (!Text)
     return;
-  // Retain the stock CJK font and full ABI labels in the advanced menu.
+  // The brush font lacks an asterisk. Render it separately from the label.
+  if (Default)
+    DrawText (Gop, X - 42, S->y + (S->h - PICKER_FONT_HEIGHT) / 2, X, L"*", Fg, Bg);
+  // Use the bilingual font for CJK and other unsupported glyphs.
   UINTN Width = 0;
   for (CONST CHAR16 *P = Text; *P; ++P) {
     if (*P < 32 || *P > 126 || !mBrush[*P - 32][4]) {
