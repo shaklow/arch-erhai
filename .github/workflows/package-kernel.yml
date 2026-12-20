@@ -39,7 +39,7 @@ jobs:
           run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN")
           path=$(jq -r .path <<< "$run_json")
           test "$path" = .github/workflows/build-kernel.yml
-          series=(linux-erhai linux-erhai-testing)
+          series=(linux-erhai linux-erhai-lts)
           test "$(jq -r .head_repository.full_name <<< "$run_json")" = "$GITHUB_REPOSITORY"
           if [[ "$KERNEL_RUN" != "$GITHUB_RUN_ID" ]]; then
             test "$(jq -r .conclusion <<< "$run_json")" = success
@@ -48,7 +48,7 @@ jobs:
           for name in "${series[@]}"; do
             artifact="$name-arm64"
             dest=build/kernel-input
-            if [[ $name == linux-erhai-testing ]]; then dest=build/testing-input; fi
+            if [[ $name == linux-erhai-lts ]]; then dest=build/lts-input; fi
             gh run download "$KERNEL_RUN" --repo "$GITHUB_REPOSITORY" -n "$artifact" -D "$dest"
             revision=$(<"$dest/BUILD_REVISION")
             [[ $revision =~ ^[0-9a-f]{40}$ ]]
@@ -137,37 +137,39 @@ jobs:
               exit 1
             fi
             grep -F "cannot remove the last kernel" "$work/build/retain.log"
-            if [[ -d $work/build/testing-input ]]; then
-              chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/testing-packages
+            if [[ -d $work/build/lts-input ]]; then
+              chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/lts-packages
               chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
-                ERHAI_SERIES=linux-erhai-testing ERHAI_KERNEL_DIST=/work/build/testing-input \
-                /usr/bin/bash /work/scripts/build-packages.sh /work/dist/testing-packages linux-erhai
-              testing=()
-              for archive in "$work"/dist/testing-packages/*.pkg.tar.*; do
-                testing+=("/work/dist/testing-packages/${archive##*/}")
+                ERHAI_SERIES=linux-erhai-lts ERHAI_KERNEL_DIST=/work/build/lts-input \
+                /usr/bin/bash /work/scripts/build-packages.sh /work/dist/lts-packages linux-erhai
+              lts=()
+              for archive in "$work"/dist/lts-packages/*.pkg.tar.*; do
+                lts+=("/work/dist/lts-packages/${archive##*/}")
               done
-              test "${#testing[@]}" -eq 2
-              chroot "$root" /usr/bin/pacman -U --noconfirm "${testing[@]}"
-              testrel=$(cat "$root/usr/lib/erhai/series/linux-erhai-testing")
-              test "$testrel" != "$release"
-              test -s "$root/usr/lib/modules/$testrel/build/Module.symvers"
+              test "${#lts[@]}" -eq 2
+              chroot "$root" /usr/bin/pacman -U --noconfirm "${lts[@]}"
+              ltsrel=$(cat "$root/usr/lib/erhai/series/linux-erhai-lts")
+              test "$ltsrel" != "$release"
+              grep -qx CONFIG_CHARGER_SC8547A=m "$root/usr/lib/erhai/kernels/$release/config"
+              grep -Eq '^CONFIG_CHARGER_SC8547=[my]$' "$root/usr/lib/erhai/kernels/$ltsrel/config"
+              test -s "$root/usr/lib/modules/$ltsrel/build/Module.symvers"
               chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
-                "/usr/lib/erhai/kernels/$testrel" "$fixture/$testrel.initramfs"
+                "/usr/lib/erhai/kernels/$ltsrel" "$fixture/$ltsrel.initramfs"
               tool=(chroot "$root" /usr/bin/erhai-boot --root "$fixture")
-              "${tool[@]}" publish-split "$testrel" "$fixture/$testrel.initramfs"
+              "${tool[@]}" publish-split "$ltsrel" "$fixture/$ltsrel.initramfs"
               "${tool[@]}" verify
               test "$(cat "$root/boot/erhai/current/kernelrelease")" = "$release"
-              "${tool[@]}" set-default linux-erhai-testing
-              test "$(cat "$root/boot/erhai/current/kernelrelease")" = "$testrel"
-              if chroot "$root" /usr/bin/pacman -Rdd --noconfirm linux-erhai-testing > "$work/build/guard.log" 2>&1; then exit 1; fi
+              "${tool[@]}" set-default linux-erhai-lts
+              test "$(cat "$root/boot/erhai/current/kernelrelease")" = "$ltsrel"
+              if chroot "$root" /usr/bin/pacman -Rdd --noconfirm linux-erhai-lts > "$work/build/guard.log" 2>&1; then exit 1; fi
               grep -F "select a different default" "$work/build/guard.log"
               "${tool[@]}" set-default linux-erhai
-              chroot "$root" /usr/bin/pacman -R --noconfirm linux-erhai-testing-headers linux-erhai-testing
+              chroot "$root" /usr/bin/pacman -R --noconfirm linux-erhai-lts-headers linux-erhai-lts
               "${tool[@]}" publish-split "$release" "$fixture/$release.initramfs"
               "${tool[@]}" verify
-              test ! -e "$root/boot/erhai/linux-erhai-testing"
-              test ! -e "$root/usr/lib/erhai/kernels/$testrel"
-              test ! -e "$root/usr/lib/modules/$testrel/kernel"
+              test ! -e "$root/boot/erhai/linux-erhai-lts"
+              test ! -e "$root/usr/lib/erhai/kernels/$ltsrel"
+              test ! -e "$root/usr/lib/modules/$ltsrel/kernel"
             fi
             umount "$root/boot"
 
@@ -230,7 +232,7 @@ jobs:
           shopt -s nullglob
           packages=(dist/kernel-packages/*.pkg.tar.*)
           test "${#packages[@]}" -eq 2
-          packages+=(dist/testing-packages/*.pkg.tar.*)
+          packages+=(dist/lts-packages/*.pkg.tar.*)
           test "${#packages[@]}" -eq 4
           for package in "${packages[@]}"; do
             tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'

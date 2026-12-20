@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+case ${ERHAI_SERIES:-linux-erhai} in
+    linux-erhai) exec bash "$(dirname "$0")/../charging/build.sh" "$@" ;;
+    linux-erhai-lts) ;;
+    *) echo 'Unsupported kernel series' >&2; exit 2 ;;
+esac
 check_only=false
 if [[ ${1-} == --check-only ]]; then
     check_only=true
@@ -45,8 +50,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-release=$(sed -n 's/^_release=//p' "$project/packages/linux-erhai/PKGBUILD")
-[[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-[0-9]+$ ]]
+release=$(ERHAI_SERIES=linux-erhai-lts bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
+[[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-lts-[0-9]+$ ]]
 args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${release#*-}")
 source "$project/kernel/configure.sh"
 [[ $(make -s "${args[@]}" kernelrelease) == "$release" ]] || {

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Build isolated artifacts. Never feed the standard kernel publication workflow.
+# Default linux-erhai: Ubuntu charging protocols with Denial PLC.
 set -euo pipefail
+check_only=false
+if [[ ${1-} == --check-only ]]; then check_only=true; shift; fi
 [[ $# == 2 ]] || { echo "Usage: bash charging/build.sh LINUX_CHECKOUT EMPTY_OUTPUT" >&2; exit 2; }
 project=$(cd "$(dirname "$0")/.." && pwd)
 source=$(realpath "$1")
@@ -19,8 +21,8 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-expected=$(ERHAI_SERIES=linux-erhai-testing bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
-[[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-testing-[0-9]+$ ]]
+expected=$(ERHAI_SERIES=linux-erhai bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
+[[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-[0-9]+$ ]]
 args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${expected#*-}")
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \
@@ -31,6 +33,12 @@ for opt in CHARGER_SC8547A OPLUS_UFCS_CLASS CHARGER_ERHAI_PPS BATTERY_QCOM_BATTM
 done
 if grep -Eq '^CONFIG_CHARGER_SC8547(_SVOOC)?=' "$out/.config"; then exit 1; fi
 dtb=qcom/sm8750-oneplus-erhai.dtb
+if $check_only; then
+    make "${args[@]}" "$dtb"
+    bash "$project/kernel/check-dtb.sh" "$out/arch/arm64/boot/dts/$dtb"
+    [[ $(make -s "${args[@]}" kernelrelease) == "$expected" ]]
+    exit 0
+fi
 make "${args[@]}" -j"${JOBS:-$(nproc)}" Image "$dtb" modules
 bash "$project/kernel/check-ath12k.sh" "$out"
 board=$out/arch/arm64/boot/dts/$dtb

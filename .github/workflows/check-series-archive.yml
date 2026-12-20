@@ -41,7 +41,7 @@ jobs:
               files = {Path(p).name:p for p in z.namelist() if not p.endswith("/")}
               assert len(files) == 6
               artifact = dict(unixnu=True, packages=list(files))
-              for channel, expected in (("main", 4), ("testing", 2)):
+              for channel, expected in (("main", 6), ("testing", 0)):
                   pkgs = router("kernel", artifact, channel)
                   assert len(pkgs) == expected
                   for name, (filename, version, arch) in pkgs.items():

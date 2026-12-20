@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        series: [linux-erhai, linux-erhai-testing]
+        series: [linux-erhai, linux-erhai-lts]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:
@@ -55,11 +55,7 @@ jobs:
         run: |
           python3 tests/audio/verify-impedance.py linux
           mkdir -p build
-          if [[ "${{ matrix.series }}" == linux-erhai-testing ]]; then
-            bash charging/build.sh linux build/kernel
-          else
-            scripts/build-kernel.sh linux build/kernel
-          fi
+          ERHAI_SERIES="${{ matrix.series }}" scripts/build-kernel.sh linux build/kernel
           readelf --wide --section-headers build/kernel/vmlinux | grep -F ' .BTF '
           git rev-parse HEAD > build/kernel/BUILD_REVISION
       - name: Build an external module with the packaged headers
