@@ -31,6 +31,8 @@ export ARCH_ERHAI="$PWD"
 
 ![UniXNU Omokage 菜单模拟预览](https://raw.githubusercontent.com/shaklow/arch-erhai/arch-erhai-unixnu/firmware/omokage/preview.png)
 
+[中文菜单预览](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/firmware/omokage/chinese.png)中，英文菜单沿用 Dersu Uzala 笔刷体，汉字使用 Aa 玫瑰庄园体，内核版本号保留常规字体。中文字体仅供非商业使用，仓库只收录菜单所需的 80 个汉字位图。
+
 主题来自 [CECHAMO81](https://github.com/CECHAMO81/Omokage_Grub_Theme)，插画作者为 [Rella](https://www.pixiv.net/en/users/163536)。初音未来 © Crypton Future Media, INC.，美术素材遵循原作署名和非商业使用条件。
 
 ## 更新与恢复
