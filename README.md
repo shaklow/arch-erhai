@@ -27,7 +27,7 @@ export ARCH_ERHAI="$PWD"
 
 ## 更新与恢复
 
-**Arch** 默认使用 `linux-erhai`。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)可选装 `linux-erhai-testing`，然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
+**Arch** 默认使用 `linux-erhai`，集成 Ubuntu 快充和 Denial PLC，适用于 C.34 QBG。升级前请核对[电量计类型](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/erhai-variants.md)。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)从同一正式源可选装 `linux-erhai-lts`（Denial 充电，项目备用系列，与主力版共享 Perpetua 基线），然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
 **macOS** 当前适配 v0.13.0（macOS 27.3 正式版）。从 v0.12.x 或更早版本升级必须重装 macOS，**会清空 macOS 文件和设置**。单根分区用户请先备份，使用带补丁的完整包，按[保留 Arch 和 Android 的迁移指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)核对布局并预览。仅更新 Arch 无需重装 macOS。
 
