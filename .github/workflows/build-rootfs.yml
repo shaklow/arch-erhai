@@ -5,6 +5,7 @@ on:
     branches: [arch-erhai-unixnu]
     paths:
       - packages/erhai-overrides/**
+      - packages/erhai-session-switch/**
       - .github/workflows/build-rootfs.yml
       - scripts/build-rootfs.sh
   workflow_dispatch:
@@ -56,13 +57,21 @@ jobs:
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/device-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- \
               /usr/bin/bash /work/scripts/build-packages.sh /work/dist/device-packages \
-                erhai-overrides
+                erhai-overrides erhai-session-switch
             pkg=("$root"/work/dist/device-packages/erhai-overrides-*.pkg.tar.*)
             test "${#pkg[@]}" -eq 1
             test "$(chroot "$root" pacman -Qqp "${pkg[0]#"$root"}")" = erhai-overrides
             tar -tf "${pkg[0]}" > "$work/dist/overrides.files"
             grep -Fxq usr/lib/firmware/qcom/sm8750/OnePlus-Pad-2-Pro-tplg.bin "$work/dist/overrides.files"
             grep -Fxq usr/share/erhai/steinerd/top "$work/dist/overrides.files"
+            switch_pkg=("$root"/work/dist/device-packages/erhai-session-switch-*.pkg.tar.*)
+            test "${#switch_pkg[@]}" -eq 1
+            test "$(chroot "$root" pacman -Qqp "${switch_pkg[0]#"$root"}")" = erhai-session-switch
+            tar -tf "${switch_pkg[0]}" > "$work/dist/session-switch.files"
+            grep -Fxq usr/bin/erhai-session "$work/dist/session-switch.files"
+            grep -Fxq usr/lib/erhai-session/apply-switch "$work/dist/session-switch.files"
+            grep -Fxq usr/lib/systemd/system/umbriel-session.service "$work/dist/session-switch.files"
+            grep -Fxq usr/lib/systemd/system/erhai-session-switch@.service "$work/dist/session-switch.files"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist
           scripts/verify-rootfs.py dist/arch-erhai-minimal-aarch64.tar.zst

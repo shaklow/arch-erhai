@@ -13,6 +13,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and s
 - The initial scope is source auditing and computer-based validation. Track the evidence in [the kernel comparison](docs/kernel-comparison.md), [the migration inventory](docs/package-migration.md) and [the hardware matrix](docs/hardware-matrix.md).
 - Review [Erhai variants](docs/erhai-variants.md) before changing charging, firmware or memory assumptions. Run `bash scripts/audit-erhai-variants.sh` when refreshing OEM pins.
 - The active desktop uses scripts/build-phonewave.sh, profiles/phonewave and packages/erhai-overrides. Use phonewave-image-erhai from my-arch-repo and ALARM Mesa, Freedreno and implicit layers. Keep Phonewave repo includes, service masks and official first-user setup. The SDDM profile is historical. Never publish private firmware, ROM data or calibration.
+- `erhai-session-switch` provides `erhai-session` for switching between Denial and Umbriel on tty1. Preserve the mutual unit conflicts, persistent boot-default updates without `-t`, temporary `-t` switching that leaves the boot default unchanged, and the no-op path that must not stop or restart services when the target session is already active. Run `python3 -m unittest tests.test_session_switch` when editing its recipe or scripts.
 - Keep [s2idle](docs/desktop.md#erhai-suspend) opt-in until OPD2413 wake and lock-screen tests pass. Preserve upstream power-key handling and test manual, lid and rollback profiles.
 - Keep the [charging policy](docs/desktop.md#charging-on-opd2413) opt-in. Test charge_types and charge_behaviour against the pinned Perpetua ABI. Verify the signed battery current on hardware.
 - Use [Ubuntu fast charging with Denial PLC](docs/charging.md) for linux-erhai on C.34 QBG, and Denial charging for linux-erhai-lts. LTS is a project fallback on the shared Perpetua base. Review both pinned trees, the blob manifest and the control ABI together. Never combine the two SC8547 drivers. Keep the testing floor override restricted to supervised buck charging during a user hold.
@@ -25,7 +26,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and s
 ## Build and test
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
-- The minimal workflow builds the signed base twice and publishes erhai-overrides. Keep the upstream pin and archive digest together in its recipe, advance pkgrel for content changes.
+- The minimal workflow builds the signed base twice and publishes erhai-overrides and erhai-session-switch. Keep the upstream pin and archive digest together in its recipe, advance pkgrel for content changes.
 - Follow [desktop checks](docs/desktop.md). Test --profile phonewave and inspect the resolved package manifest. Verify both upstream hooks preserve repository order and Android slot management stays disabled.
 - See [Perpetua checks](docs/perpetua.md) for the pinned source, patches and check-only command. Historical Ubuntu and Omarchy audits are archived.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
