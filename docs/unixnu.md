@@ -102,7 +102,7 @@ PY
 
 ## 准备 Arch 根文件系统
 
-在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。从 myarchrepo 下载并验证 [erhai-firmware](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
+在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。以下默认快充方案仅用于 [C.34 QBG](charging.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。从 myarchrepo 下载并验证 [erhai-firmware](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
 
 以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和签名的 `erhai-firmware` 包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
@@ -135,6 +135,7 @@ release=$(sed -n 's/^_release=//p' "$ARCH_ERHAI/packages/linux-erhai/PKGBUILD")
 sudo test -s "$ROOT/usr/lib/erhai/kernels/$release/kernelrelease" || exit 1
 boot_tool="$ARCH_ERHAI/packages/erhai-boot/erhai-boot"
 sudo test "$(sudo cat "$ROOT/usr/lib/erhai/series/linux-erhai")" = "$release" || exit 1
+sudo test ! -e "$ROOT/usr/lib/erhai/series/linux-erhai-lts" || exit 1
 sudo test ! -e "$ROOT/usr/lib/erhai/series/linux-erhai-testing" || exit 1
 sudo "$boot_tool" --root "$ROOT" configure-unixnu "$PARTUUID"
 sudo arch-chroot "$ROOT" env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
@@ -179,7 +180,7 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 ## 更新内核与回退
 
-请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。主源安装默认内核，备用测试内核需另行启用测试源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
+请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。默认快充内核和备用 `linux-erhai-lts` 都在主源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
 `linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。默认启动 Arch 可在 Arch 中执行 `sudo boot-switch default linux`。从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 

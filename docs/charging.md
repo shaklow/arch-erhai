@@ -1,8 +1,8 @@
-# OPD2413 charging candidate
+# OPD2413 charging
 
-The [testing series](kernel-series.md) uses the plc6 charging policy in a separately packaged kernel. The earlier standalone plc6 artifact is listed below for reference.
+The default [linux-erhai](kernel-series.md) uses the former testing series' Ubuntu fast charging with Denial PLC. The device owner tested this configuration. The fallback linux-erhai-lts retains Denial's original charging drivers. Keep each kernel paired with its own DTB and modules.
 
-This is a separate kernel build for the C.34 QBG board. The normal UniXNU kernel and its package workflow still use the original Denial charging drivers. Never mix the candidate DTB or modules with that kernel. Do not use the candidate on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) first.
+Use the default only on the C.34 QBG board. Do not use this charging stack on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) before upgrading.
 
 The [plc6 build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) rebases plc5 onto Perpetua f5ece4d2. It retains the [plc4 charging code](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) and includes [Iris decode-order support](video.md). Its new release suffix keeps the modules separate. The [native UFCS experiment](https://github.com/shaklow/arch-erhai/tree/charging-test-ufcs3-1e71910/charging) remains available for comparison. Its `sc8547_svooc.ufcs_buck` option does not apply to plc6.
 
@@ -26,7 +26,7 @@ python3 -m unittest discover -s tests
 bash charging/build.sh /path/to/linux-perpetua /path/to/output
 ```
 
-The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-testing-3`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
+The [isolated workflow](../.github/workflows/charging-candidate.yml) can run from a `charging-test-*` tag on the integration commit. The resulting `charging-candidate.tar.zst` contains Image, DTB, config and matching modules for `7.3.7-perpetua-erhai-7`. It requires a matching initramfs. It does not publish packages, modify an ESP or install a boot entry.
 
 The [native plc2 build](https://github.com/shaklow/arch-erhai/actions/runs/49089204079) passed on 2026-12-13 after importing the IIO_CONSUMER namespace for SC8547A. The test archive is separate from the signed Perpetua packages. Runtime charging behaviour still requires supervised device tests.
 
@@ -55,7 +55,7 @@ Use `erhai-overrides 1-3` or later. The command `erhai-charge` reports the reque
 
 ## Optional graded cooling test
 
-Keep the default pause policy until supervised tests are possible. The isolated candidate accepts the load-time option `qcom_battmgr.graded_cooling=1`. Check `graded=1` in `charge_contract` to confirm the module received it. Remove the option and reboot to restore defaults.
+Keep the default pause policy until supervised tests are possible. The default fast-charging kernel accepts the load-time option `qcom_battmgr.graded_cooling=1`. Check `graded=1` in `charge_contract` to confirm the module received it. Remove the option and reboot to restore defaults.
 
 The [cooling patch](../charging/cooling.patch) uses the Erhai board thermistor through the kernel cooling device. Trips at 42, 44, 46, 48, 50 and 52 °C map to states 1–6 with battery current ceilings of 3.9, 3.4, 2.9, 2.4, 1.9 and 1.4 A. State 7 (54 °C) stops charging. The thermal governor controls transitions with hysteresis. Cell policy, the saved limit and firmware maximum can lower each ceiling further.
 

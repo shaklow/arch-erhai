@@ -4,9 +4,10 @@
 
 | 系列 | 文件和模块 | 使用场景 |
 | --- | --- | --- |
-| `linux-erhai` | `7.3.7-perpetua-erhai-6` | 默认安装，使用 Denial 充电驱动 |
-| `linux-erhai-testing` | `7.3.7-perpetua-erhai-testing-3` | 可选，使用 Ubuntu 快充和 Denial PLC。先核对 [C.34 QBG 条件](charging.md) |
-| `linux-erhai-lts` | 待选择并验证基线 | 只预留菜单、安装标记和管理支持，尚未提供软件包 |
+| `linux-erhai` | `7.3.7-perpetua-erhai-7` | 默认安装，原测试版的 Ubuntu 快充和 Denial PLC |
+| `linux-erhai-lts` | `7.3.7-perpetua-erhai-lts-1` | 备用，沿用原主力版的 Denial 充电驱动 |
+
+两者都在正式源，独立更新。LTS 是项目备用系列的名称，两者当前均跟踪 Perpetua 7.3.7，未承诺 kernel.org 长期维护周期。默认版仅面向 [C.34 QBG](charging.md)。使用 BQ27Z561 或电量计类型不明时，不要切换到 Ubuntu 充电方案。
 
 ## 菜单和默认项
 
@@ -25,24 +26,18 @@ sudo erhai-boot verify
 
 使用同一次通过检查的 ARM64 构建产物。首次部署遵循[根文件系统说明](unixnu.md#准备-arch-根文件系统)，只安装主力内核、引导工具和`erhai-firmware`。头文件按需安装。保留外部恢复备份，尤其是只有一个内核时。
 
-仅在需要备用测试内核时启用 `[myarchrepo-erhai-testing]`。这个源也包含实验性 Mesa。只使用测试内核时，将下面的条目放在现有源之后，保持原有图形驱动的优先级。已配置此源的用户不要重复添加。沿用主源公钥，保持签名验证。
-
-```ini
-[myarchrepo-erhai-testing]
-SigLevel = Required TrustedOnly
-Server = https://repo.erenche.one/testing/$arch
-Server = https://github.com/shaklow/my-arch-repo/releases/download/packages-erhai-testing-$arch
-```
+两个系列都由 `[myarchrepo]` 提供，无需启用测试源。原 `linux-erhai` 从 `1:7.3.7-7` 起随常规更新切换到 Ubuntu 快充。希望继续使用 Denial 充电时，请安装 LTS 并将默认项设为 `linux-erhai-lts`。先检查[设备电量计](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/erhai-variants.md)并保留外部恢复备份。
 
 ```bash
-sudo pacman -Syu --needed linux-erhai-testing
+sudo pacman -Syu --needed linux-erhai linux-erhai-lts
 sudo erhai-boot list
+sudo erhai-boot set-default linux-erhai
 sudo erhai-boot verify
 ```
 
-编译外部模块时一并安装 `linux-erhai-testing-headers`。测试内核使用实验充电驱动，尚未实机验证。安装后保留测试源以便更新。
+只用主力版可省略 `linux-erhai-lts`。编译外部模块时按需安装 `linux-erhai-headers` 和 `linux-erhai-lts-headers`。日后用 `sudo pacman -Syu` 更新。
 
-常规更新使用 `sudo pacman -Syu`。同名包替换旧文件，pacman 钩子会重新生成每个系列的 initramfs 并更新列表。手动修改启动参数或 initramfs 配置后运行 `sudo erhai-boot refresh`。不要在新内核启动前卸载仍在运行或设为默认的系列。先切换默认项、启动目标系列并核对 `uname -r`。卸载测试版时，如果还安装了对应头文件，需一并删除。
+旧 `linux-erhai-testing` 不会自动改名。以上检查通过后重启，核对 `uname -r` 与 `sudo erhai-boot status`，确认正在运行新系列且默认项已切换，再卸载旧包。如果装了测试版头文件，请在同一条命令里加上 `linux-erhai-testing-headers`。仅为旧内核启用的测试源可停用，使用测试版 Mesa 的用户保留该源。
 
 ```bash
 sudo pacman -R linux-erhai-testing

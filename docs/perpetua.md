@@ -1,6 +1,6 @@
 # Denial Mobile kernel for UniXNU
 
-The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). Release 6 uses [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The default (-7) and LTS (-lts-1) series use [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
 
 ## Local differences
 
@@ -51,7 +51,7 @@ bash "$ARCH_ERHAI/kernel/check-dtb.sh" "$store/sm8750-erhai.dtb"
 (cd "usr/lib/modules/$release" && sha256sum --quiet -c "$store/modules.sha256")
 ```
 
-With `ARCH_ERHAI` pointing to the project checkout, the board checks and all 963 module hashes passed. The package uses Denial's SC8547 drivers. The [plc6 charging build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) is a separate test artifact. Hardware testing is pending.
+With `ARCH_ERHAI` pointing to the project checkout, the board checks and all 963 module hashes passed. This historical package used Denial's SC8547 drivers, now provided by linux-erhai-lts. The [plc6 charging build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) is a separate test artifact. Hardware testing is pending.
 
 The [release 2 ARM64 build and packaging](https://github.com/shaklow/arch-erhai/actions/runs/49224721322) compiled qcom-iris.ko with the new controls, checked the external module and ran the UniXNU boot file tests. The [release 2 feed](https://github.com/shaklow/my-arch-repo/actions/runs/49226922526) selected `1:7.3.7-2`. The optional VA package has a separate [native installation test](https://github.com/shaklow/arch-erhai/actions/runs/49225301827). No physical VPU was involved.
 

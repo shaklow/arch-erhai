@@ -43,8 +43,8 @@ class UpstreamTests(unittest.TestCase):
         lock = json.loads(changes["sources.lock"])
         self.assertEqual(lock["perpetua_kernel"]["commit"], sha)
         self.assertIn(f'BASE = "{sha}"', changes["charging/stage.py"])
-        testing = int((REPO / PATH).read_text().split("pkgrel=")[2].splitlines()[0])
-        self.assertIn(f"_release={v}-perpetua-erhai-testing-{testing+1}\n", changes[PATH])
+        lts = int((REPO / PATH).read_text().split("pkgrel=")[2].splitlines()[0])
+        self.assertIn(f"_release={v}-perpetua-erhai-lts-{lts+1}\n", changes[PATH])
         self.assertEqual(lock["denial_firmware"], self.lock["denial_firmware"])
         rel = int((REPO / PATH).read_text().split("pkgrel=")[1].splitlines()[0])
         self.assertIn(f"_release={v}-perpetua-erhai-{rel+1}\n", changes[PATH])
@@ -61,7 +61,7 @@ class UpstreamTests(unittest.TestCase):
         self.api[key] = {"status": "ahead"}
         changes, _ = CHECK(REPO)
         self.assertIn(f"pkgver={version}\npkgrel=1\n_release={version}-perpetua-erhai-1", changes[PATH])
-        self.assertIn(f"_release={version}-perpetua-erhai-testing-1\n", changes[PATH])
+        self.assertIn(f"_release={version}-perpetua-erhai-lts-1\n", changes[PATH])
         self.assertEqual(json.loads(changes["sources.lock"])["perpetua_kernel"]["base"], base)
 
     def test_reject_series_change(self):

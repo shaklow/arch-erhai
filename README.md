@@ -1,6 +1,6 @@
 # Arch Erhai
 
-[Kernel series and migration guide](docs/kernel-series.md). Install `linux-erhai` by default. The separate testing repository provides the optional `linux-erhai-testing` kernel.
+[Kernel series and migration guide](docs/kernel-series.md). Install `linux-erhai` by default. The main repository also provides `linux-erhai-lts` with Denial charging as a fallback. Both use the same Perpetua baseline.
 
 Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.13.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
@@ -17,7 +17,7 @@ New installs share one ext4 partition across Arch, applications and home directo
 
 Hardware acceptance is pending. All four installation paths repartition storage and erase Android user data. Back up the device before following the installation guide. [Hardware matrix](docs/hardware-matrix.md) · [Pad 2 Pro and Pad 3 comparison](docs/erhai-variants.md)
 
-Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The [Ubuntu charging and Denial PLC candidate](docs/charging.md) has a separate build and requires hardware validation.
+Phonewave provides [opt-in s2idle and lid controls](docs/desktop.md#erhai-suspend) for hardware testing. It includes optional [charging controls](docs/desktop.md#charging-on-opd2413) for pause, SuperVOOC bypass and battery limits. The default kernel uses [Ubuntu fast charging with Denial PLC](docs/charging.md) for C.34 QBG. Check the gauge before upgrading.
 Install optional diagnostics with `sudo pacman -Syu --needed erhai-tools`. Images omit this package. Run [erhai-power](docs/power.md) for a read-only snapshot or [erhai-video status](docs/video.md) to inspect video support.
 Denial FFmpeg stays on V4L2. [Optional Iris VA support](docs/video.md#optional-iris-va-support) adds GStreamer playback and H.264 and HEVC encoder checks.
 

@@ -145,6 +145,29 @@ class BootTransactionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "last kernel"):
             boot_tool.guard_series(self.root, self.boot, {"linux-erhai"})
 
+    def test_promote_default_while_migrating_from_testing_to_lts(self):
+        self.prepare_series()
+        testing = self.markers / "linux-erhai-testing"
+        testing.write_text(self.new)
+        boot_tool.rebuild_series(self.root, self.boot, testing.name, supplied=self.images)
+        # Updating linux-erhai must not silently change a user's selected series.
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        with self.assertRaisesRegex(ValueError, "different default"):
+            boot_tool.guard_series(self.root, self.boot, {testing.name})
+        boot_tool.rebuild_series(self.root, self.boot, "linux-erhai")
+        boot_tool.guard_series(self.root, self.boot, {testing.name})
+        testing.unlink()
+        (self.markers / "linux-erhai-lts").write_text(self.new)
+        boot_tool.rebuild_series(self.root, self.boot, supplied=self.images)
+        state = boot_tool.split_state(self.boot)
+        self.assertFalse((state / testing.name).exists())
+        self.assertEqual(boot_tool.slot_release(state / "current"), self.old)
+        self.assertEqual(boot_tool.slot_release(state / "fallback"), self.new)
+        boot_tool.rebuild_series(self.root, self.boot, "linux-erhai-lts")
+        state = boot_tool.split_state(self.boot)
+        self.assertEqual(boot_tool.slot_release(state / "current"), self.new)
+        self.assertEqual(boot_tool.slot_release(state / "fallback"), self.old)
+
     def test_series_default_repair_and_uninstall(self):
         self.prepare_series()
         test = "linux-erhai-testing"
