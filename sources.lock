@@ -13,7 +13,7 @@
   "perpetua_kernel": {
     "repository": "https://github.com/denialwm/linux-perpetua.git",
     "ref": "perpetua/v7.3",
-    "commit": "3f760a0959937f11f4a8e52587633eee51fa2f71",
+    "commit": "5cdfaa5481fbaa94096c61782a4b75c17062ea39",
     "base": "c75c928bb4af01748aa107d9fb254e7ac79c49a9",
     "base_version": "7.3.7",
     "dtb": "qcom/sm8750-oneplus-erhai.dtb"
