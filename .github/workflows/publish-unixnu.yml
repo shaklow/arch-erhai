@@ -53,6 +53,11 @@ jobs:
               group=device
               artifact=erhai-device-configuration-packages
               ;;
+            .github/workflows/build-mesa.yml)
+              test "$GITHUB_EVENT_NAME" = workflow_dispatch
+              group=mesa
+              artifact=erhai-mesa-a8xx-typed-ssbo-test-packages
+              ;;
             *) echo "Unsupported source workflow"; exit 1 ;;
           esac
           attempt=$(jq -er .run_attempt <<< "$run")
@@ -77,6 +82,31 @@ jobs:
 
           packages = set()
           group = os.environ["GROUP"]
+          if group == "mesa":
+              import tarfile
+              container = "erhai-mesa-a8xx-typed-ssbo-test-packages.tar"
+              with zipfile.ZipFile("build.zip") as source:
+                  if source.namelist() != [container]:
+                      raise ValueError("Unexpected Mesa archive")
+                  with source.open(container) as stream, tarfile.open(fileobj=stream, mode="r:") as bundle:
+                      members = bundle.getmembers()
+                      if len(members) != 5 or not all(m.isfile() for m in members):
+                          raise ValueError("Expected four Mesa packages and SHA256SUMS")
+                      packages = {m.name for m in members}
+                      packages.remove("SHA256SUMS")
+                      names, versions = set(), set()
+                      for filename in packages:
+                          match = re.fullmatch(r"([a-z-]+)-([0-9]+:[0-9.]+-[0-9.]+)-aarch64\.pkg\.tar\.(xz|zst)", filename)
+                          if not match:
+                              raise ValueError(f"Invalid Mesa package {filename}")
+                          names.add(match[1])
+                          versions.add(match[2])
+                      if names != {"mesa", "vulkan-freedreno", "vulkan-swrast", "vulkan-mesa-implicit-layers"} or len(versions) != 1:
+                          raise ValueError("Unexpected Mesa package set or mixed versions")
+              os.rename("build.zip", "packages.zip")
+              print(json.dumps(dict(revision=os.environ["REVISION"], build_run=int(os.environ["BUILD_RUN"]),
+                                     packages=sorted(packages), container=container)))
+              raise SystemExit(0)
           with zipfile.ZipFile("build.zip") as source, zipfile.ZipFile("packages.zip", "w") as dest:
               for entry in source.infolist():
                   if entry.is_dir():
