@@ -1,5 +1,7 @@
 # UniXNU 安装 Arch + macOS 或 Android + Arch + macOS
 
+源码构建默认使用 [Omokage 主题和预览](../firmware/omokage/README.md)。请在构建主机安装 Pillow（Arch 的 `python-pillow`，Debian 的 `python3-pil`）。如需原版卡片菜单，构建前执行 `export ERHAI_PICKER=stock`。主题编译进 UniXNU，预构建 EFI 不会换肤。已安装设备不要为换肤重新分区。
+
 只启动 Arch 请用[单系统流程](unixnu-linux.md)，保留 Android 且无需 macOS 请用[双系统流程](unixnu-dual.md)。四种模式共用[根文件系统制作步骤](#准备-arch-根文件系统)，安装包、工作目录与分区计划各自独立。
 
 适用于 OnePlus Pad 2 Pro OPD2413 的 `linux-macos` 和 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 mesa-denial，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。

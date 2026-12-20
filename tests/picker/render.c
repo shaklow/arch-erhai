@@ -1,0 +1,82 @@
+#include "UiPicker.c"
+
+static UINT8 screen[2400][3392];
+
+static void blit(struct Gop *g, EFI_GRAPHICS_OUTPUT_BLT_PIXEL *p, int op,
+                 UINTN sx, UINTN sy, UINTN x, UINTN y, UINTN w, UINTN h, UINTN pitch)
+{
+  assert(g && sx == 0 && sy == 0 && x+w <= mLay.w && y+h <= mLay.h);
+  assert(op == EfiBltVideoFill || (pitch == w*sizeof(*p) && w*h <= ARRAY_SIZE(mBuf)));
+  for (UINTN j=0; j<h; ++j)
+    for (UINTN i=0; i<w; ++i)
+      screen[y+j][x+i] = p[op == EfiBltVideoFill ? 0 : j*w+i].Red;
+}
+
+int main(int argc, char **argv)
+{
+  struct Gop g = {blit};
+  UNIXNU_ENTRY entries[] = {
+    {"macos", L"macOS", 0, 0}, {"linux", L"Arch Linux", 0, 0},
+    {"linux-fallback", L"Arch Advanced", 0, 0}, {"android", L"Android", 0, 0},
+    {"reset", NULL, UniXNUEntryAction, UniXNUActionReset},
+    {"shutdown", NULL, UniXNUEntryAction, UniXNUActionShutdown},
+    {"fastboot", NULL, UniXNUEntryAction, UniXNUActionFastboot}
+  };
+  UNIXNU_CONFIG cfg = {.Entries=entries, .EntryCount=ARRAY_SIZE(entries)};
+  UNIXNU_UI ui = {.Gop=&g, .Mode=UniXNUUiGraphics, .Theme=UniXNUThemePicker};
+  const unsigned modes[][2]={{1600,900},{1920,1080},{3392,2400}};
+  for (UINTN k=0; k<ARRAY_SIZE(modes); ++k) {
+    ui.Width=modes[k][0]; ui.Height=modes[k][1];
+    UniXNUUiPickerInit(&cfg, &ui);
+    assert(mInkActive && ui.VisibleRows == 8);
+    UniXNUUiPickerDrawFrame(&ui,&cfg);
+    for (UINTN i=0; i<mLay.count; i++) {
+      struct picker_slot s=mLay.slots[i];
+      assert(s.y+s.h <= mLay.notice_y);
+      assert(UniXNUUiPickerHitTest(s.x+s.w/2,s.y+s.h/2)==(INTN)i);
+      assert(UniXNUUiPickerHitTest(s.x+s.w,s.y+s.h/2)==-1);
+      UniXNUUiPickerDrawEntry(&ui,&cfg,i,TRUE);
+      assert(screen[s.y+s.h/2][s.w/10] > 120);
+      UniXNUUiPickerDrawEntry(&ui,&cfg,i,FALSE);
+      assert(screen[s.y+s.h/2][s.w/10] == 20);
+    }
+    UniXNUUiPickerToggleLang(&ui,&cfg,1);
+    UniXNUUiPickerToggleLang(&ui,&cfg,1);
+    UniXNUUiPickerDrawEntry(&ui,&cfg,1,TRUE);
+    UniXNUUiPickerDrawStatus(&ui,0,L"Booting Arch Linux in 3 s");
+    UniXNUUiPickerDrawStatus(&ui,1,gPickerStr[0][PICKER_STR_HINT_TIMER]);
+  }
+  if (argc>1) {
+    FILE *f=fopen(argv[1],"wb");
+    assert(f);
+    fprintf(f,"P5\n3392 2400\n255\n");
+    assert(fwrite(screen,1,sizeof(screen),f)==sizeof(screen));
+    fclose(f);
+  }
+  UNIXNU_ENTRY advanced[] = {
+    {"back", L"Back", UniXNUEntryAction, 0},
+    {"linux", L"* Arch 7.3.7-perpetua-erhai-7", 0, 0},
+    {"linux", L"LTS 7.3.7-perpetua-erhai-lts-1", 0, 0}
+  };
+  cfg.Entries=advanced;
+  cfg.EntryCount=ARRAY_SIZE(advanced);
+  UniXNUUiPickerInit(&cfg,&ui);
+  assert(mInkActive && ui.VisibleRows == 4);
+  UniXNUUiPickerDrawFrame(&ui,&cfg);
+  for (UINTN i=0; i<mLay.count; i++) {
+    struct picker_slot s=mLay.slots[i];
+    assert(UniXNUUiPickerHitTest(s.w/2,s.y+s.h/2)==(INTN)i);
+    UniXNUUiPickerDrawEntry(&ui,&cfg,i,i==2);
+  }
+  UniXNUUiPickerDrawStatus(&ui,2,advanced[2].Title);
+  if (argc>2) {
+    FILE *f=fopen(argv[2],"wb");
+    assert(f);
+    fprintf(f,"P5\n3392 2400\n255\n");
+    assert(fwrite(screen,1,sizeof(screen),f)==sizeof(screen));
+    fclose(f);
+  }
+  ui.Portrait=TRUE;
+  UniXNUUiPickerInit(&cfg,&ui);
+  assert(!mInkActive && !UniXNUUiPickerIsActive(&ui));
+}

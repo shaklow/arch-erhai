@@ -1,5 +1,7 @@
 # OPD2413 仅启动 Arch Linux
 
+源码构建默认使用 [Omokage 主题和预览](../firmware/omokage/README.md)。请在构建主机安装 Pillow（Arch 的 `python-pillow`，Debian 的 `python3-pil`）。如需原版卡片菜单，构建前执行 `export ERHAI_PICKER=stock`。主题编译进 UniXNU，预构建 EFI 不会换肤。已安装设备不要为换肤重新分区。
+
 **实验性全新安装，尚未实机验证。试启动会重分区并清空 Android 用户数据。** 仅用于已解锁、C.34、原厂 GPT 和启动镜像、活动槽 A 的 256 GB 或 512 GB OPD2413。请先独立备份个人资料和原厂固件。已有双系统或三系统不能就地转换。请勿回锁或使用 Android OTA。
 
 UniXNU v0.13.0 的独立 Stage 0 不嵌入 Android 内核。默认零等待直启 Arch，开机按住音量键可进入菜单，选择备用内核、重启、关机或 Fastboot。没有 Android 和 macOS 入口。要继续使用 Android，请按[双系统说明](unixnu-dual.md)安装。

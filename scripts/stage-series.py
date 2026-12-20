@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install the kernel menu overlay in a disposable pinned macOS checkout."""
 from pathlib import Path
+import os
 import sys
 import tomllib
 
@@ -26,4 +27,14 @@ needle = '  mLang ^= 1U;'
 if ui.count(needle) != 1:
     raise SystemExit("review picker language handling")
 picker.write_text(ui.replace(needle, needle + '\n  Config->Lang = mLang;'))
+theme = sys.argv[2] if len(sys.argv) == 3 else os.environ.get("ERHAI_PICKER", "omokage")
+if theme != "stock":
+    import omokage
+    archive = root / "firmware/omokage/grub-theme.zip" if theme == "omokage" else Path(theme)
+    try:
+        omokage.stage(manager, omokage.compile_theme(archive))
+    except ModuleNotFoundError as exc:
+        if exc.name != "PIL":
+            raise
+        raise SystemExit("Install Pillow for Omokage or use ERHAI_PICKER=stock") from exc
 target.write_text(patch)

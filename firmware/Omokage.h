@@ -1,0 +1,124 @@
+/* Compiled into UiPicker.c only for local Omokage builds. */
+STATIC BOOLEAN mInkActive;
+STATIC UINTN mArtW, mArtH, mArtY;
+
+STATIC VOID InkLayout (VOID)
+{
+  UINTN W = mLay.w, H = mLay.h;
+  if (W > 8192 || H < 900 || mLay.count > 8)
+    return;
+  UINTN Canvas = H - 3 * PICKER_BAND_H - H / 50;
+  mArtH = W * 9 / 16;
+  if (mArtH > Canvas)
+    mArtH = Canvas;
+  mArtW = mArtH * 16 / 9;
+  mArtY = (Canvas - mArtH) / 2;
+  UINTN Top = mArtY + mArtH / 4;
+  UINTN Step = mArtH * 79 / 1080;
+  if (Step < PICKER_FONT_HEIGHT + 6)
+    Step = PICKER_FONT_HEIGHT + 6;
+  if (Top + Step * mLay.count > Canvas)
+    Top = Canvas - Step * mLay.count;
+  // Share the visual rectangles with the original touch hit-test.
+  for (UINTN I = 0; I < mLay.count; ++I) {
+    struct picker_slot *S = &mLay.slots[I];
+    S->x = 0;
+    S->y = (pkr_u32)(Top + Step * I);
+    S->w = (pkr_u32)(W * 55 / 100);
+    S->h = (pkr_u32)(Step - Step / 16);
+  }
+  mLay.notice_y = (pkr_u32)Canvas;
+  mLay.status_y = (pkr_u32)(Canvas + PICKER_BAND_H);
+  mLay.hint_y = (pkr_u32)(Canvas + 2 * PICKER_BAND_H);
+  mInkActive = TRUE;
+}
+
+// Decode one row at a time. Reuse the picker's scratch space for GOP strips.
+STATIC VOID InkImage (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST UINT8 *Data, UINTN Size,
+                      UINTN SW, UINTN SH, UINTN X, UINTN Y, UINTN W, UINTN H)
+{
+  UINT8 Row[1920];
+  UINTN Off = 0, Next = 0, Lines = 0;
+  if (W == 0 || H == 0 || SW > sizeof (Row) || W > ARRAY_SIZE (mBuf) ||
+      X + W > mLay.w || Y + H > mLay.h)
+    return;
+  for (UINTN J = 0; J < H; ++J) {
+    UINTN Src = J * SH / H;
+    while (Next <= Src) {
+      for (UINTN I = 0; I < SW; ) {
+        if (Off + 2 > Size)
+          return;
+        UINTN N = Data[Off++];
+        UINT8 V = Data[Off++];
+        if (!N || N > SW - I)
+          return;
+        while (N--)
+          Row[I++] = V;
+      }
+      ++Next;
+    }
+    EFI_GRAPHICS_OUTPUT_BLT_PIXEL *Dst = mBuf + Lines * W;
+    for (UINTN I = 0; I < W; ++I) {
+      UINT8 V = Row[I * SW / W];
+      Dst[I] = (EFI_GRAPHICS_OUTPUT_BLT_PIXEL)PIX (V, V, V);
+    }
+    if (++Lines == ARRAY_SIZE (mBuf) / W || J + 1 == H) {
+      Gop->Blt (Gop, mBuf, EfiBltBufferToVideo, 0, 0, X, Y + J + 1 - Lines,
+                W, Lines, W * sizeof (mBuf[0]));
+      Lines = 0;
+    }
+  }
+}
+
+STATIC VOID InkEntry (EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop, CONST struct picker_slot *S,
+                      CONST CHAR16 *Text, BOOLEAN Selected)
+{
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Paper = PIX (20, 20, 20);
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Light = PIX (201, 201, 201);
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Bg = Selected ? Light : Paper;
+  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Fg = Selected ? Paper : Light;
+  UINTN X = mLay.w * 17 / 100;
+  if (Selected)
+    InkImage (Gop, mMark, sizeof (mMark), 540, 70, 0, S->y, S->w, S->h);
+  else
+    FillRect (Gop, 0, S->y, S->w, S->h, Paper);
+  if (!Text)
+    return;
+  // Retain the stock CJK font and full ABI labels in the advanced menu.
+  UINTN Width = 0;
+  for (CONST CHAR16 *P = Text; *P; ++P) {
+    if (*P < 32 || *P > 126 || !mBrush[*P - 32][4]) {
+      Width = 0;
+      break;
+    }
+    Width += (UINTN)mBrush[*P - 32][4];
+  }
+  if (!Width || Width * S->h / 74 > S->w - X - 48) {
+    UINTN Len = 0;
+    for (CONST CHAR16 *P = Text; *P; ++P)
+      Len += FindGlyph (*P)->Adv;
+    if (Len + X + 48 > S->w)
+      X = 32;
+    DrawText (Gop, X, S->y + (S->h - PICKER_FONT_HEIGHT) / 2, S->w - 24, Text, Fg, Bg);
+    return;
+  }
+  INTN Pen = 0;
+  for (; *Text; ++Text) {
+    CONST INTN *G = mBrush[*Text - 32];
+    INTN Left = (INTN)X + (Pen + G[2]) * (INTN)S->h / 74;
+    INTN Top = (45 - G[1] - G[3]) * (INTN)S->h / 74;
+    Pen += G[4];
+    UINTN W = (UINTN)G[0] * S->h / 74, H = (UINTN)G[1] * S->h / 74;
+    if (!W || !H || W * H > ARRAY_SIZE (mBuf) || Left < 0 || Top < 0 ||
+        (UINTN)Left + W > S->w || (UINTN)Top + H > S->h)
+      continue;
+    for (UINTN J = 0; J < H; ++J) {
+      for (UINTN I = 0; I < W; ++I) {
+        UINTN Bit = (J * G[1] / H) * G[0] + I * G[0] / W;
+        mBuf[J*W + I] = (mInk[G[5] + Bit/8] & (128U >> (Bit%8))) ? Fg : Bg;
+      }
+    }
+    Gop->Blt (Gop, mBuf, EfiBltBufferToVideo, 0, 0, (UINTN)Left, S->y + Top,
+              W, H, W * sizeof (mBuf[0]));
+  }
+}

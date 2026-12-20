@@ -1,5 +1,7 @@
 # OPD2413 的 Android + Arch 双系统
 
+源码构建默认使用 [Omokage 主题和预览](../firmware/omokage/README.md)。请在构建主机安装 Pillow（Arch 的 `python-pillow`，Debian 的 `python3-pil`）。如需原版卡片菜单，构建前执行 `export ERHAI_PICKER=stock`。主题编译进 UniXNU，预构建 EFI 不会换肤。已安装设备不要为换肤重新分区。
+
 这是实验性全新安装路径，尚未实机验证。它复用 [上游 v0.13.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.13.0) 的 Stage 0、UniXNU 图形菜单、Ext4Dxe 和 RAM 安装环境。不需要 macOS 系统盘、Apple SDK、IPSW 或 BOOT.BIN。只保留 Arch 引导时请使用[单系统流程](unixnu-linux.md)。需要 macOS 时请改用[三系统流程](unixnu.md)。
 
 **试启动阶段会重新分区并清空 Android 用户数据。** 先独立备份个人文件、恢复所需的原厂固件和解锁信息。工具备份 GPT 与三个启动分区，无法恢复用户数据。只支持已解锁、原厂 GPT 和原厂启动镜像、活动槽 A、C.34 的 OPD2413。已有双系统或三系统会被拒绝。不要直接删除三系统的 macOS 分区。不要在改动引导后接受 Android OTA 或回锁。

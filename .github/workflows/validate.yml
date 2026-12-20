@@ -38,12 +38,18 @@ jobs:
           git init -q "$src"
           git -C "$src" fetch --depth=1 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$(jq -r .unixnu.commit sources.lock)"
           git -C "$src" checkout --detach FETCH_HEAD
+          python3 -m pip install Pillow
           python3 tests/unixnu_host.py "$src"
       - name: Check patched UniXNU install, update, recovery and ext4 expansion
         run: |
           src="$RUNNER_TEMP/erhai-unixnu"
           patched="$RUNNER_TEMP/erhai-single-root"
           scripts/prepare-unixnu.sh "$patched" "$src"
+          d="$patched/firmware/boot-manager"
+          gcc -fshort-wchar -Wall -Werror -Itests/picker -I"$d" -I"$d/generated" tests/picker/render.c -o "$RUNNER_TEMP/render"
+          "$RUNNER_TEMP/render"
+          scripts/prepare-unixnu.sh --stock-picker "$RUNNER_TEMP/stock-ui" "$src"
+          ! grep -q InkLayout "$RUNNER_TEMP/stock-ui/firmware/boot-manager/UiPicker.c"
           python3 tests/unixnu_storage.py "$src" "$patched"
           python3 tests/unixnu_macos.py "$patched"
           python3 -m unittest discover -s "$patched/tests/installer" -p test_install.py
