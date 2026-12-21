@@ -16,7 +16,7 @@
 
 当应用提交了帧截止时间，且截止前约 3 ms 任务仍未完成，驱动会请求至少 525 MHz，当前已达 525 MHz 时仍按原策略尝试升一档。请求使用原有的 50 ms 窗口，后续请求可续期。空闲下限仍为 160 MHz，温控和省电上限仍生效。触发频繁时可能增加功耗。未设置截止时间的负载可能完全没有变化。
 
-使用带 Arch Advanced 菜单的 UniXNU。先确认当前默认内核可启动、备份可用，并启用[签名测试源](https://github.com/shaklow/my-arch-repo#erhai-mesa-测试源)。已使用测试 Mesa 的设备保持源顺序。仅测内核时可将测试源放在官方源之后。先查看交易清单，避免改变图形栈干扰对照。
+使用带 Arch Advanced 菜单的 UniXNU。先确认当前默认内核可启动、备份可用，并启用[签名测试源](https://github.com/shaklow/my-arch-repo#erhai-测试源)。将测试源放在正式源之后。先查看交易清单，避免改变图形栈干扰对照。
 
 ```sh
 sudo pacman -Syu myarchrepo-erhai-testing/linux-erhai-testing

@@ -41,7 +41,7 @@ sudo erhai-boot verify
 
 可选的 [GPU 实验版](gpu-trial.md#gpu-测试内核) 仅在测试源提供，不参与默认安装。
 
-旧 `linux-erhai-testing 1:7.3.7-3` 不会自动改名。以上检查通过后重启，核对 `uname -r` 与 `sudo erhai-boot status`，确认正在运行新系列且默认项已切换，再卸载旧包。如果装了测试版头文件，请在同一条命令里加上 `linux-erhai-testing-headers`。仅为旧内核启用的测试源可停用，使用测试版 Mesa 的用户保留该源。
+旧 `linux-erhai-testing 1:7.3.7-3` 不会自动改名。以上检查通过后重启，核对 `uname -r` 与 `sudo erhai-boot status`，确认正在运行新系列且默认项已切换，再卸载旧包。如果装了测试版头文件，请在同一条命令里加上 `linux-erhai-testing-headers`。不再测试内核时可停用测试源，Mesa 已转入 ARM64 正式源。
 
 ```bash
 sudo pacman -R linux-erhai-testing

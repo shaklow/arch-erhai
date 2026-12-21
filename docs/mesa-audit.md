@@ -1,4 +1,9 @@
-# Erhai Mesa test builds
+# Erhai Mesa
+
+The daily Perpetua workflow also checks the stable Arch Linux ARM extra/mesa recipe. A newer numeric version or packaging revision dispatches the ARM64 build. The tested patch stack stays pinned. A changed Ubuntu source manifest requires review. The full patch set must apply with zero fuzz. The build checks NIR, a pacman upgrade, EGL and Vulkan before recording the verified lock in a separate job. The publisher forwards all four packages to the signed ARM64 main repository and R2. Failed checks leave the published set unchanged.
+
+The upstream package revision N becomes N.3 in the complete build. The local .1 and .2 builds are for debugging only. To preview, run `python3 scripts/sync-mesa.py` with GitHub CLI access. To retry a new upstream version run build-mesa.yml with follow_upstream enabled. For a failed publication use publish-unixnu.yml with the successful build run ID. Only dispatch the build workflow on the integration branch for release-ready changes.
+
 
 ## Mesa 26.3.2
 
@@ -14,7 +19,7 @@ All eight entries in the first two rows pass reverse patch checks on the staged 
 
 Stage a new directory with `scripts/stage-mesa.sh --a8xx-typed-ssbo build/mesa`. The complete build includes the runtime-unroll and word-reuse passes. The default and `--a8xx-runtime-unroll` modes stage `-2.1` and `-2.2` for debugging. Use the manual `build-mesa.yml` workflow on `arch-erhai-unixnu` for the full set.
 
-Keep all four packages together. Follow [test repository installation and rollback](https://github.com/shaklow/my-arch-repo#erhai-mesa-测试源). Verify the loaded renderer after restarting. Compare the same compositor, output mode and thermal conditions on both builds. Check frame pacing, suspend/resume, rendering artifacts and compute results on OPD2413 before drawing performance conclusions. The CI runner lacks an Adreno GPU.
+Keep all four packages together. Follow [main repository installation and rollback](https://github.com/shaklow/my-arch-repo#erhai-mesa-正式版). Verify the loaded renderer after restarting. Compare the same compositor, output mode and thermal conditions on both builds. Check frame pacing, suspend/resume, rendering artifacts and compute results on OPD2413 before drawing performance conclusions. The CI runner lacks an Adreno GPU.
 
 ## Historical 26.3.1 builds
 

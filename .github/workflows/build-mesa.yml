@@ -2,6 +2,14 @@ name: Build Erhai Mesa test packages
 
 on:
   workflow_dispatch:
+    inputs:
+      follow_upstream:
+        type: boolean
+        default: false
+        description: Resolve and record a newer stable ALARM version after tests
+
+concurrency:
+  group: erhai-mesa-${{ github.ref }}
 
 permissions:
   contents: read
@@ -10,8 +18,19 @@ jobs:
   mesa:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 110
+    outputs:
+      lock_hash: ${{ steps.resolve.outputs.lock_hash }}
+      changed: ${{ steps.resolve.outputs.changed }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve upstream in the read-only build job
+        id: resolve
+        if: inputs.follow_upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/sync-mesa.py --apply >> "$GITHUB_OUTPUT"
       - name: Verify and stage the packages' sources
         run: |
           mkdir -p build dist
@@ -81,6 +100,10 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" dist/mesa-packages
           (
             cd dist/mesa-packages
+            version=$(jq -er '.arch_mesa | (.base_version | split("-")[0]) + "-" + .a8xx_typed_ssbo.test_pkgrel' ../../sources.lock)
+            for name in mesa vulkan-freedreno vulkan-mesa-implicit-layers vulkan-swrast; do
+              test -f "$name-$version-aarch64.pkg.tar.xz" || test -f "$name-$version-aarch64.pkg.tar.zst"
+            done
             sha256sum -- *.pkg.tar.* > SHA256SUMS
             # Keep pacman's epoch in the filenames inside the downloadable archive.
             tar -cf ../erhai-mesa-a8xx-typed-ssbo-test-packages.tar -- SHA256SUMS *.pkg.tar.*
@@ -91,3 +114,23 @@ jobs:
           path: dist/erhai-mesa-a8xx-typed-ssbo-test-packages.tar
           compression-level: 0
           if-no-files-found: error
+
+  record:
+    needs: mesa
+    if: github.repository == 'shaklow/arch-erhai' && github.ref == 'refs/heads/arch-erhai-unixnu' && needs.mesa.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Record only the exact tested lock from a clean checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ needs.mesa.outputs.lock_hash }}
+        run: |
+          [[ $EXPECTED =~ ^[0-9a-f]{64}$ ]]
+          python3 scripts/sync-mesa.py --apply --expect "$EXPECTED"
+          git add -- sources.lock
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Track verified ALARM Mesa $(jq -r .arch_mesa.base_version sources.lock)"
+          git push origin HEAD:refs/heads/arch-erhai-unixnu
