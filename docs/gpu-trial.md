@@ -10,11 +10,13 @@
 2. 更新后运行 `sudo erhai-boot verify`，通过后再正常重启。确认 `uname -r` 与目标系列相符。保持相同 Mesa、会话和刷新率，避免把换内核和换显卡驱动放在同一轮。
 3. 先测空闲桌面滚动和切换窗口，再让窗口化 Vulkan 应用保持渲染，同时重复相同操作。用固定窗口大小的 OpenGL 应用观察并发时的帧时间。确认后台 Vulkan 客户端仍在提交帧。每组重复三次并冷却到相近温度。若能记录逐帧时间，比较 P95、P99 和超出一帧预算的比例（144 Hz 约 6.94 ms）。单项 glmark2 或 vkmark 总分无法验证队列公平性。
 
-## GPU 测试内核
+## 显示测试内核
 
-`linux-erhai-testing 1:7.3.7-8` 基于主力版，沿用 Ubuntu 快充、Wi-Fi 修复和独立的模块目录。仅在已确认适用主力版的 C.34 QBG 平板上测试。普通版和 LTS 不加载[此补丁](../kernel/gpu-testing.patch)。
+`linux-erhai-testing 1:7.3.7-9` 基于主力版，沿用 Ubuntu 快充、Wi-Fi 修复和独立的模块目录。仅在已确认适用主力版的 C.34 QBG 平板上测试。主力版和 LTS 不加载[双 DSI 补丁](../kernel/dpu-testing.patch)。
 
-当应用提交了帧截止时间，且截止前约 3 ms 任务仍未完成，驱动会请求至少 525 MHz，当前已达 525 MHz 时仍按原策略尝试升一档。请求使用原有的 50 ms 窗口，后续请求可续期。空闲下限仍为 160 MHz，温控和省电上限仍生效。触发频繁时可能增加功耗。未设置截止时间的负载可能完全没有变化。
+这次只改显示控制器的提交路径。双 DSI 视频模式下，若主接口已直接刷新共享的 CTL，从接口就跳过重复写入。独立 CTL、命令模式和原有合并刷新路径保持原样。测试版 -8 的 [525 MHz 临时升频实验](../kernel/gpu-testing.patch) 已停用。GPU 采样周期、80% 升频阈值和帧截止时间策略与主力版一致。
+
+[主机回归测试](../tests/dpu/check.sh) 从打过补丁的源码提取提交函数，以模拟回调检查刷新次数。它无法验证硬件时序、面板或触控固件。未增加寄存器重试或屏蔽错误日志。
 
 使用带 Arch Advanced 菜单的 UniXNU。先确认当前默认内核可启动、备份可用，并启用[签名测试源](https://github.com/shaklow/my-arch-repo#erhai-测试源)。将测试源放在正式源之后。先查看交易清单，避免改变图形栈干扰对照。
 
@@ -24,7 +26,18 @@ sudo erhai-boot list
 sudo erhai-boot verify
 ```
 
-确认列出 `7.3.7-perpetua-erhai-testing-8`，默认项仍是原有内核。验证失败时不要重启。重启按音量键，选择 **Arch Advanced → Arch Linux Testing**，进入系统后用 `uname -r` 核对。无需改变默认内核。保持相同的性能模式和刷新率，不叠加临时调频，比较连续滚动、切换应用、温度及续航。下一次正常重启即回到原默认内核。确认已退出测试版后可用 `sudo pacman -R linux-erhai-testing` 移除，若装有对应头文件需同时移除。
+确认列出 `7.3.7-perpetua-erhai-testing-9`，默认项仍是原有内核。验证失败时不要重启。重启按音量键，选择 **Arch Advanced → Arch Linux Testing**，进入系统后用 `uname -r` 核对。无需改变默认内核。保持相同的性能模式和刷新率，不叠加临时调频，对照主力版测试连续滚动、切换应用、触控及熄屏唤醒。下一次正常重启即回到原默认内核。确认已退出测试版后可用 `sudo pacman -R linux-erhai-testing` 移除，若装有对应头文件需同时移除。
+
+### 分开记录超时与花屏
+
+分别在主力版和测试版记录相近亮屏时长、同一刷新率及同一桌面会话下的异常。记录花屏时间、触摸或笔是否同时失灵。可以用外部相机与合成器截图对照，避免公开私人内容。出现异常时先保存日志，再尝试正常熄屏和亮屏。若重启后采集上次启动，使用 `-b -1`。
+
+```sh
+uname -r
+sudo journalctl -k -b -o short-iso-precise --no-pager -g 'vblank timeout|wait for commit done|Recover for fw reset|error flag raised|reset the display pipe|underrun|GPU fault|SMMU.*fault'
+```
+
+`vblank timeout: 400000` 表示等待 CTL 刷新结束时 DSC 位仍置位。同一提交可能有多条超时记录。触控的 `Recover for fw reset, FD` 表示驱动进入看门狗恢复流程。两种日志没有必然对应关系。若超时减少但仍花屏，优先查看触控恢复时间、面板错误标志与显示重新初始化，避免直接归因于 GPU 调频。
 
 ## 临时测试 GPU 调频
 

@@ -39,7 +39,7 @@ sudo erhai-boot verify
 
 只用主力版可省略 `linux-erhai-lts`。编译外部模块时按需安装 `linux-erhai-headers` 和 `linux-erhai-lts-headers`。日后用 `sudo pacman -Syu` 更新。
 
-可选的 [GPU 实验版](gpu-trial.md#gpu-测试内核) 仅在测试源提供，不参与默认安装。
+可选的 [显示实验版](gpu-trial.md#显示测试内核) 仅在测试源提供，不参与默认安装。
 
 旧 `linux-erhai-testing 1:7.3.7-3` 不会自动改名。以上检查通过后重启，核对 `uname -r` 与 `sudo erhai-boot status`，确认正在运行新系列且默认项已切换，再卸载旧包。如果装了测试版头文件，请在同一条命令里加上 `linux-erhai-testing-headers`。不再测试内核时可停用测试源，Mesa 已转入 ARM64 正式源。
 
