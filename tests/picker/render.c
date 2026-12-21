@@ -20,7 +20,8 @@ int main(int argc, char **argv)
     {"linux-fallback", L"Arch Advanced", 0, 0}, {"android", L"Android", 0, 0},
     {"reset", NULL, UniXNUEntryAction, UniXNUActionReset},
     {"shutdown", NULL, UniXNUEntryAction, UniXNUActionShutdown},
-    {"fastboot", NULL, UniXNUEntryAction, UniXNUActionFastboot}
+    {"fastboot", NULL, UniXNUEntryAction, UniXNUActionFastboot},
+    {"installer", L"Install and update", 0, 0}
   };
   UNIXNU_CONFIG cfg = {.Entries=entries, .EntryCount=ARRAY_SIZE(entries)};
   UNIXNU_UI ui = {.Gop=&g, .Mode=UniXNUUiGraphics, .Theme=UniXNUThemePicker};
@@ -28,7 +29,7 @@ int main(int argc, char **argv)
   for (UINTN k=0; k<ARRAY_SIZE(modes); ++k) {
     ui.Width=modes[k][0]; ui.Height=modes[k][1];
     UniXNUUiPickerInit(&cfg, &ui);
-    assert(mInkActive && ui.VisibleRows == 8);
+    assert(mInkActive && ui.VisibleRows == 9);
     UniXNUUiPickerDrawFrame(&ui,&cfg);
     for (UINTN i=0; i<mLay.count; i++) {
       struct picker_slot s=mLay.slots[i];

@@ -30,8 +30,8 @@ def reject(fn, *args):
 old, new = load('original', sys.argv[1]), load('patched', sys.argv[2])
 for size in new.DISK_PRESETS.values():
     parts = [new.Partition(p['number'], p['first'], p['last'], p['name'], p['type'], str(uuid.uuid4()))
-             for p in new.CFG['protected']]
-    parts.append(new.Partition(15, new.CFG['userdata_first_lba'], size - 6,
+             for p in new.protected('opd2413')]
+    parts.append(new.Partition(15, parts[-1].last + 1, size - 6,
                                'userdata', new.ANDROID, str(uuid.uuid4())))
     stock = new.Table(size, size - 6, str(uuid.uuid4()), parts)
     for mode in MAC_LAYOUTS:

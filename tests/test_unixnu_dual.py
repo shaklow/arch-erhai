@@ -1,12 +1,23 @@
 import base64
 import json
 from pathlib import Path
+import struct
+import zlib
 import tempfile
 import tomllib
 import unittest
 from unittest.mock import MagicMock, patch
 
 from installer import unixnu_dual as dual
+
+
+def guard(seq, linux=0):
+    data = struct.pack('<4sII3xB44x', b'BGRD', 1, seq, linux)
+    return data + struct.pack('<I', zlib.crc32(data))
+
+
+def report(raw):
+    return 'GUARD_B64=' + base64.b64encode(raw).decode()
 
 
 class DualTests(unittest.TestCase):
@@ -50,10 +61,12 @@ class DualTests(unittest.TestCase):
             repo.assert_not_called()
 
     def test_guard_rejects_missing_incomplete_and_nonzero(self):
-        for value in (b'', bytes(7), bytes(6) + b'\x01\xfe', bytes(7) + b'\xff'):
+        for value in (b'', bytes(8), bytes(128), guard(1) + guard(2, 1),
+                      guard(2, 1) + guard(1), bytes(64) + guard(1)[:-1] + b'X'):
             with self.assertRaises(ValueError):
-                dual.check_trial('SDAM_B64=' + base64.b64encode(value).decode())
-        dual.check_trial('SDAM_B64=AAAAAAAAAAA=\nCONSOLE\n')
+                dual.check_trial(report(value))
+        dual.check_trial(report(guard(0xffffffff, 1) + guard(0)))
+        dual.check_trial(report(guard(2) + guard(1, 1)))
 
     def test_commit_needs_clean_guard_and_unchanged_target(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -69,11 +82,11 @@ class DualTests(unittest.TestCase):
             target = app.work / 'boot-target.img'
             (app.work / 'trial.json').write_text(json.dumps({
                 'sha256': dual.sha(target), 'plan': dual.sha(app.work / 'dual.json')}))
-            app.channel.run.return_value = 'SDAM_B64=AAAAAAAAAf4='
+            app.channel.run.return_value = report(guard(1, 1) + bytes(64))
             with self.assertRaises(ValueError):
                 dual.finish(app, api, {}, 'planned')
             app.flash_verified_boot.assert_not_called()
-            app.channel.run.return_value = 'SDAM_B64=AAAAAAAAAAA='
+            app.channel.run.return_value = report(guard(2) + guard(1, 1))
             dual.finish(app, api, {}, 'planned')
             app.flash_verified_boot.assert_called_once_with(target)
             target.write_bytes(b'changed')

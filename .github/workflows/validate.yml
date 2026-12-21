@@ -53,6 +53,7 @@ jobs:
           python3 tests/unixnu_storage.py "$src" "$patched"
           python3 tests/unixnu_macos.py "$patched"
           python3 -m unittest discover -s "$patched/tests/installer" -p test_install.py
+          python3 -m unittest discover -s "$patched/tests/installer" -p test_tablet.py
       - name: Exercise the kernel picker and compile the changed firmware units
         run: |
           gcc -Wall -Wextra -Werror tests/series_menu.c -o "$RUNNER_TEMP/series-menu"

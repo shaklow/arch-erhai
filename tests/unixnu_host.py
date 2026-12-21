@@ -14,10 +14,9 @@ from installer import unixnu_dual as dual
 
 
 def table(layout, size):
-    cfg = layout.CFG
     parts = [layout.Partition(p['number'], p['first'], p['last'], p['name'], p['type'],
-                              str(uuid.uuid4()).upper()) for p in cfg['protected']]
-    parts.append(layout.Partition(15, cfg['userdata_first_lba'], size - 6, 'userdata',
+                              str(uuid.uuid4()).upper()) for p in layout.protected('opd2413')]
+    parts.append(layout.Partition(15, parts[-1].last + 1, size - 6, 'userdata',
                                   layout.ANDROID, str(uuid.uuid4()).upper()))
     return layout.Table(size, size - 6, str(uuid.uuid4()).upper(), parts)
 

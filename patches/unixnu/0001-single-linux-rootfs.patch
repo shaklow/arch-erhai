@@ -1,8 +1,67 @@
+diff --git a/boot/installer/ui/ui.c b/boot/installer/ui/ui.c
+index 5288481..46607ca 100644
+--- a/boot/installer/ui/ui.c
++++ b/boot/installer/ui/ui.c
+@@ -25,7 +25,7 @@
+ #define C_PRESSED 0xC9CED8
+ 
+ #define REPO_URL "github.com/yzddmr6/onepluspad-2pro-macos"
+-#define LINUX_URL "github.com/yzddmr6/onepluspad-2pro-mainline"
++#define LINUX_URL "github.com/shaklow/arch-erhai"
+ 
+ /* ---- text ---- */
+ 
+@@ -85,8 +85,8 @@ static const char *const STR[S_COUNT][2] = {
+     [S_ERASE] = { "将清空", "Will be erased" },
+     [S_KEEP] = { "保留", "Kept" },
+     [S_SIZES] = { "分配：%s", "Sizes: %s" },
+-    [S_LINUX_LATER] = { "Ubuntu：预留分区，之后用一加 Linux 项目安装\n" LINUX_URL,
+-                        "Ubuntu: partitions reserved; install it later with the OnePlus Linux project\n" LINUX_URL },
++    [S_LINUX_LATER] = { "Arch Linux：已预留分区，之后单独安装\n" LINUX_URL,
++                        "Arch Linux: root partition reserved, install separately\n" LINUX_URL },
+     [S_MINUTES] = { "预计约 %d 分钟", "About %d minutes" },
+     [S_HOLD] = { "按住 2 秒开始", "Hold 2 s to start" },
+     [S_STARTING] = { "正在开始…", "Starting…" },
+@@ -111,14 +111,14 @@ static const char *const STR[S_COUNT][2] = {
+ struct name { const char *id, *zh, *en; };
+ 
+ static const struct name SYSTEM_NAMES[] = {
+-    { "android", "Android", "Android" }, { "linux", "Ubuntu", "Ubuntu" },
++    { "android", "Android", "Android" }, { "linux", "Arch Linux", "Arch Linux" },
+     { "macos", "macOS", "macOS" }, { NULL, NULL, NULL },
+ };
+ static const struct name DATA_NAMES[] = {
+     { "android_data", "Android 的应用和数据", "Android apps and data" },
+     { "android_system", "Android 系统", "The Android system" },
+     { "macos_data", "macOS 的全部数据", "All macOS data" },
+-    { "linux_data", "Ubuntu 的全部数据", "All Ubuntu data" },
++    { "linux_data", "Arch Linux 的全部数据", "All Arch Linux data" },
+     { "all", "这台平板上的全部数据", "Everything on this tablet" },
+     { NULL, NULL, NULL },
+ };
+@@ -135,7 +135,7 @@ static const struct name MODE_NAMES[] = {
+ };
+ static const struct name MODE_NOTES[] = {
+     { "update", "数据全部保留，只换启动文件和内核", "Keeps all data; replaces the boot files and kernel" },
+-    { "reinstall-macos", "清空 macOS，Android 和 Ubuntu 不动", "Erases macOS; Android and Ubuntu stay" },
++    { "reinstall-macos", "清空 macOS，Android 和 Arch Linux 不动", "Erases macOS; Android and Arch Linux stay" },
+     { "install", "重新选择布局，按布局清空", "Choose a layout again; erases what the layout replaces" },
+     { "restore-android", "移除 macOS，回到原厂 Android 布局", "Removes macOS and returns to the stock Android layout" },
+     { NULL, NULL, NULL },
+@@ -336,7 +336,7 @@ static const char *systems_text(const cJSON *arr, char *buf, size_t n)
+     return buf[0] ? buf : T(S_NONE);
+ }
+ 
+-/* "android-linux-macos" -> "Android + Ubuntu + macOS" */
++/* "android-linux-macos" -> "Android + Arch Linux + macOS" */
+ static const char *layout_text(const char *id, char *buf, size_t n)
+ {
+     char tmp[128];
 diff --git a/tests/installer/test_install.py b/tests/installer/test_install.py
-index ceb3379..7a12c9a 100644
+index 30a2f07..aab2506 100644
 --- a/tests/installer/test_install.py
 +++ b/tests/installer/test_install.py
-@@ -357,7 +357,7 @@ class FakeFastboot:
+@@ -429,7 +429,7 @@ class FakeFastboot:
          print('HOST ' + shlex.join([*self.base, *map(str, args)]))
          if args[:1] == ('getvar',):
              name = args[1]
@@ -11,7 +70,7 @@ index ceb3379..7a12c9a 100644
              if name == 'partition-size:boot_a':
                  value = hex(len(self.channel.live['boot_a']))
              elif name.startswith('partition-size:'):
-@@ -792,10 +792,10 @@ class Acceptance(unittest.TestCase):
+@@ -900,10 +900,10 @@ class Acceptance(unittest.TestCase):
          installed = distinct(installed_table())
          kept = keep_partitions(installed, plan(installed, layout, 0))
          # Every entry bit for bit (geometry, type, name, unique GUID, attributes), and nothing is written.
@@ -25,7 +84,7 @@ index ceb3379..7a12c9a 100644
          self.assertEqual(len(kept.parts), len(installed.parts))
          self.assertEqual(keep_partitions(kept, plan(kept, layout, 0)), installed)
          self.assertIsNone(commands(installed, kept))
-@@ -810,17 +810,26 @@ class Acceptance(unittest.TestCase):
+@@ -918,17 +918,26 @@ class Acceptance(unittest.TestCase):
          anew = plan(installed, layout, 0)
          anew = replace(anew, parts=anew.parts[:15] + [replace(p, guid=GUID) for p in anew.parts[15:]])
          self.assertEqual([a for a in commands(installed, anew) if a.startswith('--delete=')],
@@ -54,7 +113,7 @@ index ceb3379..7a12c9a 100644
      def test_install_keeping_android_and_linux(self):
          layout = 'android-linux-macos'
          installed = distinct(installed_table())
-@@ -835,10 +844,10 @@ class Acceptance(unittest.TestCase):
+@@ -943,10 +952,10 @@ class Acceptance(unittest.TestCase):
                  app.channel.live['boot_a'] = boot
                  self.run_app(app)
                  final = app.channel.table
@@ -69,7 +128,7 @@ index ceb3379..7a12c9a 100644
                  gpt = [c for c in app.channel.commands if c.startswith('sgdisk --set-alignment=')]
                  self.assertEqual(gpt, [])
                  self.assertFalse([c for c in app.fb.commands if 'erase' in c])
-@@ -1029,7 +1038,7 @@ class Acceptance(unittest.TestCase):
+@@ -1137,7 +1146,7 @@ class Acceptance(unittest.TestCase):
                  self.assertNotIn(main.TRIAL_BOOT_ARGS, esp_toml)
                  self.assertEqual(esp_toml, app.file('unixnu_toml').read_text(encoding='utf-8'))
                  if 'linux' in LAYOUT_SYSTEMS[layout]:
@@ -78,7 +137,7 @@ index ceb3379..7a12c9a 100644
  
      def test_android_layout_refuses_modified_init_or_vendor_boot(self):
          for layout in ('android-macos', 'android-linux-macos'):
-@@ -1562,6 +1571,9 @@ class Acceptance(unittest.TestCase):
+@@ -1669,6 +1678,9 @@ class Acceptance(unittest.TestCase):
          self.run_app(app3)
          writes3 = self.writes(app3)
          self.assertTrue(writes3)
@@ -88,7 +147,7 @@ index ceb3379..7a12c9a 100644
          self.assertNotIn('macos_nvram', str(writes3))
          self.assertEqual(app3.channel.files['/run/esp/EFI/DARWIN/BOOT.BIN'], app3.file('payload').read_bytes())
  
-@@ -1679,7 +1691,9 @@ class Acceptance(unittest.TestCase):
+@@ -1802,7 +1814,9 @@ class Acceptance(unittest.TestCase):
                      android_gib=64, linux_gib=72)
          by_name = {p.name: p for p in t256.parts}
          self.assertEqual(by_name['userdata'].size, 64 * GIB)
@@ -99,7 +158,7 @@ index ceb3379..7a12c9a 100644
          self.assertGreater(by_name[MACOS_NAME].size, 0)
          cap_512 = disk_capacity_mib('android-linux-macos', disk_sectors=s512)
          cap_256 = disk_capacity_mib('android-linux-macos', disk_sectors=s256, android_gib=64, linux_gib=72)
-@@ -2350,9 +2364,19 @@ class Acceptance(unittest.TestCase):
+@@ -2487,9 +2501,19 @@ class Acceptance(unittest.TestCase):
                  pack['root_code'](root)
  
      def test_restore_and_readonly_restore(self):
@@ -120,11 +179,57 @@ index ceb3379..7a12c9a 100644
          for apply in (False, True):
              restore = self.app(action='restore-android', apply=apply, table=after)
              restore.args.backup = app.work / 'backup'
+diff --git a/tests/installer/test_tablet.py b/tests/installer/test_tablet.py
+index ebd84c9..911d35b 100644
+--- a/tests/installer/test_tablet.py
++++ b/tests/installer/test_tablet.py
+@@ -369,7 +369,13 @@ class TabletFlows(unittest.TestCase):
+         menu = files[main.MENU].decode()
+         self.assertIn('id = "installer"', menu)
+         self.assertIn('args_file = "/EFI/erhai-installer/cmdline"', menu)
+-        self.assertEqual(len(tomllib.loads(menu)['entry']), len(LAYOUT_SYSTEMS[layout]) + 4)
++        entries = tomllib.loads(menu)['entry']
++        linux = 'linux' in LAYOUT_SYSTEMS[layout]
++        self.assertEqual(len(entries), len(LAYOUT_SYSTEMS[layout]) + 4 + int(linux))
++        if linux:
++            key_paths = {e['id']: e.get('path') for e in entries}
++            self.assertEqual(key_paths['linux'], '/boot/erhai/current/vmlinuz')
++            self.assertEqual(key_paths['linux-fallback'], '/boot/erhai/fallback/vmlinuz')
+         self.assertIn(json.loads(files[tablet.BACKUP + '/backup.json'])['android_source'],
+                       ('current-stock-layout', 'host-archive'))
+         self.assertEqual(files[tablet.BACKUP + '/android/boot_a.img'], self.android_boot)
+@@ -449,7 +455,7 @@ class TabletFlows(unittest.TestCase):
+                 hosted = self.host_writes(layout)
+                 # INST1: no parked installer before the GPT changes and no trial boot (its menu writes go with it);
+                 # the ESP is formatted right after the GPT, for the backup and the resume state; its files follow the
+-                # in-place assembly that makes them. The Linux partitions are erased and left empty for Ubuntu.
++                # in-place assembly that makes them. The Arch root is erased and left empty.
+                 expected = [w for w in hosted[1:] if w != 'trial']
+                 expected = collapse([w for w in expected if w != 'macos_esp'][:1] + ['macos_esp'] +
+                                     [w for w in expected[1:] if w != 'macos_esp'])
+@@ -457,7 +463,7 @@ class TabletFlows(unittest.TestCase):
+                 expected[at:at] = ['macos_esp']
+                 if 'linux' in LAYOUT_SYSTEMS[layout]:
+                     at = expected.index('macos_nvram')
+-                    expected[at:at] = ['linux_rootfs', 'linux_data']
++                    expected[at:at] = ['linux_rootfs']
+                 self.assertEqual(hosted[0], 'boot_a')
+                 self.assertEqual(self.tablet_writes(t), expected)
+                 self.assertEqual(t.events[-1], ('reboot',))
+@@ -487,7 +493,7 @@ class TabletFlows(unittest.TestCase):
+             app.run()
+         keys = order
+         self.assertEqual(keys, ['table:gpt', 'format:macos_esp', 'erase:userdata', 'erase:metadata'] +
+-                         (['erase:linux_rootfs', 'erase:linux_data'] if 'linux' in LAYOUT_SYSTEMS[layout] else []) +
++                         (['erase:linux_rootfs'] if 'linux' in LAYOUT_SYSTEMS[layout] else []) +
+                          ['flash:macos_nvram', 'assemble:macos', 'files:macos_esp', 'boot:boot_a'])
+         for index, key in enumerate(keys):
+             with self.subTest(stop_after=key):
 diff --git a/tools/build b/tools/build
-index cce4023..9e0ba01 100755
+index 5322aaa..4d6a4ed 100755
 --- a/tools/build
 +++ b/tools/build
-@@ -1730,7 +1730,7 @@ def main():
+@@ -1746,7 +1746,7 @@ def main():
      parser.add_argument('--android-gib', type=int,
                          help='Android userdata allocation in GiB (default: board minimum)')
      parser.add_argument('--linux-gib', type=int,
@@ -134,10 +239,10 @@ index cce4023..9e0ba01 100755
      parser.add_argument('--update-only', action='store_true', help='bundle: package only the files for tools/install update')
      parser.add_argument('--prebuilt', metavar='DIR|URL|auto',
 diff --git a/tools/installer-pack b/tools/installer-pack
-index dd4d81f..88180b1 100755
+index 8530737..8db50b5 100755
 --- a/tools/installer-pack
 +++ b/tools/installer-pack
-@@ -79,7 +79,7 @@ def main():
+@@ -74,7 +74,7 @@ def main():
      p.add_argument('--android-gib', type=int,
                     help='Android userdata allocation in GiB (default: board minimum)')
      p.add_argument('--linux-gib', type=int,
@@ -147,10 +252,10 @@ index dd4d81f..88180b1 100755
                     help='Print the system disk size for --layout, without packaging')
      args = p.parse_args()
 diff --git a/tools/installer/layout.py b/tools/installer/layout.py
-index 0893af6..30a1bf0 100644
+index 5cae290..e9e622c 100644
 --- a/tools/installer/layout.py
 +++ b/tools/installer/layout.py
-@@ -123,7 +123,8 @@ def validate(table):
+@@ -157,7 +157,8 @@ def validate(table):
          need(data.last == table.last, 'Unrecognized stock userdata length')
          return 'stock'
      macos = [ESP_NAME, NVRAM_NAME, MACOS_NAME]
@@ -160,7 +265,7 @@ index 0893af6..30a1bf0 100644
           'Unrecognized partition layout')
      need(data.size % GIB == 0 and CFG['android_gib'] * GIB <= data.size,
           'Unrecognized Android allocation')
-@@ -134,12 +135,16 @@ def validate(table):
+@@ -168,12 +169,16 @@ def validate(table):
          need(part.first % ALIGN == 0, f'Unaligned {part.name}')
          if i:
              need(part.first == tail[i-1].last + 1, 'Gaps in system allocation')
@@ -178,7 +283,7 @@ index 0893af6..30a1bf0 100644
      if names == ['linux_rootfs', 'linux_data']:
          return 'linux'
      if names[0] == 'linux_rootfs':
-@@ -168,15 +173,14 @@ def plan(table, layout, disk_bytes, *, android_gib=None, linux_gib=None):
+@@ -202,15 +207,14 @@ def plan(table, layout, disk_bytes, *, android_gib=None, linux_gib=None):
          parts.append(Partition(len(parts) + 1, cursor, cursor + blocks - 1, name, TYPES[name], ''))
          cursor += blocks
      if 'linux' in LAYOUT_SYSTEMS[layout]:
@@ -197,10 +302,10 @@ index 0893af6..30a1bf0 100644
          need(linux_gib is None, '--linux-gib applies only to layouts with Linux')
      add('macos_esp', GIB // SECTOR)
 diff --git a/tools/installer/main.py b/tools/installer/main.py
-index 717e0e0..a75208b 100644
+index dcd17aa..8c0eb3e 100644
 --- a/tools/installer/main.py
 +++ b/tools/installer/main.py
-@@ -150,10 +150,18 @@ class Installer:
+@@ -153,10 +153,18 @@ class Installer:
                  need(digest(self.file(role)) == self.manifest['files'][role]['sha256'], f'{role} digest differs')
                  self.verified.add(role)
  
@@ -219,16 +324,16 @@ index 717e0e0..a75208b 100644
          if not self.args.installer_image:
              self.verify_files(['installer'])
          image = self.args.installer_image or self.file('installer')
-@@ -503,6 +511,8 @@ class Installer:
+@@ -529,6 +537,8 @@ class Installer:
          if rehook:
              self.channel.reboot_bootloader()
              need(self.fb.variable('current-slot') == 'a', 'Active slot changed')
 +            if not keep:
 +                self.check_snapshot()
              self.park_boot(self.work / 'boot-target.img')
-         need(parse(self.channel.run('installer-device inspect')) == original, 'GPT changed since planning')
-         if cmd:
-@@ -835,6 +845,8 @@ class Installer:
+         self.write_table(original, new, cmd)
+         self.finish_install(new)
+@@ -875,6 +885,8 @@ class Installer:
          rehook = self.state.get('rehook_boot', True)
          self.channel.reboot_bootloader()
          need(self.fb.variable('current-slot') == 'a', 'Active slot changed')
@@ -237,7 +342,7 @@ index 717e0e0..a75208b 100644
          for part in new.parts[14:]:
              size = int(self.fb.variable('partition-size:' + part.name), 16)
              need(size == part.size, f'Fastboot has stale geometry for {part.name}')
-@@ -879,12 +891,8 @@ class Installer:
+@@ -919,12 +931,8 @@ class Installer:
          self.fb.run('reboot')
  
      def linux_next(self):
@@ -252,7 +357,7 @@ index 717e0e0..a75208b 100644
  
      def installed_version(self):
          need(all(any(p.name == name and p.kind == TYPES[name] for p in self.table.parts)
-@@ -1164,7 +1172,7 @@ def cli(argv=None):
+@@ -1299,7 +1307,7 @@ def cli(argv=None):
      p.add_argument('--bundle', type=Path, help='Local bundle produced by tools/installer-pack')
      p.add_argument('--layout', choices=LAYOUTS, default='macos')
      p.add_argument('--android-gib', type=int, help='install: Android userdata size in GiB (default: board minimum)')
@@ -261,3 +366,74 @@ index 717e0e0..a75208b 100644
      p.add_argument('--keep-android-linux', action='store_true',
                     help='install: keep every partition before macOS (Android userdata, Linux) and its data; replace '
                          'only the macOS partitions and their contents. Executes with --execute')
+diff --git a/tools/installer/setup_server.py b/tools/installer/setup_server.py
+index 38f9cc3..adea764 100644
+--- a/tools/installer/setup_server.py
++++ b/tools/installer/setup_server.py
+@@ -16,6 +16,11 @@ import traceback
+ import tablet
+ from layout import GIB, LAYOUT_SYSTEMS, LAYOUTS, MACOS_NAME, plan
+ 
++def linux_bytes(table):
++    # Validation accepts both the Arch root and existing split Linux installs.
++    return sum(p.size for p in table.parts if p.name in ('linux_rootfs', 'linux_data'))
++
++
+ RELEASE = Path('/opt/erhai/release.json')
+ UI = '/bin/erhai-installer-ui'
+ # Init returns the tablet to fastboot after a while without a mark: each user action and progress update makes one.
+@@ -195,7 +200,7 @@ class Server(tablet.Events):
+             if 'android' in LAYOUT_SYSTEMS[name]:
+                 parts.append(['android', gib(table.part('userdata').size)])
+             if 'linux' in LAYOUT_SYSTEMS[name]:
+-                parts.append(['linux', gib(table.part('linux_rootfs').size + table.part('linux_data').size)])
++                parts.append(['linux', gib(linux_bytes(table))])
+             parts.append(['macos', gib(table.part(MACOS_NAME).size)])
+             options.append(dict(id=name, parts=parts))
+         selected = self.layout if self.layout in names else names[0]
+@@ -276,7 +281,7 @@ class Server(tablet.Events):
+         if table is not None:
+             for system, name in (('macos', MACOS_NAME), ('linux', 'linux_data'), ('android', 'userdata')):
+                 if system in LAYOUT_SYSTEMS[layout]:
+-                    size = table.part(name).size + (table.part('linux_rootfs').size if system == 'linux' else 0)
++                    size = linux_bytes(table) if system == 'linux' else table.part(name).size
+                     sizes.append([system, size // GIB])
+         progress = self.new_progress()
+         seconds = sum(progress.total[n] / progress.rate(n) for n in progress.steps)
+diff --git a/tools/installer/tablet.py b/tools/installer/tablet.py
+index 853cfde..3e2677c 100644
+--- a/tools/installer/tablet.py
++++ b/tools/installer/tablet.py
+@@ -303,6 +303,19 @@ class TabletInstaller(main.Installer):
+         """unixnu.toml: the user's kept one or the layout's, with the installer's entry."""
+         text = kept.read_text() if kept else main.menu_config.generate_unixnu_toml(
+             LAYOUT_SYSTEMS[self.args.layout], board_config=self.board_toml)
++        if not kept and 'linux' in LAYOUT_SYSTEMS[self.args.layout]:
++            # Replace only the generated Linux block. Keep user-edited menus verbatim.
++            start = text.index('[[entry]]\nid = "linux"')
++            end = text.index('[[entry]]', start + 1)
++            entries = []
++            for slot, key, title in (('current', 'linux', 'Arch Linux'),
++                                     ('fallback', 'linux-fallback', 'Arch Linux (fallback)')):
++                root_dir = '/boot/erhai/' + slot
++                entries.append(f'[[entry]]\nid = "{key}"\ntitle = "{title}"\ntype = "linux"\n'
++                               f'volume = "linux_rootfs"\npath = "{root_dir}/vmlinuz"\n'
++                               f'initrd = "{root_dir}/initrd.img"\ndtb = "{root_dir}/dtb"\n'
++                               f'args_file = "{root_dir}/cmdline"\n\n')
++            text = text[:start] + ''.join(entries) + text[end:]
+         if 'id = "installer"' not in text:
+             text += menu_entry()
+         self.put_bytes(root, main.MENU, text.encode())
+@@ -392,9 +405,10 @@ class TabletInstaller(main.Installer):
+         actions.append(('partition', 'format', 'macos_esp'))
+         if not keep:
+             actions += [('partition', 'erase', 'userdata'), ('partition', 'erase', 'metadata')]
+-            # Reserved for Ubuntu and left empty: no earlier system at the same place shows in the boot menu.
++            # Only clear Linux partitions present in this fresh plan, never retained data.
+             if 'linux' in LAYOUT_SYSTEMS[self.args.layout]:
+-                actions += [('partition', 'erase', 'linux_rootfs'), ('partition', 'erase', 'linux_data')]
++                actions += [('partition', 'erase', p.name) for p in new.parts
++                            if p.name in ('linux_rootfs', 'linux_data')]
+         actions += [('partition', 'flash', 'macos_nvram'), ('download', 'assemble', MACOS_NAME),
+                     ('boot', 'files', 'macos_esp')]
+         actions.append(('boot', 'boot', 'boot_a'))

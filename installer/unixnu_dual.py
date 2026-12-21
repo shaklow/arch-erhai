@@ -12,12 +12,14 @@ import re
 import runpy
 import shlex
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import tomllib
 from types import SimpleNamespace
 import uuid
+import zlib
 
 if __package__:
     from . import ext4_sparse, flash_rootfs
@@ -66,6 +68,7 @@ def plan(layout, stock, android_gib, *, legacy_restore=False):
     """Keep the protected prefix and userdata identity. Last partition takes the remainder."""
     need(stock.sectors in layout.DISK_PRESETS.values(), 'Unrecognized 256/512 GB disk size')
     need(layout.validate(stock) == 'stock', 'Fresh installation requires a stock GPT')
+    need(layout.identify(stock)['name'] == 'opd2413', 'Arch requires the OPD2413 partition layout')
     cfg = layout.CFG
     need(android_gib >= cfg['android_gib'], 'Android userdata allocation too small')
     sectors = GIB // layout.SECTOR
@@ -201,8 +204,19 @@ def stage_root(image, part, sparse, identity, full=False):
 
 
 def check_trial(report):
-    value = re.search(r'^SDAM_B64=(\S+)$', report, re.M)
-    need(value and base64.b64decode(value[1], validate=True) == bytes(8),
+    # v0.14 stores two alternating BGRD records in macos_nvram. An empty
+    # partition cannot prove that Arch acknowledged the trial.
+    value = re.search(r'^GUARD_B64=(\S+)$', report, re.M)
+    raw = base64.b64decode(value[1], validate=True) if value else b''
+    need(len(raw) == 128, 'Missing or incomplete boot guard report')
+    newest = None
+    for record in (raw[:64], raw[64:]):
+        magic, version, seq = struct.unpack_from('<4sII', record)
+        if magic != b'BGRD' or version != 1 or zlib.crc32(record[:60]) != int.from_bytes(record[60:], 'little'):
+            continue
+        if newest is None or 0 < (seq - newest[0]) % 2**32 < 2**31:
+            newest = seq, record[12:16]
+    need(newest is not None and newest[1] == bytes(4),
          'Arch has not cleared the boot guard. Do not commit boot_a.')
 
 

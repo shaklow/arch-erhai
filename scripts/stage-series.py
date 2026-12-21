@@ -21,6 +21,11 @@ for header in ("ErhaiSeries.h", "ErhaiSeriesMenu.h"):
     patch += f"--- /dev/null\n+++ b/package/UniXNUPkg/Library/UniXNULib/{header}\n"
     patch += f"@@ -0,0 +1,{len(lines)} @@\n"
     patch += "".join("+" + line + "\n" for line in lines)
+logic = manager / "PickerLogic.h"
+layout = logic.read_text()
+if layout.count("#define PICKER_MAX_OS     4U") != 1:
+    raise SystemExit("review OS limit for installer and Arch fallback")
+logic.write_text(layout.replace("#define PICKER_MAX_OS     4U", "#define PICKER_MAX_OS     5U"))
 picker = manager / "UiPicker.c"
 ui = picker.read_text()
 needle = '  mLang ^= 1U;'

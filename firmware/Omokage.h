@@ -4,7 +4,7 @@ STATIC UINTN mArtW, mArtH, mArtY;
 STATIC VOID InkLayout (VOID)
 {
   UINTN W = mLay.w, H = mLay.h;
-  if (W > 8192 || H < 900 || mLay.count > 8)
+  if (W > 8192 || H < 900 || mLay.count > 9)
     return;
   UINTN Canvas = H - 3 * PICKER_BAND_H - H / 50;
   mArtH = W * 9 / 16;
@@ -16,6 +16,8 @@ STATIC VOID InkLayout (VOID)
   UINTN Step = mArtH * 79 / 1080;
   if (Step < PICKER_FONT_HEIGHT + 6)
     Step = PICKER_FONT_HEIGHT + 6;
+  if (Step * mLay.count > Canvas)
+    return;
   if (Top + Step * mLay.count > Canvas)
     Top = Canvas - Step * mLay.count;
   // Share the visual rectangles with the original touch hit-test.

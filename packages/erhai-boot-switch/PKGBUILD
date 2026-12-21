@@ -1,5 +1,5 @@
 pkgname=erhai-boot-switch
-pkgver=0.13.0
+pkgver=0.14.0
 pkgrel=1
 pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
 arch=('aarch64')
@@ -7,12 +7,13 @@ url='https://github.com/yzddmr6/onepluspad-2pro-macos'
 license=('BSD-2-Clause-Patent')
 depends=('glibc' 'python' 'systemd' 'util-linux')
 makedepends=('gcc')
-_commit='43924be7749f865430edbfbf91ecc5a96e1469f3'
+_commit='190aa67ffd3069f0e4b33e0123f2e9b8c246e615'
 _source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commit"
 source=(
   "boot-switch.c::$_source/tools/boot-switch/boot-switch.c"
   "build.py::$_source/tools/boot-switch/build.py"
   "handoff.h::$_source/boot/stage0/handoff.h"
+  "boot_guard.h::$_source/boot/guard/boot_guard.h"
   "config.py::$_source/boot/menu/config.py"
   "board.toml::$_source/boards/erhai/board.toml"
   "gop.toml::$_source/boards/erhai/gop.toml"
@@ -22,15 +23,16 @@ source=(
   "BSD-2-Clause-Patent.txt::$_source/LICENSES/BSD-2-Clause-Patent.txt"
 )
 sha256sums=(
-  '22568ae185453c6197a695e93b9490be27b64db493f7999169659a2c04d9546f'
+  'cf7b5c116be5bee9114b4e5dd7c2edacce0a35ad126197d509718610d44e8587'
   '7383a152ba5ffe2fb9f1f29402c5413afaccc459abec881c07a6cab3e83235f8'
-  'ce57738c37324201cefb47730d656c0de540511a771cfe4e98a02976f240e966'
+  '393990ed46c5a86a4b7f050fc7df5a531e4deb4bbfcf93b1a006b85a80586bbd'
+  '3747a56ddbd7673682ec04c9166660431d5c5eeffd0437d3e0c272cd557e2856'
   '1531d9e732c950a844e071b1b2c9e5034678e88d2ed74f541b7e08ed5769c30a'
-  'a4f051b62dae6eb6ab5d11f2cf3e07f9d6ada9da7a59158b1a2ccae85919221e'
+  '88d1bb091a77a3cedc3089eca90bf63b8fbdbdcf3d5608bf17236b9f21168987'
   '9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b'
-  '015af69fb6475a8effc3f7857d60663dd2333eb9c4fab413990c3050dbc2b1b8'
-  'c4c3abaf39cec6889eda0e372ef887e4cf78bcde8255c7c5f684a94dadc8cead'
-  'a8402da1a78ac67699cc510d0730b8a75ad96b52d9f3d9d90417b38a9db755b0'
+  'dd4812e8784f74c5f1e488a60d31559ef7f09c38370dc3b4265be5daa61e4d8e'
+  '6bb5fc65d62b9215e1cf3c55c7750fa351e54e39ba9aeeeffe7015179d88deeb'
+  'e4e2d08053da93e3f21dfd23c3b6a8a5beb65f9d2974f36755267935eb226089'
   'd819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0'
 )
 
@@ -38,6 +40,7 @@ prepare() {
   install -Dm644 "$srcdir/boot-switch.c" "$srcdir/upstream/tools/boot-switch/boot-switch.c"
   install -Dm644 "$srcdir/build.py" "$srcdir/upstream/tools/boot-switch/build.py"
   install -Dm644 "$srcdir/handoff.h" "$srcdir/upstream/boot/stage0/handoff.h"
+  install -Dm644 "$srcdir/boot_guard.h" "$srcdir/upstream/boot/guard/boot_guard.h"
   install -Dm644 "$srcdir/config.py" "$srcdir/upstream/boot/menu/config.py"
   install -Dm644 "$srcdir/board.toml" "$srcdir/upstream/boards/erhai/board.toml"
   install -Dm644 "$srcdir/gop.toml" "$srcdir/upstream/boards/erhai/gop.toml"

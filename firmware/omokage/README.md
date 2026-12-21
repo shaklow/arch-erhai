@@ -16,7 +16,7 @@ The menu adapts to the landscape display. Touch and keyboard selection use the s
 
 ## Regenerating the Chinese menu
 
-Normal builds read `han.bin` directly. It contains 80 character masks at 64 × 64 with two bits per pixel. To regenerate it from the repository root, install Pillow and fonttools and provide a licensed copy of Aa 玫瑰庄园体 1.000 and a pinned UniXNU checkout.
+Normal builds read `han.bin` directly. It contains 83 character masks at 64 × 64 with two bits per pixel. To regenerate it from the repository root, install Pillow and fonttools and provide a licensed copy of Aa 玫瑰庄园体 1.000 and a pinned UniXNU checkout.
 
 ```sh
 python3 scripts/omokage-han.py /path/to/aameiguizhuangyuanti.ttf "$MACOS_PROJECT/firmware/boot-manager/generated/PickerAssets.h" firmware/omokage/han.bin

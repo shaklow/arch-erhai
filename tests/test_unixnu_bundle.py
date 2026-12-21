@@ -26,7 +26,7 @@ class UnixnuBundleTests(unittest.TestCase):
             original = {
                 "format": 2,
                 "layout": layout,
-                "version": "0.13.0",
+                "version": "0.14.0",
                 "files": {
                     "stage0": {"name": "stage0.bin"},
                     "uefi_esp": {"name": "uefi-esp.img"},
@@ -42,7 +42,7 @@ class UnixnuBundleTests(unittest.TestCase):
             }
             old = {**original, "version": "0.12.2"}
             manifest_path.write_text(json.dumps(old))
-            with self.assertRaisesRegex(ValueError, r"expected a macOS 0\.13\.0 installer bundle"):
+            with self.assertRaisesRegex(ValueError, r"expected a macOS 0\.14\.0 installer bundle"):
                 stage_menu(bundle)
             self.assertEqual(json.loads(manifest_path.read_text()), old)
             self.assertFalse((bundle / "unixnu-arch.toml").exists())
@@ -83,7 +83,7 @@ class UnixnuBundleTests(unittest.TestCase):
             bundle = Path(work)
             manifest = bundle / "install.json"
             original = json.dumps({"format": "update-1", "layout": "android-linux-macos",
-                                   "version": "0.13.0", "files": {}})
+                                   "version": "0.14.0", "files": {}})
             manifest.write_text(original)
             with self.assertRaisesRegex(ValueError, "format-2"):
                 stage_menu(bundle)
