@@ -1,6 +1,6 @@
 # Arch Erhai
 
-面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.13.0 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 [Arch Linux ARM 官方 Mesa](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/desktop.md#erhai-graphics)（通过 `phonewave-image-erhai` 跟踪上游依赖），也可选最小 Arch 系统。
+面向一加平板 2 Pro 国行版（OPD2413，代号 `erhai`）的 Arch Linux ARM 项目。使用 UniXNU v0.14.0 引导和 Denial Mobile 的 Perpetua 内核。默认桌面采用 Phonewave 服务、首次登录向导和 [Arch Linux ARM 官方 Mesa](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/desktop.md#erhai-graphics)（通过 `phonewave-image-erhai` 跟踪上游依赖），也可选最小 Arch 系统。
 
 **仍待实机验证。四种全新安装都会重新分区并清空用户数据。** 请先在其他设备上备份个人文件和原厂镜像。已有系统请先看[更新与恢复](#更新与恢复)。
 
@@ -31,7 +31,7 @@ export ARCH_ERHAI="$PWD"
 
 ![UniXNU Omokage 菜单模拟预览](https://raw.githubusercontent.com/shaklow/arch-erhai/arch-erhai-unixnu/firmware/omokage/preview.png)
 
-[中文菜单预览](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/firmware/omokage/chinese.png)中，英文菜单沿用 Dersu Uzala 笔刷体，汉字使用 Aa 玫瑰庄园体，内核版本号保留常规字体。中文字体仅供非商业使用，仓库只收录菜单所需的 80 个汉字位图。
+[中文菜单预览](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/firmware/omokage/chinese.png)中，英文菜单沿用 Dersu Uzala 笔刷体，汉字使用 Aa 玫瑰庄园体，内核版本号保留常规字体。中文字体仅供非商业使用，仓库只收录菜单所需的 83 个汉字位图。
 
 主题来自 [CECHAMO81](https://github.com/CECHAMO81/Omokage_Grub_Theme)，插画作者为 [Rella](https://www.pixiv.net/en/users/163536)。初音未来 © Crypton Future Media, INC.，美术素材遵循原作署名和非商业使用条件。
 
@@ -39,7 +39,7 @@ export ARCH_ERHAI="$PWD"
 
 **Arch** 默认使用 `linux-erhai`，集成 Ubuntu 快充和 Denial PLC，适用于 C.34 QBG。升级前请核对[电量计类型](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/erhai-variants.md)。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)从同一正式源可选装 `linux-erhai-lts`（Denial 充电，项目备用系列，与主力版共享 Perpetua 基线），然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
-**macOS** 当前适配 v0.13.0（macOS 27.3 正式版）。从 v0.12.x 或更早版本升级必须重装 macOS，**会清空 macOS 文件和设置**。单根分区用户请先备份，使用带补丁的完整包，按[保留 Arch 和 Android 的迁移指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)核对布局并预览。仅更新 Arch 无需重装 macOS。
+**macOS** 已适配 UniXNU v0.14.0。从 v0.13.x 升级请先备份，再按[电脑端保留数据更新指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)预览同布局更新。平板端“重装 macOS”会清空 macOS 数据。新版启动计数需要 `erhai-boot-switch >= 0.14.0`。Arch 的平板安装入口仍在测试，未发布专用安装镜像。
 
 **恢复** 保留安装器生成的私人安装包、备份和完整工作目录。试启动失败时不要提交常驻引导。按对应安装指南恢复，原厂分区表和启动镜像备份无法恢复个人文件。旧 SDDM 或 UKI/rEFInd 安装请先备份，切换方案需按目标模式重新部署。
 
