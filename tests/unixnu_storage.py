@@ -55,6 +55,9 @@ for size in new.DISK_PRESETS.values():
             tablet = dict(state, mode='install', esp=True,
                           completed=['erase:linux_rootfs', 'files:macos_esp', 'boot:boot_a'])
             assert planned_root(new, tablet, 'test', root.size, mode).guid == after.parts[15].guid
+            reject(planned_root, new, dict(tablet, arch_sha256='a'*64), 'test', root.size)
+            reject(planned_root, new, dict(tablet, completed=tablet['completed'] + ['arch:linux_rootfs']),
+                   'test', root.size)
             for key in tablet['completed']:
                 incomplete = dict(tablet, completed=[c for c in tablet['completed'] if c != key])
                 reject(planned_root, new, incomplete, 'test', root.size)

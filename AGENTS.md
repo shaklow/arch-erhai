@@ -63,3 +63,8 @@ Pair the OPD2413 kernel with erhai-overrides and alsa-ucm-phonewave. Keep the Pa
 - Run `python3 -m unittest discover -s tests`. The [unified-root run](https://github.com/shaklow/arch-erhai/actions/runs/49190225622) also exercises the patched upstream installer and offline ext4 growth.
 - See [desktop validation](docs/desktop.md#verified-arm64-artifacts) for the exact native commands and artifact. First attempt failed on /dev/fd after pacstrap. Re-mounting proc and dev for setup fixed it. Preserve the target's service masks before archiving.
 - If publication receives HTTP 403 on a historical workflow revision, verify the artifact SHA and the exact source run, use a lightweight input tag on that commit, and dispatch publish-unixnu.yml with that run ID. The workflow checks the existing tag before release. [Successful publication](https://github.com/shaklow/arch-erhai/actions/runs/49077049993).
+
+## Tablet releases
+
+- Keep the host bundle separate. The tablet release overlay in `tablet/pack.py` adds automatic deployment only to fresh OPD2413 Linux + macOS layouts. Never use a receipt containing `arch_sha256` for a manual flash. Verify the pinned upstream checksums, initial download failure, install, resume and macOS reinstall with `python3 tablet/check.py PATCHED`.
+- Build the root and UI in tablet.yml and tablet-ui.yml. Record a new immutable tag and the two successful run IDs in `tablet/revision`. The stage workflow constructs and checks a draft. Inspect its assets before publishing. Retain all published assets at their original URLs for recovery. No Apple inputs, credentials, signing keys or device backups belong in these releases.

@@ -13,6 +13,8 @@ Source builds include the [Omokage picker](firmware/omokage/README.md) with the 
 - [Arch + macOS](docs/unixnu.md) uses `linux-macos` with the patched installer. It keeps a 16 GiB userdata placeholder by default and omits Android from Stage 0 and the menu.
 - [Android + Arch + macOS](docs/unixnu.md) uses the [patched UniXNU installer](scripts/prepare-unixnu.sh) for both installation and macOS updates. macOS is the default.
 
+For fresh OPD2413 installs with macOS, the [experimental tablet installer](docs/unixnu.md#平板端自动安装) downloads and deploys Arch automatically. **Clean installation erases all data.** Existing v0.13.x installations should use the computer updater.
+
 Arch tracks Denial Mobile’s [linux-perpetua](https://github.com/denialwm/linux-perpetua) for Erhai. Each series has its own kernel, DTB, initramfs and command line on ext4. Updates replace that series in place. Install another series for a separate recovery kernel.
 
 New installs share one ext4 partition across Arch, applications and home directories. The 60 GiB base image expands offline before flashing. Updates preserve existing split layouts. On unified triple-boot systems, use the patched installer for every macOS update. [Offline installation, upgrade and recovery checks](https://github.com/shaklow/arch-erhai/actions/runs/49190225622)

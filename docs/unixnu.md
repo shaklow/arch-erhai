@@ -6,6 +6,25 @@
 
 适用于 OnePlus Pad 2 Pro OPD2413 的 `linux-macos` 和 `android-linux-macos` 布局。上游安装器负责 Stage 0、macOS 和 ESP。Arch 桌面版使用 Phonewave ARM64 rootfs 和 [Arch Linux ARM 官方 Mesa](desktop.md#erhai-graphics)，从 `linux_rootfs` 的 ext4 读取 `vmlinuz`、`initrd.img`、`dtb` 和 `cmdline`。本分支的真机启动与切换待验收。
 
+## 平板端自动安装
+
+**实验版，仅限国行 OPD2413，未实机验证。全新安装会重新分区并清空数据，包括原有 Arch、Android 和 macOS。** 已安装系统请看[保留数据升级](#增量升级-macos-和-unixnu)。不含 macOS 的布局仍使用电脑端流程。
+
+1. 备份到设备外，确认已解锁、原厂 C.34、活动槽 A、电量充足并接电。按下文[全新安装前检查](#全新安装前检查)核对快照状态，非 `none` 时停止。准备能访问 GitHub Releases 和 Apple 下载服务的 Wi-Fi。
+2. 从[同一个预发布版本](https://github.com/shaklow/arch-erhai/releases/tag/tablet-v0.14.0-1)下载 `installer.img` 和 `SHA256SUMS`。其余附件由平板按需下载。在只有这一台设备的 bootloader fastboot 环境下运行以下命令，校验失败时停止。
+
+```bash
+grep '  installer.img$' SHA256SUMS | sha256sum --check --strict - && fastboot boot installer.img
+```
+
+3. 在平板连接 Wi-Fi，选择 **Arch Linux + macOS** 或 **Android + Arch Linux + macOS**。核对容量和清除范围后再长按确认。安装器在改写 GPT 前下载并校验 Arch，自动格式化新建的 `linux_rootfs`，部署 Denial 桌面、内核、固件和启动文件，写入本机 PARTUUID，再组装 macOS。不要将安装镜像刷到 boot 分区。
+4. 安装完成后从 Omokage 选择 Arch Linux，按 Phonewave 向导创建用户。**到此为止，不要再执行下面的电脑制包和 rootfs 刷写命令。** 进入系统后按[真机验收](#真机验收)检查启动计数。
+5. 中断后保留原镜像和日志，重新临时启动同一版本，按提示继续。不要改用其他版本或重选全新安装绕过校验。ESP 中的 `EFI/erhai-installer/arch-install-state.json` 仅作安装记录。恢复备份和日志在同目录，请勿公开。
+
+平板菜单“安装与更新”依赖配套 ESP 环境。更新 macOS 或仅重装 macOS 均不会重新部署 Arch，后者会清除 macOS 数据。日常 Arch 更新使用 `sudo pacman -Syu`。上游原版镜像和仅应用电脑端补丁的构建均不含本项目的自动部署模块。
+
+## 电脑端安装
+
 ## 准备上游安装包
 
 **所有新装模式都使用单一 ext4 根分区。** 两种含 macOS 的布局都将上游的 `linux_rootfs` 与 `linux_data` 预算合并。使用相同容量参数时，ESP、NVRAM 与 macOS 的起止位置保持不变，分区编号会改变。已有双分区设备不会自动合并。不要删除分区或在已有系统上运行全新安装流程。
@@ -195,14 +214,6 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 核对 Installed、Candidate、System 和 boot_a。更换系统时仅替换 APFS System 与 Preboot，保留 Data，容器需约 20 GiB 可用空间，主机还需容纳 disk.sparse。若出现 GPT、Android、Arch 或 Data 擦写计划，立即停止。v0.12.x 或更早版本未经本项目验证，不要套用此升级路径。
 
 新版用 `macos_nvram` 保存启动失败次数，PMIC 信箱仍用于一次性切换。升级前准备好 `erhai-boot-switch >= 0.14.0`，升级后在 Arch 核对版本并按下文验收。仅更新 Arch 软件包不会升级引导固件。
-
-### 平板端安装与更新（实验性）
-
-仅限含 macOS 的布局。请按[上游自托管步骤](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md#在平板上试装未发布的版本)从同一份补丁源码生成四个预构建归档、校验清单与 `installer.img`，使用 `--prebuilt-sums` 和 `--release-base` 指向配套资源。不要混用官方安装镜像或官方归档。尚未发布 Arch 专用平板镜像。原版安装器按上游 Linux 双分区规划。
-
-平板安装器可预留单个 `linux_rootfs`，Arch 系统仍须另行准备和刷写。全新安装会清除数据。仅当 ESP 有配套安装环境且菜单已配置时才有“安装与更新”入口。电脑更新保留原菜单，不会凭空添加安装环境。Arch 单系统、Android + Arch 继续使用各自的电脑端流程。
-
-平板端全新安装成功后，补丁安装器在 `macos_esp` 上保留 `EFI/erhai-installer/arch-install-state.json`。从 macOS 只读挂载该 ESP，将文件复制到电脑全新工作目录的 `$INSTALL_WORK/install-state.json`。按实际选择设置 `LAYOUT` 和 `DEVICE_SERIAL`，从上文读取 PARTUUID 的步骤继续。该文件记录当次安装的序列号、分区 GUID 和完成状态，不可用临时 `state.json` 替代。**仅限刚预留的空分区，刷写会清空整个 Arch 根分区。** 已安装 Arch、重装 macOS 或更新系统时不要复用该文件。
 
 ### 电脑端更新命令
 

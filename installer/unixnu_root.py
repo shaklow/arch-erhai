@@ -23,6 +23,8 @@ def planned_root(layout, state, serial, size, expected_layout=None):
          (expected_layout is None or state['layout'] == expected_layout),
          'Wrong layout or device')
     steps = state['completed']
+    need('arch_sha256' not in state and 'arch:linux_rootfs' not in steps,
+         'Tablet installation manages this Arch root. Refusing to overwrite it.')
     host = 'flash-boot:boot_a' in steps
     tablet = (state.get('mode') == 'install' and state.get('esp') is True and
               {'erase:linux_rootfs', 'files:macos_esp', 'boot:boot_a'}.issubset(steps))
