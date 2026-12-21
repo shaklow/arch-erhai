@@ -1,0 +1,39 @@
+name: Prepare tablet Arch payload
+on:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths: [tablet/rootfs.sh, .github/workflows/tablet.yml]
+  workflow_dispatch:
+    inputs:
+      desktop:
+        description: Verified Phonewave run
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch verified desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.desktop || '50587465953' }}
+        run: |
+          set -eu
+          [[ $RUN =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/build-desktop.yml" and .head_branch == "arch-erhai-unixnu" and
+            .head_repository.full_name == $repo and .conclusion == "success" and .event != "pull_request"'
+          gh run download "$RUN" -n arch-erhai-phonewave-aarch64 -D desktop
+          (cd desktop && sha256sum -c arch-erhai-phonewave-aarch64.sha256)
+      - run: sudo unshare --mount --propagation private bash tablet/rootfs.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tablet-root
+          path: payload/
+          compression-level: 0
+          if-no-files-found: error
