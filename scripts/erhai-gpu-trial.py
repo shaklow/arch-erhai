@@ -22,15 +22,25 @@ def value(path):
     return path.read_text().strip()
 
 
+def set_floor(path, target):
+    # cpufreq_notifier_min schedules policy->update on a workqueue.
+    path.write_text(f'{target}\n')
+    deadline = time.monotonic() + 2
+    while True:
+        actual = int(value(path))
+        if actual == target:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f'{path}: expected {target} kHz, still {actual} after 2s')
+        time.sleep(0.02)
+
+
 def restore(path, before, trial):
     current = int(value(path))
-    if current == before:
-        return
-    if current != trial:
+    if current not in (before, trial):
         raise RuntimeError(f'{path} changed externally to {current}, check original {before}')
-    path.write_text(f'{before}\n')
-    if int(value(path)) != before:
-        raise RuntimeError(f'Could not restore {path} to {before}')
+    # Cancel a pending request even if interrupted before its first readback.
+    set_floor(path, before)
 
 
 @contextmanager
@@ -51,13 +61,12 @@ def cpu_trial(cpu):
     changed = []
     try:
         for path, original, target in plan:
-            print(f'{path}: {original} -> {target} kHz', file=sys.stderr, flush=True)
             changed.append((path, original, target))
-            path.write_text(f'{target}\n')
-            if int(value(path)) != target:
-                raise RuntimeError(f'Unexpected readback for {path}')
+            set_floor(path, target)
+            print(f'{path}: {original} -> {target} kHz confirmed', file=sys.stderr, flush=True)
         yield
     finally:
+        failure = sys.exc_info()[1]
         errors = []
         for change in reversed(changed):
             try:
@@ -65,19 +74,37 @@ def cpu_trial(cpu):
             except (ValueError, OSError, RuntimeError) as exc:
                 errors.append(str(exc))
         if errors:
-            raise RuntimeError('; '.join(errors))
+            cause = f'Trial stopped: {failure!r}. ' if failure else ''
+            raise RuntimeError(cause + 'Restore failed: ' + '; '.join(errors))
         print('CPU floors restored', file=sys.stderr)
 
 
 def sample(cpu, gpu, temp, seconds):
+    warned = set()
+
+    def reading(path):
+        try:
+            return int(value(path))
+        except (OSError, ValueError) as exc:
+            if path not in warned:
+                print(f'Missing sample at {path}: {exc}. Leaving blank.', file=sys.stderr)
+                warned.add(path)
+            return None
+
     writer = csv.writer(sys.stdout)
     writer.writerow(['elapsed_s', 'policy0_khz', 'policy6_khz', 'gpu_hz', 'gpuss0_mC'])
+    print(f'Trial started: {seconds}s (Ctrl+C to stop)', file=sys.stderr, flush=True)
     start = time.monotonic()
+    report = 30
     while (elapsed := time.monotonic() - start) < seconds:
-        clocks = [value(cpu / p / 'scaling_cur_freq') for p in FLOORS]
-        writer.writerow([round(elapsed, 3), *clocks, value(gpu / 'cur_freq'), value(temp)])
+        if elapsed >= report:
+            print(f'{seconds - report}s remaining', file=sys.stderr, flush=True)
+            report += 30
+        clocks = [reading(cpu / p / 'scaling_cur_freq') for p in FLOORS]
+        writer.writerow([round(elapsed, 3), *clocks, reading(gpu / 'cur_freq'), reading(temp)])
         sys.stdout.flush()
         time.sleep(0.1)
+    print(f'Trial completed: {elapsed:.1f}s', file=sys.stderr)
 
 
 def stop(signum, frame):
