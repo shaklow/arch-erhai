@@ -37,3 +37,4 @@ class PhonewaveIntegration(unittest.TestCase):
         self.assertIn("usr/bin/slot-success", excluded)
         self.assertIn("usr/lib/slot-success/*", excluded)
         self.assertNotIn("denial.service", masks)
+        self.assertTrue(masks.isdisjoint({"sshd.service", "sshd.socket"}))

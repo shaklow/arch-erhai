@@ -70,8 +70,7 @@ for repo in core extra alarm aur; do
     printf '\n[%s]\nServer = %s/$arch/$repo\n' "$repo" "$mirror" >>build.conf
 done
 mkdir -p "$root/etc/systemd/system"
-# No running systemd in the fresh target. Let pacman finish its enable
-# hook before masking the rescue services. Block Android slot writes up front.
+# Block Android slot writes before the initial package transaction.
 ln -s /dev/null "$root/etc/systemd/system/slot-success.service"
 pacstrap -GM -C "$work/build.conf" "$root" "${packages[@]}" python mkinitcpio \
     mpv gst-plugins-base gst-plugins-good gst-plugins-bad
@@ -133,6 +132,7 @@ while read -r action unit; do
     grep -Fxq "$unit" "$profile/masks" && continue
     systemctl --root="$root" enable "$unit"
 done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
+[[ $(systemctl --root="$root" is-enabled sshd.service) == enabled ]]
 # Check actual target units without starting services or touching the host.
 generated=$(chroot "$root" mktemp -d)
 chroot "$root" /usr/lib/systemd/system-generators/erhai-phonewave "$generated"

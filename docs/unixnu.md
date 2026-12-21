@@ -229,6 +229,18 @@ python3 tools/install update "${update_args[@]}"
 
 仅在版本、设备和计划都正确且备份完整时执行 `python3 tools/install update "${update_args[@]}" --execute`。更新不传分区容量参数。不要使用 `--erase-android`。保留 `$UPDATE_WORK/update-backup`。若安装器拒绝当前布局或启动镜像，停止操作，切勿用全新安装绕过检查。
 
+## SSH
+
+新构建的 Phonewave 镜像随系统启动 `sshd.service`，沿用上游密钥认证。镜像不含主机私钥。首次登录前，先在平板上把自己的公钥加入目标用户的 `~/.ssh/authorized_keys`。无需启用 `sshd.socket`。
+
+旧镜像的屏蔽保存在本机，软件包更新会保留用户的服务设置。先检查 `systemctl is-active sshd.service` 和 `systemctl is-enabled sshd.service`。已运行且已启用的设备无需操作。旧镜像仍有屏蔽时，在本机执行
+
+```sh
+sudo systemctl unmask sshd.service sshd.socket
+sudo systemctl enable --now sshd.service
+systemctl is-active sshd.service
+```
+
 ## A/B 槽位重试与 UniXNU 启动计数
 
 如果重启几次后活动槽从 A 变为 B，先检查 Android 引导加载器记录的槽位状态。无需重启，在 Arch 里从本仓库根目录执行 `sudo python3 scripts/slot-status.py`。它只读 GPT，按 [Denial 的高通位定义](https://github.com/denialwm/phonewave/blob/main/services/boot/slot-success/slot-success)解析两个 boot 分区。若已在 bootloader fastboot，可查询：

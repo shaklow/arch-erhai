@@ -24,6 +24,8 @@ def verify(archive, profile="minimal"):
                  (profile_dir / "masks").read_text().splitlines()}
         required.update(masks)
         links["./etc/systemd/system/multi-user.target.wants/denial.service"] = "denial.service"
+        links["./etc/systemd/system/multi-user.target.wants/sshd.service"] = "sshd.service"
+        config_lines["./etc/ssh/sshd_config.d/10-phone.conf"] = b"PasswordAuthentication no"
         links["./usr/lib/systemd/system/multi-user.target.wants/erhai-charge.service"] = "erhai-charge.service"
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/steinerd", "./usr/bin/hexagonrpcd"})
         arm64_binaries.update({"./usr/bin/" + binary for binary in
@@ -79,6 +81,10 @@ def verify(archive, profile="minimal"):
                     "usr/bin/erhai-power", "usr/bin/erhai-video",
                 }:
                     raise ValueError(f"unexpected optional package in base image: {name}")
+                if (profile == "phonewave" and name in {"./etc/systemd/system/sshd.service",
+                                                       "./etc/systemd/system/sshd.socket"}
+                        and member.issym() and member.linkname == "/dev/null"):
+                    raise ValueError(f"masked SSH unit {name}")
                 if profile == "phonewave" and name in {
                     "./usr/bin/slot-success", "./usr/lib/slot-success/qbootctl",
                     "./etc/systemd/sleep.conf.d/90-erhai.conf",
