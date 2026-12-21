@@ -202,6 +202,8 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 平板安装器可预留单个 `linux_rootfs`，Arch 系统仍须另行准备和刷写。全新安装会清除数据。仅当 ESP 有配套安装环境且菜单已配置时才有“安装与更新”入口。电脑更新保留原菜单，不会凭空添加安装环境。Arch 单系统、Android + Arch 继续使用各自的电脑端流程。
 
+平板端全新安装成功后，补丁安装器在 `macos_esp` 上保留 `EFI/erhai-installer/arch-install-state.json`。从 macOS 只读挂载该 ESP，将文件复制到电脑全新工作目录的 `$INSTALL_WORK/install-state.json`。按实际选择设置 `LAYOUT` 和 `DEVICE_SERIAL`，从上文读取 PARTUUID 的步骤继续。该文件记录当次安装的序列号、分区 GUID 和完成状态，不可用临时 `state.json` 替代。**仅限刚预留的空分区，刷写会清空整个 Arch 根分区。** 已安装 Arch、重装 macOS 或更新系统时不要复用该文件。
+
 ### 电脑端更新命令
 
 使用与目标版本匹配的补丁安装器和同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`。先备份并预览。安装器会检查系统盘输入和启动镜像，更新可能重写 boot_a 和 ESP 启动组件。兼容更新保留用户数据和原有菜单。

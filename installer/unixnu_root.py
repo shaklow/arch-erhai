@@ -22,12 +22,16 @@ def planned_root(layout, state, serial, size, expected_layout=None):
     need(state['layout'] in MAC_LAYOUTS and state['serial'] == serial and
          (expected_layout is None or state['layout'] == expected_layout),
          'Wrong layout or device')
-    need(not state.get('keep_android_linux') and 'flash-boot:boot_a' in state['completed'],
+    steps = state['completed']
+    host = 'flash-boot:boot_a' in steps
+    tablet = (state.get('mode') == 'install' and state.get('esp') is True and
+              {'erase:linux_rootfs', 'files:macos_esp', 'boot:boot_a'}.issubset(steps))
+    need(not state.get('keep_android_linux') and (host or tablet),
          'Expected a completed fresh install')
     saved = state['table']
     parts = [layout.Partition(**p) for p in saved['parts']]
     table = layout.Table(**{**saved, 'parts': parts})
-    need(layout.validate(table) == 'linux-macos' and
+    need(layout.identify(table)['name'] == 'opd2413' and layout.validate(table) == 'linux-macos' and
          [p.name for p in parts[15:]] == ['linux_rootfs', 'macos_esp', 'macos_nvram', 'macos'],
          'Expected a unified Linux root')
     part = table.part('linux_rootfs')

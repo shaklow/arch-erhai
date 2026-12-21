@@ -180,10 +180,23 @@ index 30a2f07..aab2506 100644
              restore = self.app(action='restore-android', apply=apply, table=after)
              restore.args.backup = app.work / 'backup'
 diff --git a/tests/installer/test_tablet.py b/tests/installer/test_tablet.py
-index ebd84c9..911d35b 100644
+index ebd84c9..0d2763c 100644
 --- a/tests/installer/test_tablet.py
 +++ b/tests/installer/test_tablet.py
-@@ -369,7 +369,13 @@ class TabletFlows(unittest.TestCase):
+@@ -365,11 +365,26 @@ class TabletFlows(unittest.TestCase):
+                     tablet.BACKUP + '/android/boot_a.img', *(tablet.DIR + '/' + name for name in tablet.ENV)):
+             self.assertIn(rel, files)
+         self.assertNotIn(tablet.STATE, files)
++        if 'linux' in LAYOUT_SYSTEMS[layout]:
++            receipt = json.loads(files[tablet.ARCH_STATE])
++            self.assertEqual(receipt['mode'], 'install')
++            self.assertIn('boot:boot_a', receipt['completed'])
++            self.assertIn('erase:linux_rootfs', receipt['completed'])
++            root = next(p for p in receipt['table']['parts'] if p['name'] == 'linux_rootfs')
++            self.assertEqual(root['guid'], t.table.part('linux_rootfs').guid)
++        else:
++            self.assertNotIn(tablet.ARCH_STATE, files)
+         main.identity.unpack(files[main.identity.FILE])
          menu = files[main.MENU].decode()
          self.assertIn('id = "installer"', menu)
          self.assertIn('args_file = "/EFI/erhai-installer/cmdline"', menu)
@@ -198,7 +211,7 @@ index ebd84c9..911d35b 100644
          self.assertIn(json.loads(files[tablet.BACKUP + '/backup.json'])['android_source'],
                        ('current-stock-layout', 'host-archive'))
          self.assertEqual(files[tablet.BACKUP + '/android/boot_a.img'], self.android_boot)
-@@ -449,7 +455,7 @@ class TabletFlows(unittest.TestCase):
+@@ -449,7 +464,7 @@ class TabletFlows(unittest.TestCase):
                  hosted = self.host_writes(layout)
                  # INST1: no parked installer before the GPT changes and no trial boot (its menu writes go with it);
                  # the ESP is formatted right after the GPT, for the backup and the resume state; its files follow the
@@ -207,7 +220,7 @@ index ebd84c9..911d35b 100644
                  expected = [w for w in hosted[1:] if w != 'trial']
                  expected = collapse([w for w in expected if w != 'macos_esp'][:1] + ['macos_esp'] +
                                      [w for w in expected[1:] if w != 'macos_esp'])
-@@ -457,7 +463,7 @@ class TabletFlows(unittest.TestCase):
+@@ -457,7 +472,7 @@ class TabletFlows(unittest.TestCase):
                  expected[at:at] = ['macos_esp']
                  if 'linux' in LAYOUT_SYSTEMS[layout]:
                      at = expected.index('macos_nvram')
@@ -216,7 +229,7 @@ index ebd84c9..911d35b 100644
                  self.assertEqual(hosted[0], 'boot_a')
                  self.assertEqual(self.tablet_writes(t), expected)
                  self.assertEqual(t.events[-1], ('reboot',))
-@@ -487,7 +493,7 @@ class TabletFlows(unittest.TestCase):
+@@ -487,7 +502,7 @@ class TabletFlows(unittest.TestCase):
              app.run()
          keys = order
          self.assertEqual(keys, ['table:gpt', 'format:macos_esp', 'erase:userdata', 'erase:metadata'] +
@@ -225,6 +238,15 @@ index ebd84c9..911d35b 100644
                           ['flash:macos_nvram', 'assemble:macos', 'files:macos_esp', 'boot:boot_a'])
          for index, key in enumerate(keys):
              with self.subTest(stop_after=key):
+@@ -524,6 +539,8 @@ class TabletFlows(unittest.TestCase):
+                 for files in (mine, theirs):
+                     files.pop(main.identity.FILE)
+                     files.pop(tablet.LOG, None)
++                    # Each checked receipt carries its own randomly assigned PARTUUIDs.
++                    files.pop(tablet.ARCH_STATE, None)
+                     files.pop(tablet.SAVED + '/identity/IDENTITY.BIN', None)
+                 self.assertEqual(sorted(mine), sorted(theirs))
+                 self.assertEqual({k: v for k, v in mine.items() if 'backup/' not in k},
 diff --git a/tools/build b/tools/build
 index 5322aaa..4d6a4ed 100755
 --- a/tools/build
@@ -401,10 +423,18 @@ index 38f9cc3..adea764 100644
          progress = self.new_progress()
          seconds = sum(progress.total[n] / progress.rate(n) for n in progress.steps)
 diff --git a/tools/installer/tablet.py b/tools/installer/tablet.py
-index 853cfde..3e2677c 100644
+index 853cfde..3851d9d 100644
 --- a/tools/installer/tablet.py
 +++ b/tools/installer/tablet.py
-@@ -303,6 +303,19 @@ class TabletInstaller(main.Installer):
+@@ -32,6 +32,7 @@ from transport import ABL_CMDLINE, LocalFastboot, LocalSerial, quote
+ REPO = main.REPO
+ DIR = 'EFI/erhai-installer'
+ STATE = DIR + '/state.json'
++ARCH_STATE = DIR + '/arch-install-state.json'
+ BACKUP = DIR + '/backup'
+ SAVED = DIR + '/work'
+ LOG = DIR + '/install.log'
+@@ -303,6 +304,19 @@ class TabletInstaller(main.Installer):
          """unixnu.toml: the user's kept one or the layout's, with the installer's entry."""
          text = kept.read_text() if kept else main.menu_config.generate_unixnu_toml(
              LAYOUT_SYSTEMS[self.args.layout], board_config=self.board_toml)
@@ -424,7 +454,7 @@ index 853cfde..3e2677c 100644
          if 'id = "installer"' not in text:
              text += menu_entry()
          self.put_bytes(root, main.MENU, text.encode())
-@@ -392,9 +405,10 @@ class TabletInstaller(main.Installer):
+@@ -392,9 +406,10 @@ class TabletInstaller(main.Installer):
          actions.append(('partition', 'format', 'macos_esp'))
          if not keep:
              actions += [('partition', 'erase', 'userdata'), ('partition', 'erase', 'metadata')]
@@ -437,3 +467,14 @@ index 853cfde..3e2677c 100644
          actions += [('partition', 'flash', 'macos_nvram'), ('download', 'assemble', MACOS_NAME),
                      ('boot', 'files', 'macos_esp')]
          actions.append(('boot', 'boot', 'boot_a'))
+@@ -515,6 +530,10 @@ class TabletInstaller(main.Installer):
+ 
+     def finish(self):
+         with self.esp(write=True) as root:
++            # Preserve the verified GPT and serial for the separate Arch rootfs step.
++            if self.mode == 'install' and 'linux' in LAYOUT_SYSTEMS[self.args.layout]:
++                need('boot:boot_a' in self.state['completed'], 'Incomplete tablet install')
++                self.put_bytes(root, ARCH_STATE, json.dumps(self.state, indent=2).encode() + b'\n')
+             (root / STATE).unlink(missing_ok=True)
+         print('Installation written; boot_a written last and read back.', flush=True)
+         self.fb.run('reboot')

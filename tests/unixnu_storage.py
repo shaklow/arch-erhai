@@ -52,6 +52,14 @@ for size in new.DISK_PRESETS.values():
             state = dict(layout=mode, serial='test', completed=['flash-boot:boot_a'],
                          table=asdict(after))
             assert planned_root(new, state, 'test', root.size, mode).size == root.size
+            tablet = dict(state, mode='install', esp=True,
+                          completed=['erase:linux_rootfs', 'files:macos_esp', 'boot:boot_a'])
+            assert planned_root(new, tablet, 'test', root.size, mode).guid == after.parts[15].guid
+            for key in tablet['completed']:
+                incomplete = dict(tablet, completed=[c for c in tablet['completed'] if c != key])
+                reject(planned_root, new, incomplete, 'test', root.size)
+            reject(planned_root, new, dict(tablet, mode='reinstall-macos'), 'test', root.size)
+            reject(planned_root, new, dict(tablet, keep_android_linux=True), 'test', root.size)
             other = next(m for m in MAC_LAYOUTS if m != mode)
             reject(planned_root, new, state, 'test', root.size, other)
             reject(planned_root, new, dict(state, layout='macos'), 'test', root.size)
