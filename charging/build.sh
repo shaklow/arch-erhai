@@ -18,7 +18,7 @@ cleanup() {
 trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
-git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch
+git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
 expected=$(ERHAI_SERIES=linux-erhai bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")

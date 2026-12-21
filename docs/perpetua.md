@@ -11,6 +11,8 @@ The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The defa
 
 - [Iris decode order](../kernel/iris-decode-order.patch) adapts [Ubuntu's HFI gen2 controls](https://github.com/yzddmr6/linux-sm8750/commit/8165d466fb01b9c45d48513dc8571588be7ca154) for synchronous VA clients. Firmware ordering stays unchanged until requested. Recheck the [VA and V4L2 paths](video.md) together when updating Perpetua.
 
+- [MSM queue priorities](../kernel/msm-priority.patch) applies [Ubuntu commit 6dee61a1](https://github.com/yzddmr6/linux-sm8750/commit/6dee61a1c46b605167368786409bbd5baf89b88e) to both series starting with linux-erhai 1:7.3.7-8 and linux-erhai-lts 1:7.3.7-2. Within a ring, map user priorities to HIGH, NORMAL and LOW. Keep the KERNEL queue reserved for VM_BIND. Both builds test the patched mapping and entity array offsets before compilation. Check compositor frame times with a concurrent Turnip workload on hardware. GPU clocks, thermal policy and deadline boosts are unchanged.
+
 ## WCN7860 recovery and scans
 
 Both series apply [ath12k-erhai.patch](../kernel/ath12k-erhai.patch) to the pinned Perpetua driver. Keep the Denial 157 firmware, DSP loader, NetworkManager defaults and radio power sequencing unchanged for comparison. The old audit compares Omarchy with Ubuntu. Its shared column does not describe Perpetua.

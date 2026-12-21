@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by scripts/build-kernel.sh. Keep the upstream merge order.
+python3 "$project/kernel/check-msm-priority.py" "$source_dir"
 (
     cd "$source_dir"
     fragments=$(devices/config --fragments erhai)
