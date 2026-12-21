@@ -82,7 +82,7 @@ jobs:
             chroot "$root" /usr/bin/pacman-key --init
             chroot "$root" /usr/bin/pacman-key --populate archlinuxarm
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
-            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot gcc make python mkinitcpio systemd-ukify
+            chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot gcc make patch python mkinitcpio systemd-ukify
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
