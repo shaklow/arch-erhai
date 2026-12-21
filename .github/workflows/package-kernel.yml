@@ -197,9 +197,10 @@ jobs:
             truncate -s 128 "$root$fixture/sdam2"
             printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
             truncate -s 8192 "$root$fixture/nvram"
-            chroot "$root" /usr/bin/boot-switch clear-attempts --nvram-file "$fixture/nvram"
+            printf "\\000\\000\\000\\000\\001\\376" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x52)) conv=notrunc status=none
+            chroot "$root" /usr/bin/boot-switch clear-attempts --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram"
             chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" |
-              grep -E "^guard=launcher:0 boot_bin:0 macos:0 linux:0 slot:[01] sequence:"
+              grep -E "^guard=launcher:0 boot_bin:0 macos:0 linux:0 slot:-1 sequence:0$"
             # Header at 0x44, one-shot request at 0x50.
             chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" | grep -Fxq "offset=0x50"
             chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram"

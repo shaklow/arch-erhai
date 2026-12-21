@@ -1,15 +1,17 @@
 pkgname=erhai-boot-switch
 pkgver=0.14.0
-pkgrel=1
+pkgrel=2
 pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/yzddmr6/onepluspad-2pro-macos'
 license=('BSD-2-Clause-Patent')
 depends=('glibc' 'python' 'systemd' 'util-linux')
-makedepends=('gcc')
+makedepends=('gcc' 'patch')
 _commit='190aa67ffd3069f0e4b33e0123f2e9b8c246e615'
 _source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commit"
 source=(
+  'guard-compat.patch'
+  'test-guard.py'
   "boot-switch.c::$_source/tools/boot-switch/boot-switch.c"
   "build.py::$_source/tools/boot-switch/build.py"
   "handoff.h::$_source/boot/stage0/handoff.h"
@@ -23,6 +25,8 @@ source=(
   "BSD-2-Clause-Patent.txt::$_source/LICENSES/BSD-2-Clause-Patent.txt"
 )
 sha256sums=(
+  '32fa794ed4756fabbd080b551e8eab5cbc021825ef9fd03c0bb11e1f96244637'
+  'e79ab0ef384762782ef3897b4d55e3e72e263197890d70b3a8d119e2e383421c'
   'cf7b5c116be5bee9114b4e5dd7c2edacce0a35ad126197d509718610d44e8587'
   '7383a152ba5ffe2fb9f1f29402c5413afaccc459abec881c07a6cab3e83235f8'
   '393990ed46c5a86a4b7f050fc7df5a531e4deb4bbfcf93b1a006b85a80586bbd'
@@ -37,7 +41,8 @@ sha256sums=(
 )
 
 prepare() {
-  install -Dm644 "$srcdir/boot-switch.c" "$srcdir/upstream/tools/boot-switch/boot-switch.c"
+  patch --batch --fuzz=0 -o "$srcdir/compat.c" "$srcdir/boot-switch.c" < "$srcdir/guard-compat.patch"
+  install -Dm644 "$srcdir/compat.c" "$srcdir/upstream/tools/boot-switch/boot-switch.c"
   install -Dm644 "$srcdir/build.py" "$srcdir/upstream/tools/boot-switch/build.py"
   install -Dm644 "$srcdir/handoff.h" "$srcdir/upstream/boot/stage0/handoff.h"
   install -Dm644 "$srcdir/boot_guard.h" "$srcdir/upstream/boot/guard/boot_guard.h"
@@ -50,6 +55,10 @@ prepare() {
 
 build() {
   python3 "$srcdir/upstream/tools/boot-switch/build.py" --host "$srcdir/boot-switch"
+}
+
+check() {
+  python3 "$srcdir/test-guard.py" "$srcdir/boot-switch"
 }
 
 package() {

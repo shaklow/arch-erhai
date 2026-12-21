@@ -1,0 +1,122 @@
+--- boot-switch.c
++++ boot-switch.c
+@@ -60,5 +60,5 @@
+                  "  boot-switch default <macos|linux|android> [--config FILE]\n"
+                  "  boot-switch next <macos|linux|android|menu|fastboot> [--no-reboot] [--mailbox-file FILE] [--nvram-file FILE]\n"
+-                 "  boot-switch clear-attempts [--nvram-file FILE]\n"
++                 "  boot-switch clear-attempts [--mailbox-file FILE] [--nvram-file FILE]\n"
+                  "  boot-switch dump [--mailbox-file FILE] [--nvram-file FILE]\n"
+                  "  boot-switch boot-stage [--mailbox-file FILE]\n");
+@@ -586,12 +586,87 @@
+ }
+ 
+-static int linux_guard_dump(const char *file_override)
++/* v0.13 uses the six bytes after the two-byte one-shot request. Never
++ * infer a legacy boot from an I/O failure or the partition name alone. */
++static int legacy_guard(const char *mailbox, int clear, struct boot_guard_state *st)
++{
++    char resolved[PATH_MAX];
++    const char *path = NULL;
++    int fd = open_verified_sdam(mailbox, clear ? O_RDWR : O_RDONLY, &path, resolved, sizeof(resolved));
++    if (fd < 0) return -1;
++    stage0_u8 raw[6], val[3] = {0};
++    unsigned base = BOOT_SWITCH_SDAM_OFFSET + 2;
++    int rc = -1;
++    if (base + sizeof(raw) > STAGE0_SDAM_MAX_END) goto done;
++    for (unsigned i = 0; i < sizeof(raw); ++i)
++        if (sdam_pread8(&fd, base+i, raw+i) != 0) goto done;
++    for (unsigned i = 0; i < 3; ++i) {
++        if (!raw[2*i] && !raw[2*i+1]) continue;
++        if (!stage0_pair_decode(raw[2*i], raw[2*i+1], val+i) ||
++            (i != 1 && val[i] > 15)) goto done;
++    }
++    if (!val[0] && !val[1] && !val[2]) {
++        rc = 0;
++        goto done;
++    }
++    /* A real legacy Linux boot has a nonzero Linux attempt. A valid
++     * modern record with no attempts can be left by boot-switch 0.14.0-1. */
++    if (!val[2]) goto done;
++    st->slot = -1;
++    st->sequence = 0;
++    st->g.launcher = val[0];
++    st->g.boot_bin = val[1] >> 4;
++    st->g.macos = val[1] & 15;
++    st->g.linux_os = val[2];
++    if (clear) {
++        for (unsigned i = 0; i < sizeof(raw); ++i)
++            if (raw[i] && sdam_pwrite8(&fd, base+i, 0) != 0) goto done;
++    }
++    rc = 1;
++done:
++    close(fd);
++    return rc;
++}
++
++static int linux_guard(const char *mailbox, const char *nvram, int clear)
+ {
+     struct nvram_ctx c;
+     struct boot_guard_io io;
+     struct boot_guard_state st;
+-    if (nvram_open(file_override, 0, &c, &io) != 0) return -1;
++    unsigned char record[BOOT_GUARD_RECORD_BYTES], occupied = 0;
++    if (mailbox && !nvram) {
++        fprintf(stderr, "boot-switch: specify both test files to avoid device access\n");
++        return -1;
++    }
++    if (nvram_open(nvram, 0, &c, &io) != 0) return -1;
++    for (unsigned i = 0; i < BOOT_GUARD_SLOTS; ++i) {
++        if (nvram_read(&c, i, record) != 0) {
++            nvram_close(&c);
++            fprintf(stderr, "boot-switch: cannot read both boot guard slots\n");
++            return -1;
++        }
++        for (unsigned j = 0; j < sizeof(record); ++j) occupied |= record[j];
++    }
+     boot_guard_load(&io, &st);
+     nvram_close(&c);
++    if (st.slot < 0 && occupied) {
++        fprintf(stderr, "boot-switch: unrecognized NVRAM guard, refusing to guess\n");
++        return -1;
++    }
++    const char *backend = st.slot < 0 ? "empty" : "nvram";
++    if ((st.slot < 0 || (st.slot == 0 && st.sequence == 1)) &&
++        !st.g.linux_os && !st.g.launcher && !st.g.macos && !st.g.boot_bin &&
++        (!nvram || mailbox)) {
++        int legacy = legacy_guard(mailbox, clear, &st);
++        if (legacy < 0) {
++            fprintf(stderr, "boot-switch: missing or inconsistent SDAM guard\n");
++            return -1;
++        }
++        if (legacy) backend = "sdam";
++    }
++    if (clear) {
++        if (st.slot < 0) return 0;
++        return linux_guard_clear(nvram);
++    }
++    printf("guard-backend=%s\n", backend);
+     printf("guard=launcher:%u boot_bin:%u macos:%u linux:%u slot:%d sequence:%u\n",
+            st.g.launcher, st.g.boot_bin, st.g.macos, st.g.linux_os, st.slot, st.sequence);
+@@ -692,5 +767,8 @@
+         if (check_target_installed(target_id, canonical) != 0) return 1;
+         if (linux_sdam_op(opts.mailbox_file, 1, target_id) != 0) return 1;
+-        (void)linux_guard_clear(opts.nvram_file);
++        if (linux_guard(opts.mailbox_file, opts.nvram_file, 1) != 0) {
++            (void)linux_sdam_op(opts.mailbox_file, 2, 0);
++            return 1;
++        }
+         if (!opts.no_reboot && trigger_os_reboot() != 0) {
+             (void)linux_sdam_op(opts.mailbox_file, 2, 0);
+@@ -709,10 +787,10 @@
+     if (strcmp(opts.cmd, "dump") == 0) {
+         int rc = linux_sdam_dump(opts.mailbox_file);
+-        return (linux_guard_dump(opts.nvram_file) == 0 && rc == 0) ? 0 : 1;
++        return (linux_guard(opts.mailbox_file, opts.nvram_file, 0) == 0 && rc == 0) ? 0 : 1;
+     }
+     if (strcmp(opts.cmd, "boot-stage") == 0) {
+         return linux_sdam_boot_stage(opts.mailbox_file) == 0 ? 0 : 1;
+     }
+-    return linux_guard_clear(opts.nvram_file) == 0 ? 0 : 1;
++    return linux_guard(opts.mailbox_file, opts.nvram_file, 1) == 0 ? 0 : 1;
+ #elif defined(__APPLE__)
+     return macos_kext_op("clear-attempts", kCFBooleanTrue) == 0 ? 0 : 1;
