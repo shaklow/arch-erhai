@@ -25,6 +25,16 @@ def verify(archive, profile="minimal"):
         required.update(masks)
         links["./etc/systemd/system/multi-user.target.wants/denial.service"] = "denial.service"
         links["./usr/lib/systemd/system/multi-user.target.wants/erhai-charge.service"] = "erhai-charge.service"
+        links["./usr/lib/systemd/system/multi-user.target.wants/tuned-ppd.service"] = "tuned-ppd.service"
+        config_lines.update({
+            "./usr/share/erhai/ppd.conf": b"default=balanced",
+            "./usr/lib/tuned/recommend.d/20-erhai.conf": b"[erhai-balanced]",
+            "./usr/lib/systemd/system/tuned-ppd.service.d/60-erhai.conf":
+                b"BindReadOnlyPaths=/usr/share/erhai/ppd.conf:/etc/tuned/ppd.conf",
+        })
+        required.update({"./usr/lib/systemd/system/tuned.service", "./usr/lib/systemd/system/tuned-ppd.service"})
+        required.update(f"./usr/lib/tuned/profiles/erhai-{mode}/tuned.conf"
+                        for mode in ("power-saver", "balanced", "performance"))
         arm64_binaries.update({"./usr/bin/deniald", "./usr/bin/steinerd", "./usr/bin/hexagonrpcd"})
         arm64_binaries.update({"./usr/bin/" + binary for binary in
                                ("ffmpeg", "ffprobe", "mpv", "gst-inspect-1.0", "gst-launch-1.0")})

@@ -39,7 +39,7 @@ tar xzf upstream.tar.gz "phonewave-$pin/image/packages" "phonewave-$pin/image/ro
 image=$work/phonewave-$pin/image
 # The signed Erhai metapackage tracks current Phonewave dependencies.
 # Preserve pinned explicit targets (including Denial's FFmpeg and BlueZ).
-packages=(phonewave-image-erhai mesa vulkan-freedreno vulkan-mesa-implicit-layers)
+packages=(phonewave-image-erhai tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers)
 while read -r target; do
     case "$target" in
         phonewave-image|mesa-denial|vulkan-freedreno-denial|vulkan-panfrost-denial|vulkan-mesa-implicit-layers-denial) continue ;;
@@ -87,7 +87,7 @@ if [[ ! -e $root/usr/lib/libx265.so.217 ]] &&
 fi
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
-for required in phonewave-image-erhai phonewave-system mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
+for required in phonewave-image-erhai phonewave-system aleph2 tuned tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
     grep -q "^$required " "$out/$name.packages.txt" || { echo "Missing $required" >&2; exit 1; }
 done
 if grep -E '^(phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
@@ -95,6 +95,24 @@ if grep -E '^(phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$
     exit 1
 fi
 grep -E '^(phonewave-image-erhai|phonewave-system|mesa|vulkan-.*) ' "$out/$name.packages.txt"
+# Exercise the installed TuneD parser and both power-source mappings offline.
+chroot "$root" python3 - <<'PYTHON'
+from pathlib import Path
+from tuned.consts import PPD_CONFIG_FILE
+from tuned.ppd.config import PPDConfig
+
+class Installed:
+    def profiles(self):
+        return [p.parent.name for p in Path('/usr/lib/tuned/profiles').glob('*/tuned.conf')]
+
+assert PPD_CONFIG_FILE == '/etc/tuned/ppd.conf'
+config = PPDConfig('/usr/share/erhai/ppd.conf', Installed())
+assert config.default_profile == 'balanced'
+for battery in (True, False):
+    for mode in ('power-saver', 'balanced', 'performance'):
+        assert config.ppd_to_tuned.get(mode, battery) == 'erhai-' + mode
+        assert config.tuned_to_ppd.get('erhai-' + mode, battery) == mode
+PYTHON
 chroot "$root" ffmpeg -hide_banner -decoders > "$work/decoders"
 for codec in h264 hevc vp9 av1; do
     grep -qw "${codec}_v4l2m2m" "$work/decoders"
