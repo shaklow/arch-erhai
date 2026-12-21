@@ -22,7 +22,7 @@ export ARCH_ERHAI="$PWD"
 ```
 
 - 仅 Arch 和 Android + Arch 只支持从原厂布局全新安装，要求已解锁、C.34、活动槽 A。两者都无需安装 macOS。仅 Arch 模式保留原厂固件分区和 16 GiB 的 `userdata` 占位。
-- Arch + macOS 和三系统需用 [prepare-unixnu.sh](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/scripts/prepare-unixnu.sh) 准备打过补丁的上游安装器。各模式的安装包和工作目录不能混用。
+- Arch + macOS 和三系统可使用[平板端自动安装](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#平板端自动安装)，全新安装会清空设备数据。电脑端构建请用 [prepare-unixnu.sh](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/scripts/prepare-unixnu.sh) 准备打过补丁的上游安装器。各模式的安装包和工作目录不能混用。
 - 新装系统的应用、系统文件和 `/home` 共享一个 ext4 分区 `linux_rootfs`。60 GiB 是[基础镜像](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#准备-arch-根文件系统)的大小，刷写前会在主机上扩容副本以匹配实际分区。
 
 ## UniXNU 启动主题
@@ -39,7 +39,7 @@ export ARCH_ERHAI="$PWD"
 
 **Arch** 默认使用 `linux-erhai`，集成 Ubuntu 快充和 Denial PLC，适用于 C.34 QBG。升级前请核对[电量计类型](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/erhai-variants.md)。通过[多内核管理指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/kernel-series.md)从同一正式源可选装 `linux-erhai-lts`（Denial 充电，项目备用系列，与主力版共享 Perpetua 基线），然后在 Arch Advanced 中临时选择启动内核。每个系列独立随 `sudo pacman -Syu` 更新，同系列仅保留当前版本。只有一个系列时，请提前准备外部恢复备份。旧版用户首次切换前请按指南备份并升级菜单固件。
 
-**macOS** 已适配 UniXNU v0.14.0。从 v0.13.x 升级请先备份，再按[电脑端保留数据更新指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)预览同布局更新。平板端“重装 macOS”会清空 macOS 数据。新版启动计数需要 `erhai-boot-switch >= 0.14.0`。Arch 的平板安装入口仍在测试，未发布专用安装镜像。
+**macOS** 已适配 UniXNU v0.14.0。从 v0.13.x 升级请先备份，再按[电脑端保留数据更新指南](https://github.com/shaklow/arch-erhai/blob/arch-erhai-unixnu/docs/unixnu.md#增量升级-macos-和-unixnu)预览同布局更新。平板端“重装 macOS”会清空 macOS 数据。新版启动计数需要 `erhai-boot-switch >= 0.14.0`。[定制平板镜像](https://github.com/shaklow/arch-erhai/releases/tag/tablet-v0.14.0-1)为实验版，尚未实机验证。
 
 **恢复** 保留安装器生成的私人安装包、备份和完整工作目录。试启动失败时不要提交常驻引导。按对应安装指南恢复，原厂分区表和启动镜像备份无法恢复个人文件。旧 SDDM 或 UKI/rEFInd 安装请先备份，切换方案需按目标模式重新部署。
 
