@@ -1,0 +1,24 @@
+name: Build tablet UI and Omokage
+on:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths: [tablet/ui.sh, .github/workflows/tablet-ui.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang lld llvm nasm acpica-tools uuid-dev python3-mako python3-pil ninja-build
+          bash tablet/ui.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tablet-ui
+          path: out/
+          if-no-files-found: error
