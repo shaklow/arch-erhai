@@ -1,0 +1,7 @@
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -346,3 +346,3 @@
+ 	 */
+-	priv->gpu_devfreq_config.upthreshold = 80;
++	priv->gpu_devfreq_config.upthreshold = 65;
+ 	priv->gpu_devfreq_config.downdifferential = 5;

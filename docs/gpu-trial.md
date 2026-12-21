@@ -1,0 +1,31 @@
+# Erhai 图形对照测试
+
+正式内核 `linux-erhai 1:7.3.7-8` 和 `linux-erhai-lts 1:7.3.7-2` 只修正了同一硬件环内提交队列的优先级和数组索引。保留 Denial 的 80% 升频阈值、临近截止时间时提升一档的策略和温控限制。两个新系列都含修复，切换到新版 LTS 不能作为未修复的对照。
+
+## 先检查混合负载
+
+1. 若仍在旧内核，可先记录旧版结果。升级前保存 `uname -r`、Mesa 版本、合成器、输出模式、刷新率、电源状态和温度。已升级的设备无需为此降级。
+2. 更新后运行 `sudo erhai-boot verify`，通过后再正常重启。确认 `uname -r` 与目标系列相符。保持相同 Mesa、会话和刷新率，避免把换内核和换显卡驱动放在同一轮。
+3. 先测空闲桌面滚动和切换窗口，再让窗口化 Vulkan 应用保持渲染，同时重复相同操作。用固定窗口大小的 OpenGL 应用观察并发时的帧时间。确认后台 Vulkan 客户端仍在提交帧。每组重复三次并冷却到相近温度。若能记录逐帧时间，比较 P95、P99 和超出一帧预算的比例（144 Hz 约 6.94 ms）。单项 glmark2 或 vkmark 总分无法验证队列公平性。
+
+## 单独测试 CPU 最低频率
+
+在同一新内核上，从项目根目录运行以下两轮。每轮默认 60 秒，期间重复相同的操作。CSV 由当前用户的 shell 写入。
+
+```sh
+python3 scripts/erhai-gpu-trial.py baseline > baseline.csv
+sudo python3 scripts/erhai-gpu-trial.py cpu-balanced > balanced.csv
+```
+
+第一轮只读。第二轮参考 [Ubuntu 均衡模式](https://github.com/yzddmr6/onepluspad-2pro-mainline/blob/c0285888fde6e0a6e980d8f86f8dc9eef89f9d1a/packaging/erhai-device-support/tree/usr/lib/tuned/profiles/erhai-balanced/tuned.conf)，仅把 policy0、policy6 的最低频率设为 1785600、1689600 kHz。脚本要求 schedutil、对应频点和足够的当前频率上限。遇到不匹配会退出，不修改上限或调度器。温度异常时按 Ctrl+C 停止。
+
+正常结束、Ctrl+C、SIGHUP 或 SIGTERM 会尝试恢复原值。遇到其他服务同时修改时，脚本保留外部设置并报告原值。强制杀进程可能中断恢复，可核对终端打印的原值和 `/sys/devices/system/cpu/cpufreq/policy{0,6}/scaling_min_freq`。没有持久配置。CSV 每约 100 ms 记录 CPU、GPU 频率和 gpuss0 温度，无法替代逐帧时间测量。
+
+## 单变量 GPU 测试补丁
+
+以下两个候选只存放在 `tests/gpu`，未加入任何正式构建。各自从相同的优先级修复版开始，CPU 保持原值。先完成前两轮，再分别测试每个候选的尾部帧时间、功耗和温度。
+
+- [threshold-65](../tests/gpu/threshold-65.patch) 只将升频阈值从 80% 降到 65%，保留 Denial 的其他调频逻辑。
+- [deadline-2x](../tests/gpu/deadline-2x.patch) 只把截止时间前尚未完成的 fence 的升频请求改成当前频率的两倍，仍受实际可用频点和温控上限约束。
+
+开发者可在干净的锁定 Perpetua 源码上分别运行 `git apply --check` 检查候选。实验构建须使用独立版本和模块目录，勿覆盖已签名内核。现阶段未发布调频测试内核。

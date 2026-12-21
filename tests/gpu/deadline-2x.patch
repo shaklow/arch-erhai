@@ -1,0 +1,7 @@
+--- a/drivers/gpu/drm/msm/msm_fence.c
++++ b/drivers/gpu/drm/msm/msm_fence.c
+@@ -37,3 +37,3 @@
+ 
+-	msm_devfreq_boost_step(fctx2gpu(fctx));
++	msm_devfreq_boost(fctx2gpu(fctx), 2);
+ }

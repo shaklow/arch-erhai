@@ -3,3 +3,4 @@ charging/*.patch whitespace=-blank-at-eol,-space-before-tab
 patches/unixnu/*.patch whitespace=-blank-at-eol,-space-before-tab
 patches/mesa/*.patch whitespace=-blank-at-eol
 packages/erhai-boot-switch/*.patch whitespace=-blank-at-eol
+tests/gpu/*.patch whitespace=-blank-at-eol,-space-before-tab
