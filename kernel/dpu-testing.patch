@@ -1,0 +1,38 @@
+Subject: drm/msm/dpu: avoid a second direct flush on a shared dual-DSI video CTL
+
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+@@ -1916,5 +1916,5 @@
+ static void _dpu_encoder_kickoff_phys(struct dpu_encoder_virt *dpu_enc)
+ {
+-	struct dpu_hw_ctl *ctl;
++	struct dpu_hw_ctl *ctl, *flushed_master_ctl = NULL;
+ 	uint32_t i, pending_flush;
+ 	unsigned long lock_flags;
+@@ -1944,6 +1944,24 @@
+ 		if (!phys->ops.needs_single_flush ||
+-				!phys->ops.needs_single_flush(phys))
++		    !phys->ops.needs_single_flush(phys)) {
++			/*
++			 * Dual DSI video interfaces may share a single CTL.
++			 * The master has already flushed both interfaces' bits.
++			 * Do not retrigger that CTL or queue a slave kickoff
++			 * without a matching vblank interrupt.
++			 */
++			if (phys->split_role == ENC_ROLE_SLAVE &&
++			    phys->intf_mode == INTF_MODE_VIDEO &&
++			    ctl && ctl == flushed_master_ctl)
++				continue;
++
+ 			_dpu_encoder_trigger_flush(&dpu_enc->base, phys, 0x0);
+-		else if (ctl->ops.get_pending_flush)
++			if (dpu_enc->disp_info.intf_type == INTF_DSI &&
++			    phys == dpu_enc->cur_master &&
++			    phys->split_role == ENC_ROLE_MASTER &&
++			    phys->intf_mode == INTF_MODE_VIDEO &&
++			    phys->hw_pp && ctl->ops.trigger_flush)
++				flushed_master_ctl = ctl;
++		} else if (ctl->ops.get_pending_flush) {
+ 			pending_flush |= ctl->ops.get_pending_flush(ctl);
++		}
+ 	}

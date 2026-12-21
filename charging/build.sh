@@ -21,7 +21,8 @@ source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch
 series=${ERHAI_SERIES:-linux-erhai}
 if [[ $series == linux-erhai-testing ]]; then
-    git -C "$source_dir" apply "$project/kernel/gpu-testing.patch"
+    git -C "$source_dir" apply "$project/kernel/dpu-testing.patch"
+    bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
 else
     [[ $series == linux-erhai ]]
 fi
