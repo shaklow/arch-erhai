@@ -33,18 +33,31 @@ class SlotSuccess(unittest.TestCase):
     def test_misc(self):
         data = bytearray(32832)
         with self.assertRaises(ValueError):
-            s.check_misc(data)
-        for state in (1, 2, 3, 4, 255):
+            s.check_misc(data, 0x0c)
+        for state in (1, 2, 3, 255):
             struct.pack_into('<BIB', data, 32768, 2, 0x56740ab0, state)
             with self.assertRaises(ValueError):
-                s.check_misc(data)
+                s.check_misc(data, 0x0c)
         data[32773] = 0
-        s.check_misc(data)
+        for mask in (8, 10, 12, 14):
+            self.assertEqual(s.check_misc(data, mask), 'NONE')
         for start in (0, 64):
             data[start] = 1
             with self.assertRaises(ValueError):
-                s.check_misc(data)
+                s.check_misc(data, 0x0c)
             data[start] = 0
+
+    def test_cancelled_only_without_android(self):
+        data = bytearray(32832)
+        struct.pack_into('<BIB', data, 32768, 2, 0x56740ab0, 4)
+        for mask in (8, 12):
+            self.assertEqual(s.check_misc(data, mask), 'CANCELLED')
+        for mask in (0, 2, 4, 10, 14, 24):
+            with self.assertRaisesRegex(ValueError, 'CANCELLED'):
+                s.check_misc(data, mask)
+        data[0] = 1
+        with self.assertRaisesRegex(ValueError, 'recovery'):
+            s.check_misc(data, 12)
 
     def test_stage(self):
         kernel = bytearray(8192)
@@ -93,7 +106,7 @@ class SlotSuccess(unittest.TestCase):
         marked = {'a': {50, 54}, 'b': {54}}
         with patch.multiple(s, ENROLLED=record, HEALTH=PKG/'slot-success.conf',
                             boot_slot=lambda t: s.select(t, []), output=lambda *args: 'a',
-                            preflight=lambda: (self.record, False)), \
+                            preflight=lambda: (self.record, False, 'NONE')), \
              patch.object(s, 'slots', return_value=self.table) as read, \
              patch.object(s.time, 'sleep'), patch.object(s.subprocess, 'run') as run:
             mark = call([s.TOOL, 'mark'], check=True)

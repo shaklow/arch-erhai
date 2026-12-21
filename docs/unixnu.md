@@ -277,7 +277,9 @@ sudo erhai-slot-success status
 
 按提示输入当前槽的完整分区名。首次启用会调整本项目的 NoExtract 条目，按需重装 `denial-phone/slot-success`，保留原服务的 mask 和自启链接排除规则。请勿自行解除原服务的屏蔽或直接执行 `slot-success mark`。新服务只在自己的挂载命名空间中使用专用配置，要求 `sshd.service` 活跃，无需启动 Denial 桌面。
 
-首次确认在本次启动内进行。未确认的槽须满足开机满 60 秒、systemd 状态为 running、内核文件校验通过、当前槽和已登记的 UniXNU 引导一致、misc 快照状态为 NONE 等条件，才调用 Phonewave 的 qbootctl 修改当前槽的 GPT 成功标志并回读。目标为活动槽 `active=1 successful=1 unbootable=0`，无需重置重试次数。已确认的槽跳过写入。
+首次确认在本次启动内进行。未确认的槽须满足开机满 60 秒、systemd 状态为 running、内核文件校验通过、当前槽和已登记的 UniXNU 引导一致、misc 快照状态通过检查等条件，才调用 Phonewave 的 qbootctl 修改当前槽的 GPT 成功标志并回读。目标为活动槽 `active=1 successful=1 unbootable=0`，无需重置重试次数。已确认的槽跳过写入。
+
+保留 Android 时，快照状态必须为 `NONE`。从 `erhai-overrides 1-9` 起，若 UniXNU 报告仅 Linux（`0x08`）或 Linux + macOS（`0x0c`），且当前槽的 Stage 0 确认不含 Android，也允许以前取消合并后留下的 `CANCELLED`（4）。状态命令仍显示真实值，工具不会清除 misc。未知状态、快照创建中、合并中及待处理的恢复请求仍会阻止确认。
 
 升级 Android 或刷写引导前先执行 `sudo erhai-slot-success disable`。这会停用后续自动确认并删除登记，不回滚 GPT，也不卸载工具。切槽、更换根分区、变更系统组合或当前槽的 boot、init_boot、vendor_boot、vbmeta 后，原登记不再匹配，重新检查后再启用。若确认失败，查看 `sudo journalctl -b -u erhai-slot-success.service`，不要反复重启或强行清除快照。
 

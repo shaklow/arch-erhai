@@ -76,13 +76,19 @@ def boot_slot(table):
     return select(table, suffixes)
 
 
-def check_misc(data):
+def check_misc(data, installed):
     need(len(data) == 32832, 'Short misc read')
     need(not any(data[:32]) and not any(data[64:832]), 'Pending bootloader/recovery request')
     # AOSP misc_virtual_ab_message, packed at SYSTEM_SPACE_OFFSET_IN_MISC.
     version, magic, status = struct.unpack_from('<BIB', data, 32768)
     need((version, magic) == (2, 0x56740AB0), 'Unknown virtual A/B state')
-    need(status == 0, f'Android snapshot state {status}, expected NONE')
+    # AOSP fastboot snapshot-update cancel can leave CANCELLED in misc.
+    # Only allow this after identity() verified a standalone Stage 0.
+    if status == 4 and installed in (0x08, 0x0c):
+        return 'CANCELLED'
+    name = {1: 'UNKNOWN', 2: 'SNAPSHOTTED', 3: 'MERGING', 4: 'CANCELLED'}.get(status, 'INVALID')
+    need(status == 0, f'Android snapshot state {status} ({name}), expected NONE')
+    return 'NONE'
 
 
 def check_stage(image, android):
@@ -140,9 +146,10 @@ def preflight():
          'sshd.service must be active')
     table = slots()
     slot = boot_slot(table)
+    current = identity(slot)
     with (LABEL/'misc').open('rb') as stream:
-        check_misc(stream.read(32832))
-    return identity(slot), 54 in table[slot]
+        snapshot = check_misc(stream.read(32832), current['installed'])
+    return current, 54 in table[slot], snapshot
 
 
 def save(path, text):
@@ -187,7 +194,7 @@ def apply():
     need(HEALTH.read_text().splitlines() == ['units=sshd.service', 'settle=60'],
          'Start the managed service, not the worker directly')
     subprocess.run(['erhai-boot', 'verify'], check=True)
-    current, successful = preflight()
+    current, successful, _ = preflight()
     need(current == json.loads(ENROLLED.read_text()), 'Boot identity changed; check OTA state before re-enrolling')
     if successful:
         print('Already successful. No writes.')
@@ -217,8 +224,8 @@ def main():
         retries = sum(1 << i for i in range(3) if 51+i in bits)
         print(f'boot_{name} active={int(50 in bits)} successful={int(54 in bits)} '
               f'retry-count={retries} unbootable={int(55 in bits)}')
-    current, successful = preflight()
-    print('UniXNU slot', current['slot'], 'snapshot=NONE sshd=active successful=', successful)
+    current, successful, snapshot = preflight()
+    print('UniXNU slot', current['slot'], f'snapshot={snapshot} sshd=active successful={int(successful)}')
     print('Enrollment:', ('matches' if json.loads(ENROLLED.read_text()) == current else 'changed')
           if ENROLLED.exists() else 'none')
     if args.action == 'status':
