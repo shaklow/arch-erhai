@@ -229,6 +229,21 @@ python3 tools/install update "${update_args[@]}"
 
 仅在版本、设备和计划都正确且备份完整时执行 `python3 tools/install update "${update_args[@]}" --execute`。更新不传分区容量参数。不要使用 `--erase-android`。保留 `$UPDATE_WORK/update-backup`。若安装器拒绝当前布局或启动镜像，停止操作，切勿用全新安装绕过检查。
 
+## A/B 槽位重试与 UniXNU 启动计数
+
+如果重启几次后活动槽从 A 变为 B，先检查 Android 引导加载器记录的槽位状态。无需重启，在 Arch 里从本仓库根目录执行 `sudo python3 scripts/slot-status.py`。它只读 GPT，按 [Denial 的高通位定义](https://github.com/denialwm/phonewave/blob/main/services/boot/slot-success/slot-success)解析两个 boot 分区。若已在 bootloader fastboot，可查询：
+
+```bash
+fastboot getvar current-slot
+fastboot getvar slot-successful:a
+fastboot getvar slot-retry-count:a
+fastboot getvar slot-unbootable:a
+```
+
+当 A 槽处于活动状态且未确认成功时，即使 Arch 正常启动，ABL 仍可能扣减重试次数并最终回退到 B。已确认成功的槽不能只看剩余次数。若次数很低，请先备份并停止反复重启，保留这四项输出以及最近刷写或切槽记录。不要用反复切槽、改 GPT 或强制标记成功来掩盖问题。Arch 与其他系统共用引导，默认禁用 Phonewave 的 `slot-success`，避免替未完成启动验证的 Android 更新确认成功。
+
+`erhai-boot-switch 0.14.0-2` 支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0 的 NVRAM 记录。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
+
 ## 真机验收
 
 记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对`guard=` 中 launcher、boot_bin、macos、linux 四项均为零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。
