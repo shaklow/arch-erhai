@@ -133,6 +133,7 @@ while read -r action unit; do
     systemctl --root="$root" enable "$unit"
 done < "$root/usr/lib/systemd/system-preset/50-phonewave.preset"
 [[ $(systemctl --root="$root" is-enabled sshd.service) == enabled ]]
+grep -Fxq "PasswordAuthentication no" "$root/etc/ssh/sshd_config.d/10-phone.conf"
 # Check actual target units without starting services or touching the host.
 generated=$(chroot "$root" mktemp -d)
 chroot "$root" /usr/lib/systemd/system-generators/erhai-phonewave "$generated"

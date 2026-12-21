@@ -17,6 +17,9 @@ pacman-key --add /usr/share/erhai/myarchrepo.asc /usr/share/phonewave-system/den
 pacman-key --lsign-key 38E378A8C6A8B675A7409D975E6CB40C1A5C6EF8 AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
 pacman -Syu --noconfirm --needed linux-erhai erhai-firmware erhai-boot 'erhai-boot-switch>=0.14.0' python mkinitcpio systemd-ukify
 pacman -Q linux-erhai erhai-firmware erhai-boot erhai-boot-switch
+# Older verified desktop archives masked both units. Apply the current image default.
+systemctl --root=/ unmask sshd.service sshd.socket
+systemctl --root=/ enable sshd.service
 release=$(cat /usr/lib/erhai/series/linux-erhai)
 ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh "/usr/lib/erhai/kernels/$release" /run/arch.initramfs --with-firmware
 gpgconf --homedir /etc/pacman.d/gnupg --kill all
