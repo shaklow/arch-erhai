@@ -6,6 +6,16 @@ import unittest
 trial = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'scripts/erhai-gpu-trial.py'))
 
 
+class DeviceTree(unittest.TestCase):
+    def test_erhai_string_list(self):
+        compatible = bytes([0]).join([b'oneplus,erhai', b'qcom,sm8750', b''])
+        self.assertTrue(trial['is_erhai'](compatible))
+
+    def test_reject_other_boards(self):
+        for name in (b'qcom,sm8750', b'oneplus,erhai-other', b''):
+            self.assertFalse(trial['is_erhai'](name + bytes([0])))
+
+
 class CpuTrial(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

@@ -13,6 +13,11 @@ from contextlib import contextmanager
 FLOORS = {'policy0': 1785600, 'policy6': 1689600}
 
 
+def is_erhai(compatible):
+    # Device-tree string lists contain NUL-separated entries.
+    return b'oneplus,erhai' in compatible.split(b'\x00')
+
+
 def value(path):
     return path.read_text().strip()
 
@@ -86,7 +91,7 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.seconds <= 180:
         parser.error('Duration must be 1 to 180 seconds')
-    if b'oneplus,erhai' not in Path('/proc/device-tree/compatible').read_bytes().split(b'\\0'):
+    if not is_erhai(Path('/proc/device-tree/compatible').read_bytes()):
         parser.error('Expected OnePlus Erhai')
     cpu = Path('/sys/devices/system/cpu/cpufreq')
     gpu = Path('/sys/class/devfreq/3d00000.gpu')
