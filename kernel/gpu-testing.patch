@@ -1,0 +1,21 @@
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -499,7 +499,8 @@
+ 
+ /*
+  * A fence still pending 3ms before its deadline: the clock running its work
+- * was not enough. Raise the floor one OPP above that clock for a polling
++ * was not enough. Raise the floor by at least one OPP, requesting
++ * at least 525 MHz on Erhai for a polling
+  * window. Doubling it sent a 645 MHz Adreno to its 1150 MHz top whenever a
+  * frame ran late, and a boost doubled an already boosted clock. A frame still
+  * late one step up raises it again at its own deadline.
+@@ -514,7 +515,7 @@
+ 		return;
+ 
+ 	now = get_freq(gpu);
+-	freq = now + 1;
++	freq = max(now + 1, 525000000UL);
+ 	opp = dev_pm_opp_find_freq_ceil(&gpu->pdev->dev, &freq);
+ 	if (IS_ERR(opp))
+ 		freq = now;

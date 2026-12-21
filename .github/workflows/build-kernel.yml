@@ -11,6 +11,11 @@ on:
       - kernel/**
       - sources.lock
   workflow_dispatch:
+    inputs:
+      gpu_testing:
+        type: boolean
+        description: Include the optional GPU testing kernel
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -27,13 +32,14 @@ jobs:
     needs: build
     uses: ./.github/workflows/package-kernel.yml
     with:
+      gpu_testing: ${{ inputs.gpu_testing || contains(github.event.head_commit.message, '[gpu-testing]') }}
       kernel_run: ${{ github.run_id }}
       revision: ${{ inputs.revision || github.sha }}
   build:
     strategy:
       fail-fast: false
       matrix:
-        series: [linux-erhai, linux-erhai-lts]
+        series: ${{ fromJSON((inputs.gpu_testing || contains(github.event.head_commit.message, '[gpu-testing]')) && '["linux-erhai","linux-erhai-lts","linux-erhai-testing"]' || '["linux-erhai","linux-erhai-lts"]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:

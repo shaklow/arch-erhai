@@ -19,10 +19,16 @@ trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch
+series=${ERHAI_SERIES:-linux-erhai}
+if [[ $series == linux-erhai-testing ]]; then
+    git -C "$source_dir" apply "$project/kernel/gpu-testing.patch"
+else
+    [[ $series == linux-erhai ]]
+fi
 python3 "$project/charging/stage.py" "$source_dir"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
-expected=$(ERHAI_SERIES=linux-erhai bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
-[[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-[0-9]+$ ]]
+expected=$(ERHAI_SERIES="$series" bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
+[[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-(testing-)?[0-9]+$ ]]
 args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${expected#*-}")
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \

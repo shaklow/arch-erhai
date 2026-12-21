@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case ${ERHAI_SERIES:-linux-erhai} in
-    linux-erhai) exec bash "$(dirname "$0")/../charging/build.sh" "$@" ;;
+    linux-erhai|linux-erhai-testing) exec bash "$(dirname "$0")/../charging/build.sh" "$@" ;;
     linux-erhai-lts) ;;
     *) echo 'Unsupported kernel series' >&2; exit 2 ;;
 esac
