@@ -1,0 +1,52 @@
+name: Verify and stage tablet installer
+on:
+  push:
+    branches: [arch-erhai-unixnu]
+    paths: [.github/workflows/tablet-release.yml, tablet/revision]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  stage:
+    if: github.repository == 'shaklow/arch-erhai'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch pinned inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          read -r tag root ui < tablet/revision
+          [[ $tag =~ ^tablet-v0\.14\.0-[0-9]+$ ]]
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          fetch_run() {
+            [[ $1 =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg path ".github/workflows/$2.yml" '
+              .path == $path and .head_branch == "arch-erhai-unixnu" and .head_repository.full_name == $repo and
+              .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")'
+            gh run download "$1" -n "$3" -D "$4"
+          }
+          fetch_run "$root" tablet tablet-root payload
+          fetch_run "$ui" tablet-ui tablet-ui ui
+          gh release download v0.14.0 -R yzddmr6/onepluspad-2pro-macos -D stock
+          (cd payload && sha256sum -c SHA256SUMS)
+      - name: Check deployment, recovery and image
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-pil mtools cpio
+          scripts/prepare-unixnu.sh "$PWD/up"
+          python3 tablet/check.py up
+          sudo unshare --mount --propagation private bash tablet/test-root.sh
+          python3 tablet/pack.py up stock ui payload dist "$TAG"
+          (cd dist && sha256sum -c SHA256SUMS)
+          ln dist/installer.img boot.img
+          python3 up/tools/build-support/avbtool.py verify_image --image boot.img
+          python3 tablet/verify.py up dist "$TAG"
+      - name: Stage a new prerelease for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "Arch Erhai · UniXNU ${TAG#tablet-}" --notes-file tablet/release.md dist/*
