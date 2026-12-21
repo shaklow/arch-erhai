@@ -2,7 +2,7 @@
 
 [Kernel series and migration guide](docs/kernel-series.md). Install `linux-erhai` by default. The main repository also provides `linux-erhai-lts` with Denial charging as a fallback. Both use the same Perpetua baseline.
 
-Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.13.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
+Arch Erhai brings Arch Linux ARM to the Chinese OnePlus Pad 2 Pro (OPD2413) via UniXNU v0.14.0. The default desktop follows Denial Mobile with Phonewave services and graphics. A minimal Arch profile is also available.
 
 Source builds include the [Omokage picker](firmware/omokage/README.md) with the artwork by Rella, brush selection, [Chinese lettering](firmware/omokage/chinese.png) and touch support. Install Pillow on the build host. Use `ERHAI_PICKER=stock` to keep the original cards.
 
@@ -41,7 +41,7 @@ The UKI/rEFInd source and recovery instructions are preserved at `archive-uki-re
 
 Successful ARM64 runs on `arch-erhai-unixnu` publish verified input archives, which `my-arch-repo` signs and indexes. This branch uses fixed-name kernel and header packages. Its CI artifacts stay outside production. [Publishing workflow](https://github.com/shaklow/arch-erhai/actions/workflows/publish-unixnu.yml)
 
-**Upgrading from v0.12.x or earlier:** v0.13.0 requires a [macOS-only reinstall](docs/unixnu.md#增量升级-macos-和-unixnu). Back up macOS files and settings first. Arch-only updates do not require this step.
+**From v0.13.x**, back up and use the [patched computer updater](docs/unixnu.md#增量升级-macos-和-unixnu) with a matching bundle to preserve macOS Data and Arch. Tablet reinstall erases macOS data. Use `erhai-boot-switch >= 0.14.0` with the new NVRAM boot guard. Arch package updates alone do not upgrade UniXNU.
 
 ## Upstream updates
 

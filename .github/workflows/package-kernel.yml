@@ -196,10 +196,14 @@ jobs:
             if grep -qi macos "$work/build/dual.log"; then exit 1; fi
             truncate -s 128 "$root$fixture/sdam2"
             printf "\\004" | dd of="$root$fixture/sdam2" bs=1 seek=$((0x44)) conv=notrunc status=none
+            truncate -s 8192 "$root$fixture/nvram"
+            chroot "$root" /usr/bin/boot-switch clear-attempts --nvram-file "$fixture/nvram"
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" |
+              grep -E "^guard=launcher:0 boot_bin:0 macos:0 linux:0 slot:[01] sequence:"
             # Header at 0x44, one-shot request at 0x50.
-            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" | grep -Fxq "offset=0x50"
-            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
-            if chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/boot-switch-reject.log" 2>&1; then
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" | grep -Fxq "offset=0x50"
+            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram"
+            if chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" > "$work/build/boot-switch-reject.log" 2>&1; then
               echo "boot-switch accepted an absent macOS target"
               exit 1
             fi
@@ -211,23 +215,23 @@ jobs:
             grep -Fxq "* macos" "$work/build/mac.log"
             grep -Fxq "  linux" "$work/build/mac.log"
             if grep -qi android "$work/build/mac.log"; then exit 1; fi
-            chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2"
-            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/mac-reject.log" 2>&1; then exit 1; fi
+            chroot "$root" /usr/bin/boot-switch next macos --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram"
+            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" > "$work/build/mac-reject.log" 2>&1; then exit 1; fi
             grep -F "is not installed" "$work/build/mac-reject.log"
-            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" | grep -Fxq "mailbox=02fd000000000000"
-            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2"
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" | grep -Fxq "mailbox=02fd000000000000"
+            chroot "$root" /usr/bin/boot-switch next linux --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram"
             printf "\\000\\000\\000\\010" > "$root$BOOT_SWITCH_DT_DIR/chosen/erhai,installed-os"
             single=/usr/share/erhai/unixnu-linux.toml
             grep -Fxq "timeout = 0" "$root$single"
             chroot "$root" /usr/bin/boot-switch list --config "$single" > "$work/build/linux.log"
             grep -Fxq "* linux" "$work/build/linux.log"
             if grep -Eqi "android|macos" "$work/build/linux.log"; then exit 1; fi
-            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" > "$work/build/linux-reject.log" 2>&1; then
+            if chroot "$root" /usr/bin/boot-switch next android --no-reboot --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" > "$work/build/linux-reject.log" 2>&1; then
               echo "boot-switch accepted an absent Android target"
               exit 1
             fi
             grep -F "is not installed" "$work/build/linux-reject.log"
-            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" |
+            chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" |
               grep -Fxq "mailbox=03fc000000000000"
           ' bash "$bootstrap" "$PWD"
           sudo chown -R "$(id -u):$(id -g)" dist

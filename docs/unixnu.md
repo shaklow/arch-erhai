@@ -13,23 +13,23 @@
 两种含 macOS 的布局都必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。不含 macOS 的两种布局另见各自的安装指南。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-v0.13.0"
+MACOS_PROJECT="$HOME/unixnu-arch-v0.14.0"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT"
 ```
 
-使用上游 macOS `v0.13.0` 的固定提交 `43924be7749f865430edbfbf91ecc5a96e1469f3`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md)
+使用上游 macOS `v0.14.0` 的固定提交 `190aa67ffd3069f0e4b33e0123f2e9b8c246e615`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/INSTALL.md)
 
 ### 可选的免编译模式
 
-**当前受[上游 #396](https://github.com/yzddmr6/onepluspad-2pro-macos/issues/396) 阻塞。** v0.13.0 发布清单的 input 驱动指纹与原版源码不一致。遇到 `drivers: mismatch` 请停止，等待上游修复，不要改清单或跳过校验。
+上游已在 v0.13.1 修复 [#396](https://github.com/yzddmr6/onepluspad-2pro-macos/issues/396)。仍需通过本版预构建清单校验，若提示 `drivers: mismatch` 请停止。
 
 上游提供预编译组件。使用原版固件时，菜单提供 Arch Linux 和 fallback 两个固定入口，分别指向默认和备用系列，只有一个系列时启动同一内核。没有 Arch Advanced 子菜单。仍需在 Linux 主机上使用 KVM、获取 Apple 系统文件并组装私人安装包，无需 Xcode、KDK 或 Docker。
 
 上游清单匹配后，可用以下命令**替换**上面的准备步骤。此模式仅应用单根分区补丁。全新安装和更新都要保持所选固件模式。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-prebuilt-v0.13.0"
+MACOS_PROJECT="$HOME/unixnu-arch-prebuilt-v0.14.0"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" --prebuilt "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT" || exit 1
 ```
@@ -106,7 +106,7 @@ PY
 
 在 aarch64 Arch Linux ARM 主机上设置本机的 `ARCH_ERHAI` 与安装器生成的 `PARTUUID`。准备验证过的 [Denial rootfs](desktop.md#verified-arm64-artifacts) 或 [最小 rootfs](../README.md#build-the-minimal-root-filesystem)。本分支使用[多内核包](kernel-series.md)。以下默认快充方案仅用于 [C.34 QBG](charging.md)。从同一次 [ARM64 打包](https://github.com/shaklow/arch-erhai/actions/workflows/build-kernel.yml?query=branch%3Aarch-erhai-unixnu) 获取固定名主力包及引导工具。从 myarchrepo 下载并验证 [erhai-firmware](package-migration.md#current-phonewave-packages)。主机需要 arch-install-scripts、mkinitcpio、e2fsprogs、Python 3 和 zstd。
 
-以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch`、`linux-erhai` 实体包和签名的 `erhai-firmware` 包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
+以下示例使用全新的 Phonewave rootfs。`ROOTFS` 为已校验的归档路径，`BOOT_PKG`、`SWITCH_PKG`、`KERNEL_PKG`、`FIRMWARE_PKG` 分别指向已验证的 `erhai-boot`、`erhai-boot-switch >= 0.14.0`、`linux-erhai` 实体包和签名的 `erhai-firmware` 包。先在主机校验下载包和签名，仅复制包文件。以下步骤会访问软件源。最小版省略 `--profile phonewave`。60 GiB 是基础镜像的逻辑大小。刷写前在 Linux 主机上使用 GNU coreutils 和 e2fsprogs 扩展临时副本。工作目录需支持稀疏文件和硬链接，并预留副本与输出镜像的空间。
 
 ```bash
 IMAGE="$PWD/arch-linux_rootfs.ext4"
@@ -188,22 +188,21 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 ## 增量升级 macOS 和 UniXNU
 
-### 从 v0.12.x 或更早版本迁移
+### 从 v0.13.x 用电脑升级
 
-**v0.13.0 换用 macOS 27.3 正式版（26C62）。旧系统盘无法增量更新，也无法用 update 降回旧版。只重装 macOS 会清空 macOS 文件和设置。** 先在设备外备份全部系统的数据、旧安装包和工作目录。仅更新 Arch 无需重装 macOS。
+**先备份所有系统的数据、原安装包和工作目录。** 用上方 v0.14.0 补丁源码构建相同布局、容量的完整包，跳过全新安装、分区及 Arch 刷写。旧双分区保留原状。按[上游更新说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md#从电脑升级)运行下方预览。v0.13.x 的 ESP 缺少平板更新所需的扫描记录。**不要选平板“重装 macOS”，也不要用 `install --keep-android-linux`，两者都会清空 macOS 数据。**
 
-以下适用于已经采用单一 `linux_rootfs` 的设备。旧式 `linux_rootfs` + `linux_data` 分区不适用，不要强行合并。按上文从补丁源码构建同布局的**完整包**并写入菜单，沿用原来的设备容量和分区参数，不要执行全新安装。将 `OLD_WORK` 指向上次安装的工作目录，`REINSTALL_WORK` 指向全新目录。核对 `allocation` 数组中的布局和容量与首次安装一致。
+核对 Installed、Candidate、System 和 boot_a。更换系统时仅替换 APFS System 与 Preboot，保留 Data，容器需约 20 GiB 可用空间，主机还需容纳 disk.sparse。若出现 GPT、Android、Arch 或 Data 擦写计划，立即停止。v0.12.x 或更早版本未经本项目验证，不要套用此升级路径。
 
-```bash
-cd "$MACOS_PROJECT" || exit 1
-keep_args=(--serial "$DEVICE_SERIAL" --bundle "$BUNDLE" --work "$REINSTALL_WORK"
-  "${allocation[@]}" --keep-android-linux --android-backup "$OLD_WORK/backup/android")
-python3 tools/install install "${keep_args[@]}"
-```
+新版用 `macos_nvram` 保存启动失败次数，PMIC 信箱仍用于一次性切换。升级前准备好 `erhai-boot-switch >= 0.14.0`，升级后在 Arch 核对版本并按下文验收。仅更新 Arch 软件包不会升级引导固件。
 
-确认备份来自本机原厂启动分区，预览显示 `PLAN GPT unchanged`，没有擦除 userdata、metadata 或改写 Linux 的操作。确认接受 macOS 数据丢失后才可执行 `python3 tools/install install "${keep_args[@]}" --execute`。不要加 `--erase-android`，不要重刷 Arch。安装器重写 macOS、ESP 和 NVRAM，恢复原有身份与菜单，必要时试启动后更新 boot_a。失败时保留同一安装包和工作目录，按[上游恢复说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.13.0/docs/INSTALL.md#只重装-macos)处理。任何布局不符都应停止。
+### 平板端安装与更新（实验性）
 
-### 系统盘兼容时的增量更新
+仅限含 macOS 的布局。请按[上游自托管步骤](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md#在平板上试装未发布的版本)从同一份补丁源码生成四个预构建归档、校验清单与 `installer.img`，使用 `--prebuilt-sums` 和 `--release-base` 指向配套资源。不要混用官方安装镜像或官方归档。尚未发布 Arch 专用平板镜像。原版安装器按上游 Linux 双分区规划。
+
+平板安装器可预留单个 `linux_rootfs`，Arch 系统仍须另行准备和刷写。全新安装会清除数据。仅当 ESP 有配套安装环境且菜单已配置时才有“安装与更新”入口。电脑更新保留原菜单，不会凭空添加安装环境。Arch 单系统、Android + Arch 继续使用各自的电脑端流程。
+
+### 电脑端更新命令
 
 使用与目标版本匹配的补丁安装器和同布局安装包，设置 `NEW_BUNDLE` 和独立的 `UPDATE_WORK`。先备份并预览。安装器会检查系统盘输入和启动镜像，更新可能重写 boot_a 和 ESP 启动组件。兼容更新保留用户数据和原有菜单。
 
@@ -219,4 +218,4 @@ python3 tools/install update "${update_args[@]}"
 
 ## 真机验收
 
-记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对信箱全零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。当前软件源提供已通过 ARM64 构建和离线包验证的版本。
+记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对`guard=` 中 launcher、boot_bin、macos、linux 四项均为零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。
