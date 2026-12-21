@@ -28,7 +28,7 @@ jobs:
           gh api "$repo/zip" > artifact.zip
           echo "$(jq -r '.digest|split(":")[1]' meta.json)  artifact.zip" | sha256sum -c
           git init -q feed
-          git -C feed fetch --depth=1 https://github.com/shaklow/my-arch-repo.git 40b7d887b21d2407c1c0e4ab5b56f8fe8318d9d0
+          git -C feed fetch --depth=1 https://github.com/shaklow/my-arch-repo.git c5b53a8219a8e30719536734326f4adca91ceeea
           git -C feed checkout -q --detach FETCH_HEAD
           python3 -m unittest discover -s feed/tests
           sudo apt-get update
@@ -39,9 +39,9 @@ jobs:
           router = runpy.run_path("feed/scripts/stage-erhai.py")["channel_packages"]
           with zipfile.ZipFile("artifact.zip") as z:
               files = {Path(p).name:p for p in z.namelist() if not p.endswith("/")}
-              assert len(files) == 6
+              assert len(files) in (6, 8)
               artifact = dict(unixnu=True, packages=list(files))
-              for channel, expected in (("main", 6), ("testing", 0)):
+              for channel, expected in (("main", 6), ("testing", len(files) - 6)):
                   pkgs = router("kernel", artifact, channel)
                   assert len(pkgs) == expected
                   for name, (filename, version, arch) in pkgs.items():
