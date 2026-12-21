@@ -22,7 +22,9 @@ done
 cd unixnu
 patch --batch --forward --fuzz=0 -s -p1 < "$manager/unixnu-boot-manager.patch"
 d=package/UniXNUPkg/Library/UniXNULib
-cp "$manager"/{PickerLogic.h,UiPicker.c,generated/PickerAssets.h} "$d"
+cp "$manager"/{BootHandoff.h,PickerLogic.h,UiPicker.c,generated/PickerAssets.h} "$d"
+cp "$patched/boot/stage0/handoff.h" "$d/stage0_handoff.h"
+cp "$patched/boot/guard/boot_guard.h" "$d/boot_guard.h"
 # The full board build generates this logging PCD and links the EFI protocols.
 clang --target=aarch64-none-elf -ffreestanding -fshort-wchar -Werror \
     -D_PCD_GET_MODE_32_PcdUniXNUDebugLevel=0 -I../mu/MdePkg/Include \

@@ -13,6 +13,29 @@ stage_menu = runpy.run_path(str(ROOT / "scripts/stage-unixnu-menu.py"))["stage_m
 
 
 class ArchInstall(upstream.Acceptance):
+    def test_update_preserves_arch(self):
+        original = runpy.run_path(str(Path(sys.argv[2]) / "tools/installer/layout.py"))
+        for layout, menu in (("linux-macos", "unixnu-macos.toml"),
+                             ("android-linux-macos", "unixnu.toml")):
+            for split in (False, True):
+                with self.subTest(layout=layout, split=split):
+                    table = upstream.installed_table(layout)
+                    if split:
+                        prev = original["plan"](upstream.original_table(), layout, 0)
+                        table = upstream.replace(table, parts=[
+                            upstream.Partition(p.number, p.first, p.last, p.name, p.kind, p.guid or upstream.GUID)
+                            for p in prev.parts])
+                    app = self.app(action="update", apply=True, layout=layout, table=table)
+                    app.args.work = app.work = self.root / f"update-{layout}-{split}"
+                    path = "/run/esp/" + upstream.main.MENU
+                    saved = (ROOT / "boot/unixnu" / menu).read_bytes()
+                    app.channel.files[path] = saved
+                    self.run_app(app)
+                    self.assertEqual(app.channel.files[path], saved)
+                    self.assertEqual(app.channel.table.parts, table.parts)
+                    self.assertFalse(any("erase" in c or "flash" in c for c in app.fb.commands))
+
+
     def test_keep_arch_on_macos_reinstall(self):
         for layout, menu, boot in (
             ("linux-macos", "unixnu-macos.toml", self.hooked_macos_boot),
@@ -56,5 +79,8 @@ class ArchInstall(upstream.Acceptance):
 
 if __name__ == "__main__":
     # Run only our integration case. CI runs all upstream tests separately.
-    suite = unittest.TestSuite(ArchInstall(name) for name in ("test_arch_menu", "test_keep_arch_on_macos_reinstall"))
+    cases = ["test_arch_menu", "test_keep_arch_on_macos_reinstall"]
+    if len(sys.argv) > 2:
+        cases.append("test_update_preserves_arch")
+    suite = unittest.TestSuite(ArchInstall(name) for name in cases)
     sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())

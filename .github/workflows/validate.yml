@@ -51,7 +51,7 @@ jobs:
           scripts/prepare-unixnu.sh --stock-picker "$RUNNER_TEMP/stock-ui" "$src"
           ! grep -q InkLayout "$RUNNER_TEMP/stock-ui/firmware/boot-manager/UiPicker.c"
           python3 tests/unixnu_storage.py "$src" "$patched"
-          python3 tests/unixnu_macos.py "$patched"
+          python3 tests/unixnu_macos.py "$patched" "$src"
           python3 -m unittest discover -s "$patched/tests/installer" -p test_install.py
           python3 -m unittest discover -s "$patched/tests/installer" -p test_tablet.py
       - name: Exercise the kernel picker and compile the changed firmware units
