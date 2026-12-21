@@ -41,7 +41,8 @@ sha256sums=(
 )
 
 prepare() {
-  patch --batch --fuzz=0 -o "$srcdir/compat.c" "$srcdir/boot-switch.c" < "$srcdir/guard-compat.patch"
+  install -Dm644 "$srcdir/boot-switch.c" "$srcdir/compat.c"
+  patch --batch --fuzz=0 "$srcdir/compat.c" < "$srcdir/guard-compat.patch"
   install -Dm644 "$srcdir/compat.c" "$srcdir/upstream/tools/boot-switch/boot-switch.c"
   install -Dm644 "$srcdir/build.py" "$srcdir/upstream/tools/boot-switch/build.py"
   install -Dm644 "$srcdir/handoff.h" "$srcdir/upstream/boot/stage0/handoff.h"
