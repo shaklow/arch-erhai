@@ -17,6 +17,29 @@ concurrency:
   group: ubuntu-erhai-sync
 
 jobs:
+  mesa:
+    if: github.repository == 'shaklow/arch-erhai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: arch-erhai-unixnu
+          persist-credentials: false
+      - name: Check stable ALARM Mesa and the Ubuntu patch manifest
+        id: mesa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: python3 scripts/sync-mesa.py | tee -a "$GITHUB_OUTPUT"
+      - name: Dispatch only a newer Mesa build
+        if: steps.mesa.outputs.changed == 'true' && !inputs.preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-mesa.yml --ref arch-erhai-unixnu -f follow_upstream=true
+
   prepare:
     if: github.repository == 'shaklow/arch-erhai'
     runs-on: ubuntu-latest

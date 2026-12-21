@@ -9,6 +9,7 @@ on:
       - Package and verify Arch for UniXNU
       - Package the verified Erhai kernel
       - Build Arch Linux ARM minimal rootfs
+      - Build Erhai Mesa test packages
     branches: [arch-erhai-unixnu]
     types: [completed]
   workflow_dispatch:
@@ -54,7 +55,6 @@ jobs:
               artifact=erhai-device-configuration-packages
               ;;
             .github/workflows/build-mesa.yml)
-              test "$GITHUB_EVENT_NAME" = workflow_dispatch
               group=mesa
               artifact=erhai-mesa-a8xx-typed-ssbo-test-packages
               ;;
