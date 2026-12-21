@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record Erhai clocks and temperature, optionally trying Ubuntu's balanced CPU floors."""
+"""Record Erhai clocks and temperature during a timed, single-policy trial."""
 import argparse
 import csv
 import fcntl
@@ -12,6 +12,12 @@ from contextlib import contextmanager
 
 FLOORS = {'policy0': 1785600, 'policy6': 1689600}
 
+GPU_TRIALS = {
+    'gpu-poll-10': ('polling_interval', 10, 'ms'),
+    'gpu-min-342': ('min_freq', 342000000, 'Hz'),
+    'gpu-min-525': ('min_freq', 525000000, 'Hz'),
+}
+
 
 def is_erhai(compatible):
     # Device-tree string lists contain NUL-separated entries.
@@ -22,17 +28,21 @@ def value(path):
     return path.read_text().strip()
 
 
-def set_floor(path, target):
-    # cpufreq_notifier_min schedules policy->update on a workqueue.
-    path.write_text(f'{target}\n')
+def wait_value(path, target):
     deadline = time.monotonic() + 2
     while True:
         actual = int(value(path))
         if actual == target:
             return
         if time.monotonic() >= deadline:
-            raise RuntimeError(f'{path}: expected {target} kHz, still {actual} after 2s')
+            raise RuntimeError(f'{path}: expected {target}, still {actual} after 2s')
         time.sleep(0.02)
+
+
+def set_floor(path, target):
+    # cpufreq_notifier_min schedules policy->update on a workqueue.
+    path.write_text(f'{target}\n')
+    wait_value(path, target)
 
 
 def restore(path, before, trial):
@@ -79,6 +89,45 @@ def cpu_trial(cpu):
         print('CPU floors restored', file=sys.stderr)
 
 
+@contextmanager
+def gpu_trial(gpu, mode):
+    name, target, unit = GPU_TRIALS[mode]
+    path = gpu / name
+    frequencies = set(map(int, value(gpu / 'available_frequencies').split()))
+    if value(gpu / 'governor') != 'simple_ondemand':
+        raise ValueError('Expected simple_ondemand')
+    if min(frequencies) != 160000000 or int(value(gpu / 'max_freq')) < 525000000:
+        raise ValueError('Check the GPU range and leave power-saver before testing')
+    if name == 'min_freq' and target not in frequencies:
+        raise ValueError(f'GPU frequency {target} unavailable')
+    # min_freq shows the effective QoS floor, including transient GPU boosts.
+    # Never capture a boost as the value to restore.
+    wait_value(gpu / 'min_freq', min(frequencies))
+    interval = int(value(gpu / 'polling_interval'))
+    if interval != 50:
+        raise ValueError(f'Expected stock 50 ms polling, got {interval} ms')
+    before = interval if name == 'polling_interval' else min(frequencies)
+    try:
+        path.write_text(f'{target}\n')
+        wait_value(path, target)
+        print(f'{path}: {before} -> {target} {unit} confirmed', file=sys.stderr, flush=True)
+        yield
+    finally:
+        failure = sys.exc_info()[1]
+        try:
+            if name == 'polling_interval' and int(value(path)) not in (target, before):
+                raise RuntimeError('Polling interval changed externally, left untouched')
+            # Even a temporary thermal cap or boost can hide our min_freq
+            # request. Always release it before verifying the effective floor.
+            path.write_text(f'{before}\n')
+            print(f'Requested {name}={before} {unit}, checking...', file=sys.stderr)
+            wait_value(path, before)
+        except (ValueError, OSError, RuntimeError) as exc:
+            cause = f'Trial stopped: {failure!r}. ' if failure else ''
+            raise RuntimeError(f'{cause}Could not confirm {path}={before}: {exc}') from exc
+        print(f'GPU {name} restored: {before} {unit}', file=sys.stderr)
+
+
 def sample(cpu, gpu, temp, seconds):
     warned = set()
 
@@ -113,7 +162,7 @@ def stop(signum, frame):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('baseline', 'cpu-balanced'))
+    parser.add_argument('mode', choices=('baseline', 'cpu-balanced', *GPU_TRIALS))
     parser.add_argument('--seconds', type=int, default=60)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 180:
@@ -129,12 +178,13 @@ def main():
         sample(cpu, gpu, temp, args.seconds)
         return
     if os.geteuid():
-        parser.error('cpu-balanced needs root')
+        parser.error(f'{args.mode} needs root')
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, stop)
     with open('/run/erhai-gpu-trial.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with cpu_trial(cpu):
+        trial = cpu_trial(cpu) if args.mode == 'cpu-balanced' else gpu_trial(gpu, args.mode)
+        with trial:
             sample(cpu, gpu, temp, args.seconds)
 
 

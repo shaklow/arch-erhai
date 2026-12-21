@@ -10,6 +10,21 @@
 2. 更新后运行 `sudo erhai-boot verify`，通过后再正常重启。确认 `uname -r` 与目标系列相符。保持相同 Mesa、会话和刷新率，避免把换内核和换显卡驱动放在同一轮。
 3. 先测空闲桌面滚动和切换窗口，再让窗口化 Vulkan 应用保持渲染，同时重复相同操作。用固定窗口大小的 OpenGL 应用观察并发时的帧时间。确认后台 Vulkan 客户端仍在提交帧。每组重复三次并冷却到相近温度。若能记录逐帧时间，比较 P95、P99 和超出一帧预算的比例（144 Hz 约 6.94 ms）。单项 glmark2 或 vkmark 总分无法验证队列公平性。
 
+## 临时测试 GPU 调频
+
+保持同一个平衡或性能模式，关闭省电模式，测试中不要切换配置或同时运行其他调频工具。GPU 测试保留 simple_ondemand、CPU 设置和 GPU 上限。每次只选一条命令，重复相同的桌面操作。
+
+```sh
+python3 scripts/erhai-gpu-trial.py baseline --seconds 180 > gpu-stock.csv
+sudo python3 scripts/erhai-gpu-trial.py gpu-poll-10 --seconds 180 > gpu-10ms.csv
+sudo python3 scripts/erhai-gpu-trial.py gpu-min-342 --seconds 180 > gpu-342.csv
+sudo python3 scripts/erhai-gpu-trial.py gpu-min-525 --seconds 180 > gpu-525.csv
+```
+
+先对比默认 50 ms 和 10 ms。驱动也用采样周期计算短时升频的持续时间，缩短周期未必更流畅。后两轮保留 50 ms，分别把最低频率从 160 MHz 提高到 342 和 525 MHz，注意温度和功耗。CSV 约每 100 ms 记录频率和温度，不能直接反映逐帧耗时。
+
+脚本确认写入后才开始计时。到时或收到 Ctrl+C、SIGTERM、SIGHUP 会尝试恢复并检查，强制杀进程可能跳过恢复。待桌面空闲后用 `cat /sys/class/devfreq/3d00000.gpu/{polling_interval,min_freq}` 确认恢复到 50 和 160000000。读回异常时先停止后续测试。
+
 ## 单独测试 CPU 最低频率
 
 在同一新内核上，从项目根目录运行以下两轮。每轮默认 60 秒，期间重复相同的操作。CSV 由当前用户的 shell 写入。

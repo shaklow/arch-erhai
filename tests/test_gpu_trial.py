@@ -91,3 +91,60 @@ class CpuTrial(unittest.TestCase):
             with trial['cpu_trial'](self.cpu):
                 self.fail('Conflicting policy accepted')
         self.assertEqual(self.floors(), [1000000, 1000000])
+
+
+class GpuTrial(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.gpu = Path(tmp.name)
+        self.stock = {
+            'available_frequencies': '160000000 222000000 342000000 389000000 443000000 '
+                                     '525000000 607000000 660000000 734000000 832000000 '
+                                     '900000000 967000000 1050000000 1100000000',
+            'governor': 'simple_ondemand', 'min_freq': '160000000',
+            'max_freq': '1100000000', 'polling_interval': '50',
+        }
+        for name, value in self.stock.items():
+            (self.gpu / name).write_text(value)
+
+    def snapshot(self):
+        return {p.name: p.read_text().strip() for p in self.gpu.iterdir()}
+
+    def test_single_parameter(self):
+        for mode, expected in [('gpu-poll-10', {'polling_interval': '10'}),
+                               ('gpu-min-342', {'min_freq': '342000000'}),
+                               ('gpu-min-525', {'min_freq': '525000000'})]:
+            with trial['gpu_trial'](self.gpu, mode):
+                self.assertEqual(self.snapshot(), self.stock | expected)
+            self.assertEqual(self.snapshot(), self.stock)
+
+    def test_cancel(self):
+        for mode in trial['GPU_TRIALS']:
+            with self.assertRaises(KeyboardInterrupt):
+                with trial['gpu_trial'](self.gpu, mode):
+                    raise KeyboardInterrupt
+            self.assertEqual(self.snapshot(), self.stock)
+
+    def test_conflicts(self):
+        for name, bad in [('max_freq', '342000000'), ('polling_interval', '25'),
+                          ('governor', 'userspace'), ('available_frequencies', '160000000')]:
+            (self.gpu / name).write_text(bad)
+            with self.assertRaises(ValueError):
+                with trial['gpu_trial'](self.gpu, 'gpu-min-525'):
+                    self.fail('Invalid policy accepted')
+            self.assertEqual(self.snapshot(), self.stock | {name: bad})
+            (self.gpu / name).write_text(self.stock[name])
+
+    def test_boost_is_not_saved_as_minimum(self):
+        (self.gpu / 'min_freq').write_text('660000000')
+        with patch('time.monotonic', side_effect=[0, 3]), self.assertRaises(RuntimeError):
+            with trial['gpu_trial'](self.gpu, 'gpu-min-342'):
+                self.fail('Saved transient boost')
+        self.assertEqual(self.snapshot()['min_freq'], '660000000')
+
+    def test_leave_external_interval(self):
+        with self.assertRaisesRegex(RuntimeError, 'externally'):
+            with trial['gpu_trial'](self.gpu, 'gpu-poll-10'):
+                (self.gpu / 'polling_interval').write_text('20')
+        self.assertEqual(self.snapshot()['polling_interval'], '20')
