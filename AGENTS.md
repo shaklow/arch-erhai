@@ -26,7 +26,7 @@ Arch Linux ARM for OPD2413. Use Phonewave userspace, Denial linux-perpetua and s
 
 - Start with `python3 -m json.tool sources.lock >/dev/null` and `bash -n` for edited shell scripts.
 - The minimal workflow builds the signed base twice and publishes erhai-overrides. Keep the upstream pin and archive digest together in its recipe, advance pkgrel for content changes.
-- Follow [desktop checks](docs/desktop.md). Test --profile phonewave and inspect the resolved package manifest. Verify both upstream hooks preserve repository order and Android slot management stays disabled.
+- Follow [desktop checks](docs/desktop.md). Test --profile phonewave and inspect the resolved package manifest. Verify both upstream hooks preserve repository order and Android slot management stays disabled by default. Keep slot-success.service masked even after explicit enrollment. Only erhai-slot-success may opt in, with active sshd.service, no Android OTA and matching UniXNU boot identity.
 - See [Perpetua checks](docs/perpetua.md) for the pinned source, patches and check-only command. Historical Ubuntu and Omarchy audits are archived.
 - Assemble the minimal rootfs on a native aarch64 Arch Linux ARM host using `sudo scripts/build-rootfs.sh /absolute/output-dir`. Use a signed package bundle for repeated package versions. Validate the resulting tarball with `scripts/verify-rootfs.py`.
 - The previous Ubuntu artifacts cannot validate Perpetua. Run native ARM64 and UniXNU workflows when requested, then verify publication and both boot entries. Perpetua passed [native compilation and package checks](docs/perpetua.md). Hardware acceptance is pending.

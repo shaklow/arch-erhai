@@ -1,0 +1,12 @@
+[Unit]
+Description=Confirm the enrolled UniXNU boot after SSH and system health checks
+After=sshd.service
+ConditionPathExists=/etc/erhai/slot-success.json
+
+[Service]
+Type=exec
+BindReadOnlyPaths=/usr/lib/erhai/slot-success.conf:/etc/slot-success.conf
+ExecStart=/usr/bin/python3 /usr/bin/erhai-slot-success apply
+
+[Install]
+WantedBy=multi-user.target

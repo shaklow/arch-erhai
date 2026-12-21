@@ -244,6 +244,31 @@ fastboot getvar slot-unbootable:a
 
 `erhai-boot-switch 0.14.0-2` 支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0 的 NVRAM 记录。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
 
+<a id="erhai-slot-success"></a>
+### 在 Arch 内确认当前 A/B 槽（可选，待实机验证）
+
+`erhai-overrides 1-8` 起提供 `erhai-slot-success`。更新软件包不会自动写入 GPT，也不会更改 SSH 设置。仅用于已经验证可正常启动的 UniXNU 安装。先备份数据、GPT 和引导分区，保留可用的恢复路径。若保留 Android，先确认它已正常启动、没有待验证的 OTA、快照或恢复任务。检查 misc 不能替代这一步。
+
+```sh
+sudo pacman -Syu
+pacman -Q erhai-overrides
+systemctl is-active sshd.service
+sudo erhai-slot-success status
+```
+
+若活动槽已显示 `successful=1`，无需手动确认。否则，核对活动槽和启动来源；如果 SSH 未运行、状态不明或检查报错，先停止，保留输出。仅在确认无误后执行
+
+```sh
+sudo erhai-slot-success enable
+sudo erhai-slot-success status
+```
+
+按提示输入当前槽的完整分区名。首次启用会调整本项目的 NoExtract 条目，按需重装 `denial-phone/slot-success`，保留原服务的 mask 和自启链接排除规则。请勿自行解除原服务的屏蔽或直接执行 `slot-success mark`。新服务只在自己的挂载命名空间中使用专用配置，要求 `sshd.service` 活跃，无需启动 Denial 桌面。
+
+首次确认在本次启动内进行。未确认的槽须满足开机满 60 秒、systemd 状态为 running、内核文件校验通过、当前槽和已登记的 UniXNU 引导一致、misc 快照状态为 NONE 等条件，才调用 Phonewave 的 qbootctl 修改当前槽的 GPT 成功标志并回读。目标为活动槽 `active=1 successful=1 unbootable=0`，无需重置重试次数。已确认的槽跳过写入。
+
+升级 Android 或刷写引导前先执行 `sudo erhai-slot-success disable`。这会停用后续自动确认并删除登记，不回滚 GPT，也不卸载工具。切槽、更换根分区、变更系统组合或当前槽的 boot、init_boot、vendor_boot、vbmeta 后，原登记不再匹配，重新检查后再启用。若确认失败，查看 `sudo journalctl -b -u erhai-slot-success.service`，不要反复重启或强行清除快照。
+
 ## 真机验收
 
 记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对`guard=` 中 launcher、boot_bin、macos、linux 四项均为零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。
