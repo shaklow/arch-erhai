@@ -1,6 +1,14 @@
 # Denial Mobile kernel for UniXNU
 
-The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The default (-7) and LTS (-lts-1) series use [linux-perpetua 3f760a09](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The default (-9) and LTS (-lts-3) series use [linux-perpetua 33bffc9c](https://github.com/denialwm/linux-perpetua/tree/33bffc9cfad959632ea50a6ecb0f81ad3e11b022) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+
+## December battery and transport update
+
+The [122-commit comparison](https://github.com/denialwm/linux-perpetua/compare/3f760a095993...33bffc9cfad9) stays on 7.3.7. Key changes for Erhai include the following.
+
+- [PMIC GLINK registration](https://github.com/denialwm/linux-perpetua/commit/a93b17e08b) prevents losing the RPMsg endpoint when the platform driver defers. The separate [UPower coldplug fix](charging.md#battery-discovery-at-boot) handles a working endpoint with late charger firmware.
+- [PMIH0108 pin setup](https://github.com/denialwm/linux-perpetua/commit/33bffc9cfad9) avoids falsely hot battery-connector and MOS readings before charger firmware starts. [ADC saturation](https://github.com/denialwm/linux-perpetua/commit/2c9e62c3e831) handles extreme Gen4 thermistor codes. Check early temperature readings both plugged and unplugged.
+- Review [SM8750 gamma LUT](https://github.com/denialwm/linux-perpetua/commit/16dcd7a78a) and [DSI divider](https://github.com/denialwm/linux-perpetua/commit/4948ee6457) changes when comparing displays. Neither implements the testing-only CTL flush change. The Wi-Fi changes concern ath10k. Retain the local ath12k fixes.
 
 ## Local differences
 

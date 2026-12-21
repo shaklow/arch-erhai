@@ -4,8 +4,8 @@
 
 | 系列 | 文件和模块 | 使用场景 |
 | --- | --- | --- |
-| `linux-erhai` | `7.3.7-perpetua-erhai-8` | 默认安装，原测试版的 Ubuntu 快充和 Denial PLC |
-| `linux-erhai-lts` | `7.3.7-perpetua-erhai-lts-2` | 备用，沿用原主力版的 Denial 充电驱动 |
+| `linux-erhai` | `7.3.7-perpetua-erhai-9` | 默认安装，原测试版的 Ubuntu 快充和 Denial PLC |
+| `linux-erhai-lts` | `7.3.7-perpetua-erhai-lts-3` | 备用，沿用原主力版的 Denial 充电驱动 |
 
 两者都在正式源，独立更新。LTS 是项目备用系列的名称，两者当前均跟踪 Perpetua 7.3.7，未承诺 kernel.org 长期维护周期。默认版仅面向 [C.34 QBG](charging.md)。使用 BQ27Z561 或电量计类型不明时，不要切换到 Ubuntu 充电方案。
 

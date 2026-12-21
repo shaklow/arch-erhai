@@ -4,11 +4,27 @@ The default [linux-erhai](kernel-series.md) uses the former testing series' Ubun
 
 Use the default only on the C.34 QBG board. Do not use this charging stack on a pack-gauge board. Check [project and gauge variants](erhai-variants.md) before upgrading.
 
+## Battery discovery at boot
+
+Starting with `linux-erhai 1:7.3.7-9`, the [last staging patch](../charging/service-ready.patch) restores Perpetua's initial service wait in Ubuntu's replacement qcom_battmgr. LTS uses Perpetua directly. A shared 15-second deadline starts after GLINK client registration. Battery, AC, USB and wireless property reads can wait until the first service announcement. Probe reads return immediately, teardown wakes waiters and later firmware restarts do not restart the timer. No voltage polling or UPower restart service is installed.
+
+For a cold-boot check, leave UPower running without restarting it. Compare the first charger service notification with UPower warnings, then inspect the internal battery.
+
+```sh
+uname -r
+sudo journalctl -b -o short-monotonic --no-pager -g 'charger_pd|assuming 10V|without usb_type|qcom_battmgr'
+upower -d
+```
+
+Look for nonzero energy-full and valid voltage on qcom-battmgr-bat. A fully charged or idle battery may report zero energy-rate. Repeat with and without a charger. If energy-full remains zero after the service announcement, capture the boot log and the battery sysfs values before restarting UPower. A service announcement alone cannot guarantee valid gauge data.
+
+## Historical builds
+
 The [plc6 build](https://github.com/shaklow/arch-erhai/actions/runs/49453959105) rebases plc5 onto Perpetua f5ece4d2. It retains the [plc4 charging code](https://github.com/shaklow/arch-erhai/tree/charging-test-plc4-f1025ea/charging) and includes [Iris decode-order support](video.md). Its new release suffix keeps the modules separate. The [native UFCS experiment](https://github.com/shaklow/arch-erhai/tree/charging-test-ufcs3-1e71910/charging) remains available for comparison. Its `sc8547_svooc.ufcs_buck` option does not apply to plc6.
 
 ## Implementation
 
-- [Perpetua](https://github.com/denialwm/linux-perpetua/tree/3f760a0959937f11f4a8e52587633eee51fa2f71) supplies Linux 7.3.7, the PMIC GLINK transport, WCD939x USB switch and pen charging. The build disables both Perpetua SC8547 drivers. The Ubuntu GLINK wake filter API is unavailable here, so cable wake requires independent testing.
+- [Perpetua](https://github.com/denialwm/linux-perpetua/tree/33bffc9cfad959632ea50a6ecb0f81ad3e11b022) supplies Linux 7.3.7, the PMIC GLINK transport, WCD939x USB switch and pen charging. The build disables both Perpetua SC8547 drivers. The Ubuntu GLINK wake filter API is unavailable here, so cable wake requires independent testing.
 - [Ubuntu's power supply stack](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a/drivers/power/supply) supplies the battery manager, SC8547A dual pump driver, SUPERVOOC curves, UFCS, PPS, fixed PD and QC arbitration. Each of the 39 imported files is verified against [its Git blob ID](../charging/ubuntu.files). The UFCS driver retains its unauthenticated current limit for applicable adapters when private authentication data is absent. No keys are included. Protocol support does not establish negotiated wattage.
 - The [integration patch](../charging/ubuntu-plc.patch) uses Perpetua's DPDM mux. By default any nonzero cooling request pauses charging. See the optional graded test below. The connector sensors, firmware gate, cell curves, voltage, full-charge and watchdog exits remain in force. The candidate uses Ubuntu threshold handling with the Arch 20–100% end range. The plc6 candidate retains a supervised low-battery override for pause and PLC. Avoid unattended discharge while holding.
 - [PLC feedback](../charging/erhai_plc.h) adapts [Denial's controller](https://github.com/denialwm/linux-perpetua/commit/eef287c3636) to Ubuntu's 100 mA request units. It targets +100 mA at the pack with a ±200 mA dead band, updates at most once per second and stays within 1–3.5 A on the adapter side. The stock request ceiling always wins. A ceiling below 1 A or reaching the configured end threshold exits PLC. At minimum current the battery may still gain charge.
