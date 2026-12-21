@@ -1,0 +1,125 @@
+Subject: power: supply: qcom_battmgr: wait for the first charger service on coldplug
+
+Adapt the Perpetua 33bffc9cfad9 first-service wait to the Ubuntu Erhai
+charge stack. Use one jiffies snapshot and wake waiters on removal.
+
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -504,6 +504,9 @@
+ 	u32 request_opcode;
+ 
+ 	bool service_up;
++	struct completion service_ready;
++	unsigned long service_deadline;
++	bool service_waitable;
+ 
+ 	struct qcom_battmgr_info info;
+ 	struct qcom_battmgr_status status;
+@@ -912,6 +915,32 @@
+ 	return current_ua < 0 ? POWER_SUPPLY_STATUS_DISCHARGING : status;
+ }
+ 
++/*
++ * As in Perpetua, give coldplug readers a shared window for the first
++ * charger service announcement. UPower caches fixed battery properties.
++ * Registration uevents must not wait on probe itself. Never rearm the
++ * completion on a later firmware restart.
++ */
++#define QCOM_BATTMGR_SERVICE_WAIT (15 * HZ)
++
++static bool qcom_battmgr_service_wait(struct qcom_battmgr *battmgr)
++{
++	unsigned long now, deadline;
++
++	if (READ_ONCE(battmgr->service_up))
++		return true;
++	if (!smp_load_acquire(&battmgr->service_waitable))
++		return false;
++
++	deadline = battmgr->service_deadline;
++	now = jiffies;
++	if (time_before(now, deadline))
++		wait_for_completion_killable_timeout(&battmgr->service_ready,
++						     deadline - now);
++
++	return READ_ONCE(battmgr->service_up);
++}
++
+ static int qcom_battmgr_bat_get_property(struct power_supply *psy,
+ 					 enum power_supply_property psp,
+ 					 union power_supply_propval *val)
+@@ -921,7 +950,7 @@
+ 	u32 raw_ua;
+ 	int ret;
+ 
+-	if (!battmgr->service_up)
++	if (!qcom_battmgr_service_wait(battmgr))
+ 		return -EAGAIN;
+ 
+ 	if (qcom_battmgr_charge_ctrl_local(battmgr, psp))
+@@ -3512,7 +3541,7 @@
+ 	struct qcom_battmgr *battmgr = power_supply_get_drvdata(psy);
+ 	int ret;
+ 
+-	if (!battmgr->service_up)
++	if (!qcom_battmgr_service_wait(battmgr))
+ 		return -EAGAIN;
+ 
+ 	ret = qcom_battmgr_bat_sc8280xp_update(battmgr, psp);
+@@ -3580,7 +3609,7 @@
+ 	struct qcom_battmgr *battmgr = power_supply_get_drvdata(psy);
+ 	int ret;
+ 
+-	if (!battmgr->service_up)
++	if (!qcom_battmgr_service_wait(battmgr))
+ 		return -EAGAIN;
+ 
+ 	if (battmgr->variant == QCOM_BATTMGR_SC8280XP ||
+@@ -3707,7 +3736,7 @@
+ 	struct qcom_battmgr *battmgr = power_supply_get_drvdata(psy);
+ 	int ret;
+ 
+-	if (!battmgr->service_up)
++	if (!qcom_battmgr_service_wait(battmgr))
+ 		return -EAGAIN;
+ 
+ 	if (battmgr->variant == QCOM_BATTMGR_SC8280XP ||
+@@ -4459,10 +4488,11 @@
+ 
+ 	if (state == SERVREG_SERVICE_STATE_UP) {
+ 		set_bit(PD_EVENT_CHARGE_REAPPLY, &battmgr->pd_events);
+-		battmgr->service_up = true;
++		WRITE_ONCE(battmgr->service_up, true);
++		complete_all(&battmgr->service_ready);
+ 		schedule_work(&battmgr->enable_work);
+ 	} else {
+-		battmgr->service_up = false;
++		WRITE_ONCE(battmgr->service_up, false);
+ 		battmgr->buck_online = false;
+ 		qcom_battmgr_charge_wake_locked(battmgr, false);
+ 		/* A restarted firmware charges again by default */
+@@ -4565,6 +4595,7 @@
+ 
+ 	guard(spinlock_irqsave)(&battmgr->notify_lock);
+ 	battmgr->removing = true;
++	complete_all(&battmgr->service_ready);
+ 	qcom_battmgr_charge_wake_locked(battmgr, false);
+ }
+ 
+@@ -4845,6 +4876,7 @@
+ 	mutex_init(&battmgr->charge_lock);
+ 	qcom_battmgr_buck_invalidate(battmgr);
+ 	init_completion(&battmgr->ack);
++	init_completion(&battmgr->service_ready);
+ 	battmgr->request_opcode = U32_MAX;
+ 
+ 	if (IS_ENABLED(CONFIG_PM_SLEEP)) {
+@@ -5006,5 +5038,8 @@
+ 
+ 	pmic_glink_client_register(battmgr->client);
+ 
++	battmgr->service_deadline = jiffies + QCOM_BATTMGR_SERVICE_WAIT;
++	smp_store_release(&battmgr->service_waitable, true);
++
+ 	return 0;
+ }

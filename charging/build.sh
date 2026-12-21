@@ -27,6 +27,7 @@ else
     [[ $series == linux-erhai ]]
 fi
 python3 "$project/charging/stage.py" "$source_dir"
+bash "$project/tests/battmgr/check.sh" "$source_dir/drivers/power/supply/qcom_battmgr.c"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
 expected=$(ERHAI_SERIES="$series" bash -c 'source "$1"; echo "$_release"' _ "$project/packages/linux-erhai/PKGBUILD")
 [[ $expected =~ ^[0-9]+\.[0-9]+\.[0-9]+-perpetua-erhai-(testing-)?[0-9]+$ ]]
