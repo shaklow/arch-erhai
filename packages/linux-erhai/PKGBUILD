@@ -1,8 +1,8 @@
 pkgbase=linux-erhai
 epoch=1
 pkgver=7.3.7
-pkgrel=9
-_release=7.3.7-perpetua-erhai-9
+pkgrel=10
+_release=7.3.7-perpetua-erhai-10
 case ${ERHAI_SERIES:-linux-erhai} in
   linux-erhai) ;;
   linux-erhai-testing)

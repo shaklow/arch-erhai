@@ -20,12 +20,9 @@ git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
 git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch
 series=${ERHAI_SERIES:-linux-erhai}
-if [[ $series == linux-erhai-testing ]]; then
-    git -C "$source_dir" apply "$project/kernel/dpu-testing.patch"
-    bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
-else
-    [[ $series == linux-erhai ]]
-fi
+[[ $series == linux-erhai || $series == linux-erhai-testing ]]
+git -C "$source_dir" apply "$project/kernel/dpu-shared-ctl.patch"
+bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
 python3 "$project/charging/stage.py" "$source_dir"
 bash "$project/tests/battmgr/check.sh" "$source_dir/drivers/power/supply/qcom_battmgr.c"
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-}
