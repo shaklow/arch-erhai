@@ -93,7 +93,7 @@
       "sha256": "1511c6cc5e015be924b7c9f38b35b43f32095552ce4002a9b298382c79e9fb00"
     },
     "a8xx_typed_ssbo": {
-      "test_pkgrel": "2.3",
+      "test_pkgrel": "2.4",
       "patch": "0005-turnip-a8xx-typed-ssbo.patch",
       "sha256": "7f2f94ebd64d2f13c8428ecdec524d4c5a91ca8dbc36f7de1c5f4a16c5ca15ed"
     },
@@ -104,7 +104,8 @@
       "word_reuse_original_sha256": "3b51c78c0adeaedd441b53c91db9742754e6ca5d94ecd81e931d1812946a7475",
       "word_reuse_patch": "0006-turnip-a8xx-word-reuse.patch",
       "word_reuse_sha256": "359e9be631bb5c3b248266c407500e19bd18ada7066e2d88786d6b54ae9a913c"
-    }
+    },
+    "display_info_abi": 4
   },
   "denial": {
     "repository": "https://github.com/denialwm/denial.git",
