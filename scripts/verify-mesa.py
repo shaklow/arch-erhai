@@ -4,6 +4,7 @@
 import ctypes as c
 import json
 import os
+import subprocess
 from pathlib import Path
 
 
@@ -33,13 +34,19 @@ def check_egl():
         egl.eglTerminate(display)
 
 
-def check_freedreno():
-    manifest = Path("/usr/share/vulkan/icd.d/freedreno_icd.json")
+def check_icd(driver, abi):
+    manifest = Path(f"/usr/share/vulkan/icd.d/{driver}_icd.json")
     library = Path(json.loads(manifest.read_text())["ICD"]["library_path"])
-    if library.name != "libvulkan_freedreno.so":
-        raise SystemExit(f"Unexpected Freedreno ICD library: {library}")
+    if library.name != f"libvulkan_{driver}.so":
+        raise SystemExit(f"Unexpected Vulkan ICD library: {library}")
     if library.parent != Path(".") and not library.is_absolute():
         library = manifest.parent / library
+    elf = library if library.is_absolute() else Path("/usr/lib") / library
+    dynamic = subprocess.check_output(["readelf", "-d", elf], text=True)
+    needed = [line for line in dynamic.splitlines() if "NEEDED" in line and "libdisplay-info.so" in line]
+    if len(needed) != 1 or f"[libdisplay-info.so.{abi}]" not in needed[0]:
+        raise SystemExit(f"Unexpected display ABI for {elf}: {needed}")
+    print(driver, needed[0].strip())
     icd = c.CDLL(str(library), mode=os.RTLD_NOW)
     negotiate = icd.vk_icdNegotiateLoaderICDInterfaceVersion
     negotiate.argtypes = [c.POINTER(c.c_uint32)]
@@ -48,12 +55,14 @@ def check_freedreno():
     get_proc_addr.restype = c.c_void_p
     version = c.c_uint32(7)
     if negotiate(c.byref(version)) != 0 or version.value < 3:
-        raise SystemExit("Freedreno ICD failed loader interface negotiation")
+        raise SystemExit(f"{driver} ICD failed loader interface negotiation")
     if not get_proc_addr(None, b"vkCreateInstance"):
-        raise SystemExit("Freedreno ICD did not expose vkCreateInstance")
-    print(f"Freedreno ICD loaded with Vulkan loader interface {version.value}")
+        raise SystemExit(f"{driver} ICD did not expose vkCreateInstance")
+    print(f"{driver} ICD loaded with Vulkan loader interface {version.value}")
 
 
 if __name__ == "__main__":
     check_egl()
-    check_freedreno()
+    pin = json.loads((Path(__file__).resolve().parents[1] / "sources.lock").read_text())
+    for driver in ("freedreno", "lvp"):
+        check_icd(driver, pin["arch_mesa"]["display_info_abi"])

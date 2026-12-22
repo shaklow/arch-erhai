@@ -73,7 +73,8 @@ jobs:
             chroot "$root" /usr/bin/pacman -S --noconfirm --needed "${dependencies[@]}" \
               mesa vulkan-freedreno vulkan-swrast vulkan-mesa-implicit-layers vulkan-tools
             chroot "$root" /usr/bin/pacman -Q mesa vulkan-freedreno
-            chroot "$root" /usr/bin/python3 /work/scripts/verify-mesa.py
+            chroot "$root" /usr/bin/pacman -Q libdisplay-info
+            # A broken official ICD must not prevent a corrective rebuild.
             find "$root/var/cache/pacman/pkg" -maxdepth 1 -type f -delete
             chroot "$root" /usr/bin/runuser -u mesabuilder -- /usr/bin/bash -ec "
               cd /work/build/mesa
@@ -90,6 +91,10 @@ jobs:
             test "${#packages[@]}" -eq 4
             chroot "$root" /usr/bin/pacman -U --noconfirm "${packages[@]}"
             chroot "$root" /usr/bin/pacman -Q mesa vulkan-freedreno vulkan-swrast vulkan-mesa-implicit-layers
+            abi=$(jq -er .arch_mesa.display_info_abi "$work/sources.lock")
+            for driver in freedreno swrast; do
+              chroot "$root" /usr/bin/pacman -Qi "vulkan-$driver" | grep -F "libdisplay-info.so=$abi-64"
+            done
             chroot "$root" /usr/bin/python3 /work/scripts/verify-mesa.py
             manifests=/usr/share/vulkan/icd.d
             chroot "$root" /usr/bin/env VK_DRIVER_FILES="$manifests/freedreno_icd.json:$manifests/lvp_icd.json" \

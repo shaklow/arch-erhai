@@ -1,3 +1,5 @@
+import io
+import tarfile
 import hashlib
 import runpy
 import unittest
@@ -42,3 +44,31 @@ class MesaSync(unittest.TestCase):
             self.assertEqual(self.pin['base_version'], base)
             self.assertEqual(self.pin['a8xx_typed_ssbo']['test_pkgrel'], rel+'.3')
             self.assertEqual(self.pin['pkgbuild_sha256'], hashlib.sha256(data).hexdigest())
+
+    def test_abi_only_rebuild(self):
+        self.pin['a8xx_typed_ssbo']['test_pkgrel'] = '2.3'
+        self.assertTrue(sync['refresh_abi'](self.pin, 4, False))
+        self.assertEqual(self.pin['a8xx_typed_ssbo']['test_pkgrel'], '2.4')
+        self.assertFalse(sync['refresh_abi'](self.pin, 4, False))
+        self.assertEqual(self.pin['a8xx_typed_ssbo']['test_pkgrel'], '2.4')
+        with self.assertRaises(ValueError):
+            sync['refresh_abi'](self.pin, 3, False)
+        self.assertTrue(sync['refresh_abi'](self.pin, 5, True))
+        self.assertEqual(self.pin['a8xx_typed_ssbo']['test_pkgrel'], '2.4')
+
+    def test_read_soname_from_alarm_database(self):
+        def database(fields):
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode='w:gz') as db:
+                entry = tarfile.TarInfo('libdisplay-info-0.4.0-1/depends')
+                entry.size = len(fields)
+                db.addfile(entry, io.BytesIO(fields))
+            buf.seek(0)
+            return buf
+        self.assertEqual(sync['display_info_abi'](database(
+            b'%DEPENDS%\nglibc\n\n%PROVIDES%\nlibdisplay-info.so=4-64\n')), 4)
+        for invalid in (b'%PROVIDES%\nlibdisplay-info.so=4-32\n',
+                        b'%DEPENDS%\nlibdisplay-info.so=4-64\n',
+                        b'%PROVIDES%\nlibdisplay-info.so=4-64\nlibdisplay-info.so=5-64\n'):
+            with self.assertRaises(ValueError):
+                sync['display_info_abi'](database(invalid))

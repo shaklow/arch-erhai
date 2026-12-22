@@ -51,7 +51,7 @@ printf '%s  PKGBUILD\n' "$recipe_hash" | sha256sum --check --strict
 
 base=$(jq -er .arch_mesa.base_version "$lock")
 pkgrel=${base##*-}
-[[ $pkgrel =~ ^[1-9][0-9]*$ && $release == "$pkgrel".[123] ]]
+[[ $pkgrel =~ ^[1-9][0-9]*$ && $release =~ ^${pkgrel}\.[1-9][0-9]*$ ]]
 grep -Fxq "pkgrel=$pkgrel" PKGBUILD
 sed -i -e 's/^arch=(x86_64)$/arch=(aarch64)/' -e "s/^pkgrel=$pkgrel$/pkgrel=$release/" PKGBUILD
 grep -Fxq 'arch=(aarch64)' PKGBUILD
@@ -59,6 +59,14 @@ grep -Fxq "pkgrel=$release" PKGBUILD
 grep -Fxq 'build() {' PKGBUILD
 sed -i 's|^    patch -Np1 <|    patch --batch --forward --fuzz=0 -Np1 <|' PKGBUILD
 grep -Fq 'patch --batch --forward --fuzz=0 -Np1' PKGBUILD
+
+# Keep the named dependency and require the exact pacman SONAME provider.
+abi=$(jq -er '.arch_mesa.display_info_abi' "$lock")
+[[ $abi =~ ^[1-9][0-9]*$ ]]
+for driver in freedreno swrast; do
+    sed -i "/^package_vulkan-$driver() {$/,/^}/s/^    libdisplay-info$/    libdisplay-info\\n    'libdisplay-info.so=$abi-64'/" PKGBUILD
+done
+test "$(grep -Fxc "    'libdisplay-info.so=$abi-64'" PKGBUILD)" -eq 2
 
 # The upstream split-package function stages Vulkan outputs while packaging mesa.
 # Retain the package order and take all smoke-test components from one build.

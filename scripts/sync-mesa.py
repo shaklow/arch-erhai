@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,44 @@ def update(pin, commit, data):
     return True
 
 
+def display_info_abi(stream):
+    provides = []
+    with tarfile.open(fileobj=stream, mode='r|*') as archive:
+        for entry in archive:
+            if entry.isfile() and re.fullmatch(r'libdisplay-info-[0-9][^/]*/(desc|depends)', entry.name):
+                fields = archive.extractfile(entry).read().decode().split('\n\n')
+                for field in fields:
+                    if field.startswith('%PROVIDES%\n'):
+                        provides.extend(field.splitlines()[1:])
+    abi, = [int(m[1]) for item in provides
+            if (m := re.fullmatch(r'libdisplay-info\.so=([1-9][0-9]*)-64', item))]
+    return abi
+
+
+def current_abi():
+    with tempfile.TemporaryFile() as stream:
+        subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '90',
+                        'https://mi.us.mirror.archlinuxarm.org/aarch64/extra/extra.db'],
+                       stdout=stream, check=True)
+        stream.seek(0)
+        return display_info_abi(stream)
+
+
+def refresh_abi(pin, abi, new_base):
+    # The last release without a recorded ABI was linked to SONAME 3.
+    previous = pin.get('display_info_abi', 3)
+    if abi < previous:
+        raise ValueError('Refusing libdisplay-info ABI rollback')
+    if abi == previous:
+        return False
+    if not new_base:
+        full = pin['a8xx_typed_ssbo']
+        base, revision = full['test_pkgrel'].split('.')
+        full['test_pkgrel'] = f'{base}.{int(revision) + 1}'
+    pin['display_info_abi'] = abi
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true')
@@ -85,7 +124,11 @@ def main():
     if hashlib.sha256(manifest).hexdigest() != pin['shared']['manifest_sha256']:
         raise ValueError('Review Ubuntu Adreno patch changes before rebasing')
     data = contents(f'{ALARM}/contents/extra/mesa/PKGBUILD?ref={commit}')
-    changed = update(pin, commit, data)
+    new_base = update(pin, commit, data)
+    abi = current_abi()
+    changed = refresh_abi(pin, abi, new_base) or new_base
+    print(f'display_info_abi={abi}')
+    print('pkgrel=' + pin['a8xx_typed_ssbo']['test_pkgrel'])
     payload = (json.dumps(lock, indent=2, ensure_ascii=False) + '\n').encode() if changed else path.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
     if args.expect and digest != args.expect:
