@@ -2,6 +2,12 @@
 
 Use a fresh rootfs. The previous SDDM image has different audio, FastRPC, sensor and login packages. Adding the phone repository to that installation can replace Mesa, FFmpeg and BlueZ while leaving incompatible services active. Keep a backup of the previous root and its matching boot set. Do not use Phonewave's Android flasher or a stock boot.img with this layout.
 
+## Pogo touchpad
+
+New Phonewave images install [libinput-erhai](https://github.com/shaklow/my-arch-repo/tree/main/packaging/libinput-erhai) by default. Enable tapping and tap-and-drag in the compositor. Tap once, touch again and drag into the outer 5 mm of the Pogo touchpad. After 120 ms the pointer continues moving until the finger leaves the edge or lifts.
+
+Existing installations using stock libinput can switch with `sudo pacman -Syu myarchrepo/libinput-erhai` and a new login. Once installed, use normal `pacman -Syu` upgrades. To revert, install `extra/libinput` and log in again. The minimal profile is unchanged.
+
 ## Verified ARM64 artifacts
 
 [Development run 49717037177](https://github.com/shaklow/arch-erhai/actions/runs/49717037177) built [the Phonewave rootfs](https://github.com/shaklow/arch-erhai/actions/runs/49717037177/artifacts/16963026002) with Denial 0.7.3. The archive and 12 GiB ext4 checks passed. Follow [kernel series provisioning](kernel-series.md) to add the matching boot packages and `erhai-firmware`.

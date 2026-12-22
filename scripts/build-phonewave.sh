@@ -39,10 +39,10 @@ tar xzf upstream.tar.gz "phonewave-$pin/image/packages" "phonewave-$pin/image/ro
 image=$work/phonewave-$pin/image
 # The signed Erhai metapackage tracks current Phonewave dependencies.
 # Preserve pinned explicit targets (including Denial's FFmpeg and BlueZ).
-packages=(phonewave-image-erhai tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers)
+packages=(myarchrepo/libinput-erhai phonewave-image-erhai tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers)
 while read -r target; do
     case "$target" in
-        phonewave-image|mesa-denial|vulkan-freedreno-denial|vulkan-panfrost-denial|vulkan-mesa-implicit-layers-denial) continue ;;
+        libinput|libinput-erhai|phonewave-image|mesa-denial|vulkan-freedreno-denial|vulkan-panfrost-denial|vulkan-mesa-implicit-layers-denial) continue ;;
         *mesa*|*vulkan*|*panfrost*|*freedreno*|*turnip*) echo "Review graphics target: $target" >&2; exit 1 ;;
         *) packages+=("$target") ;;
     esac
@@ -87,14 +87,14 @@ if [[ ! -e $root/usr/lib/libx265.so.217 ]] &&
 fi
 pacman --root "$root" -Dk
 pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
-for required in phonewave-image-erhai phonewave-system aleph2 tuned tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
+for required in libinput-erhai phonewave-image-erhai phonewave-system aleph2 tuned tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
     grep -q "^$required " "$out/$name.packages.txt" || { echo "Missing $required" >&2; exit 1; }
 done
-if grep -E '^(phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
-    echo 'Unexpected upstream metapackage or graphics dependency' >&2
+if grep -E '^(libinput|phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
+    echo 'Unexpected input library, upstream metapackage or graphics dependency' >&2
     exit 1
 fi
-grep -E '^(phonewave-image-erhai|phonewave-system|mesa|vulkan-.*) ' "$out/$name.packages.txt"
+grep -E '^(libinput-erhai|phonewave-image-erhai|phonewave-system|mesa|vulkan-.*) ' "$out/$name.packages.txt"
 # Exercise the installed TuneD parser and both power-source mappings offline.
 chroot "$root" python3 - <<'PYTHON'
 from pathlib import Path
