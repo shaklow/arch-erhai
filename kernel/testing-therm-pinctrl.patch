@@ -1,0 +1,58 @@
+--- a/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
+@@ -552,6 +552,8 @@
+ 		#thermal-sensor-cells = <0>;
+ 		io-channels = <&pmk8550_vadc 0x74d>;
+ 		io-channel-names = "sensor-channel";
++		pinctrl-0 = <&charger_board_therm_default>;
++		pinctrl-names = "default";
+ 	};
+ 
+ 	/*
+@@ -564,6 +566,8 @@
+ 		#thermal-sensor-cells = <0>;
+ 		io-channels = <&pmk8550_vadc 0x74c>;
+ 		io-channel-names = "sensor-channel";
++		pinctrl-0 = <&charger_batt_therm_default>;
++		pinctrl-names = "default";
+ 	};
+ 
+ 	/* The XO thermistor beside the SoC (stock sys-therm-0). */
+@@ -1902,16 +1906,33 @@
+ };
+ 
+ &pmih0108_gpios {
+-	charger_therm_default: charger-therm-default-state {
+-		pins = "gpio6", "gpio12", "gpio15", "gpio16", "gpio18";
++	/*
++	 * OPD2413 C.34 SPMI arbiter blocks APPS writes to gpio15 (sid=7, 0x9640)
++	 * and ADSP leaves gpio6 enabled. Split each remaining thermistor pin
++	 * into its own high-Z state so one restricted pin cannot roll back
++	 * gpio16 (0x74c battery-connector / batt-thermal).
++	 */
++	charger_usb_therm_default: charger-usb-therm-default-state {
++		pins = "gpio12";
++		function = "normal";
++		bias-high-impedance;
++	};
++
++	charger_batt_therm_default: charger-batt-therm-default-state {
++		pins = "gpio16";
++		function = "normal";
++		bias-high-impedance;
++	};
++
++	charger_board_therm_default: charger-board-therm-default-state {
++		pins = "gpio18";
+ 		function = "normal";
+ 		bias-high-impedance;
+-		bias-disable;
+ 	};
+ };
+ 
+ &pmk8550_vadc {
+-	pinctrl-0 = <&charger_therm_default>;
++	pinctrl-0 = <&charger_usb_therm_default>;
+ 	pinctrl-names = "default";
+ 
+ 	channel@44 {

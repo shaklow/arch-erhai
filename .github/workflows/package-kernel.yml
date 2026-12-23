@@ -3,7 +3,7 @@ name: Package and verify Arch for UniXNU
 on:
   workflow_call:
     inputs:
-      gpu_testing:
+      testing:
         type: boolean
         default: false
       kernel_run:
@@ -14,7 +14,7 @@ on:
         type: string
   workflow_dispatch:
     inputs:
-      gpu_testing:
+      testing:
         type: boolean
         default: false
       kernel_run:
@@ -39,7 +39,7 @@ jobs:
       - name: Download the verified ARM64 build for the locked source
         env:
           GH_TOKEN: ${{ github.token }}
-          GPU_TESTING: ${{ inputs.gpu_testing }}
+          INCLUDE_TESTING: ${{ inputs.testing }}
           KERNEL_RUN: ${{ inputs.kernel_run }}
         run: |
           [[ "$KERNEL_RUN" =~ ^[0-9]+$ ]]
@@ -47,7 +47,7 @@ jobs:
           path=$(jq -r .path <<< "$run_json")
           test "$path" = .github/workflows/build-kernel.yml
           series=(linux-erhai linux-erhai-lts)
-          if [[ $GPU_TESTING == true ]]; then series+=(linux-erhai-testing); fi
+          if [[ $INCLUDE_TESTING == true ]]; then series+=(linux-erhai-testing); fi
           test "$(jq -r .head_repository.full_name <<< "$run_json")" = "$GITHUB_REPOSITORY"
           if [[ "$KERNEL_RUN" != "$GITHUB_RUN_ID" ]]; then
             test "$(jq -r .conclusion <<< "$run_json")" = success
