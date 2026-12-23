@@ -16,6 +16,10 @@ on:
         type: boolean
         description: Include the optional testing kernel based on linux-erhai
         default: false
+      testing_only:
+        type: boolean
+        description: Build and package only linux-erhai-testing (skip linux-erhai and linux-erhai-lts)
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -32,14 +36,15 @@ jobs:
     needs: build
     uses: ./.github/workflows/package-kernel.yml
     with:
-      testing: ${{ inputs.testing || contains(github.event.head_commit.message, '[testing]') || contains(github.event.head_commit.message, '[gpu-testing]') }}
+      testing: ${{ inputs.testing || inputs.testing_only || contains(github.event.head_commit.message, '[testing]') || contains(github.event.head_commit.message, '[testing-only]') || contains(github.event.head_commit.message, '[gpu-testing]') }}
+      testing_only: ${{ inputs.testing_only || contains(github.event.head_commit.message, '[testing-only]') }}
       kernel_run: ${{ github.run_id }}
       revision: ${{ inputs.revision || github.sha }}
   build:
     strategy:
       fail-fast: false
       matrix:
-        series: ${{ fromJSON((inputs.testing || contains(github.event.head_commit.message, '[testing]') || contains(github.event.head_commit.message, '[gpu-testing]')) && '["linux-erhai","linux-erhai-lts","linux-erhai-testing"]' || '["linux-erhai","linux-erhai-lts"]') }}
+        series: ${{ fromJSON((inputs.testing_only || contains(github.event.head_commit.message, '[testing-only]')) && '["linux-erhai-testing"]' || ((inputs.testing || contains(github.event.head_commit.message, '[testing]') || contains(github.event.head_commit.message, '[gpu-testing]')) && '["linux-erhai","linux-erhai-lts","linux-erhai-testing"]' || '["linux-erhai","linux-erhai-lts"]')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 75
     steps:
