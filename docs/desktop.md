@@ -47,7 +47,7 @@ Order is myarchrepo, denial, denial-phone, then Arch Linux ARM. The upstream pac
 
 ## Erhai graphics
 
-New images use the signed [phonewave-image-erhai metapackage](https://github.com/shaklow/my-arch-repo/tree/main/packaging/phonewave-image-erhai) and Arch Linux ARM Mesa, Turnip and implicit layers. The metapackage provides phonewave-image for phonewave-system. The repository checks upstream every six hours and preserves other dependencies. Mali Panfrost is omitted on Adreno. Existing installations opt in.
+New images use the signed [phonewave-image-erhai metapackage](https://github.com/shaklow/my-arch-repo/tree/main/packaging/phonewave-image-erhai) and Arch Linux ARM Mesa, Turnip and implicit layers. The metapackage provides phonewave-image for phonewave-system. The repository checks upstream every six hours. Denial Files and Vector5 are optional. New images exclude both, including the former denial-app-browser name. Upgrades leave installed apps in place. Mali Panfrost is omitted on Adreno. Existing installations opt in.
 
 For an existing tablet already running official Mesa with a locally modified phonewave-image, run the following in a TTY. Accept removal of the old metapackage. If pacman proposes removing phonewave-system or the desktop, cancel and inspect the transaction.
 

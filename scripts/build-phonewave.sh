@@ -42,6 +42,7 @@ image=$work/phonewave-$pin/image
 packages=(myarchrepo/libinput-erhai phonewave-image-erhai tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers)
 while read -r target; do
     case "$target" in
+        denial-app-files|vector5|denial-app-browser) continue ;;
         libinput|libinput-erhai|phonewave-image|mesa-denial|vulkan-freedreno-denial|vulkan-panfrost-denial|vulkan-mesa-implicit-layers-denial) continue ;;
         *mesa*|*vulkan*|*panfrost*|*freedreno*|*turnip*) echo "Review graphics target: $target" >&2; exit 1 ;;
         *) packages+=("$target") ;;
@@ -90,8 +91,8 @@ pacman --root "$root" -Q | LC_ALL=C sort > "$out/$name.packages.txt"
 for required in libinput-erhai phonewave-image-erhai phonewave-system aleph2 tuned tuned-ppd mesa vulkan-freedreno vulkan-mesa-implicit-layers ffmpeg-denial; do
     grep -q "^$required " "$out/$name.packages.txt" || { echo "Missing $required" >&2; exit 1; }
 done
-if grep -E '^(libinput|phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
-    echo 'Unexpected input library, upstream metapackage or graphics dependency' >&2
+if grep -E '^(denial-app-files|vector5|denial-app-browser|libinput|phonewave-image|mesa-denial|vulkan-.*-denial|vulkan-panfrost) ' "$out/$name.packages.txt"; then
+    echo 'Unexpected optional app, input library, upstream metapackage or graphics dependency' >&2
     exit 1
 fi
 grep -E '^(libinput-erhai|phonewave-image-erhai|phonewave-system|mesa|vulkan-.*) ' "$out/$name.packages.txt"
