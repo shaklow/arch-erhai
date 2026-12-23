@@ -40,7 +40,7 @@ KBUILD_BUILD_TIMESTAMP=$(git -C "$source_dir" show -s --format=%cD "$commit")
 export KBUILD_BUILD_TIMESTAMP
 
 # Restore the caller's clean checkout even after a failed build.
-patches=("$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch)
+patches=("$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch)
 git -C "$source_dir" apply --check "${patches[@]}"
 git -C "$source_dir" apply "${patches[@]}"
 stage=
