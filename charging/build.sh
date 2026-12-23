@@ -22,6 +22,9 @@ git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-de
 series=${ERHAI_SERIES:-linux-erhai}
 [[ $series == linux-erhai || $series == linux-erhai-testing ]]
 git -C "$source_dir" apply "$project/kernel/dpu-shared-ctl.patch"
+if [[ $series == linux-erhai-testing ]]; then
+    git -C "$source_dir" apply "$project/kernel/testing-therm-pinctrl.patch"
+fi
 bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
 python3 "$project/charging/stage.py" "$source_dir"
 bash "$project/tests/battmgr/check.sh" "$source_dir/drivers/power/supply/qcom_battmgr.c"
@@ -32,10 +35,17 @@ args=(-C "$source_dir" "O=$out" "LOCALVERSION=-${expected#*-}")
 source "$project/kernel/configure.sh"
 "$source_dir/scripts/config" --file "$out/.config" -d CHARGER_SC8547 -d CHARGER_SC8547_SVOOC \
     -m CHARGER_SC8547A -m OPLUS_UFCS_CLASS -m CHARGER_ERHAI_PPS
+if [[ $series == linux-erhai-testing ]]; then
+    "$source_dir/scripts/config" --file "$out/.config" -e FRAMEBUFFER_CONSOLE
+fi
 make "${args[@]}" olddefconfig
 for opt in CHARGER_SC8547A OPLUS_UFCS_CLASS CHARGER_ERHAI_PPS BATTERY_QCOM_BATTMGR; do
     grep -qx "CONFIG_$opt=m" "$out/.config"
 done
+if [[ $series == linux-erhai-testing ]]; then
+    grep -qx 'CONFIG_FRAMEBUFFER_CONSOLE=y' "$out/.config"
+    grep -qx 'CONFIG_VT_HW_CONSOLE_BINDING=y' "$out/.config"
+fi
 if grep -Eq '^CONFIG_CHARGER_SC8547(_SVOOC)?=' "$out/.config"; then exit 1; fi
 dtb=qcom/sm8750-oneplus-erhai.dtb
 if $check_only; then
