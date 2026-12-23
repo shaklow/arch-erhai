@@ -6,6 +6,9 @@ on:
       testing:
         type: boolean
         default: false
+      testing_only:
+        type: boolean
+        default: false
       kernel_run:
         required: true
         type: string
@@ -15,6 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       testing:
+        type: boolean
+        default: false
+      testing_only:
         type: boolean
         default: false
       kernel_run:
@@ -40,14 +46,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INCLUDE_TESTING: ${{ inputs.testing }}
+          TESTING_ONLY: ${{ inputs.testing_only }}
           KERNEL_RUN: ${{ inputs.kernel_run }}
         run: |
           [[ "$KERNEL_RUN" =~ ^[0-9]+$ ]]
           run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$KERNEL_RUN")
           path=$(jq -r .path <<< "$run_json")
           test "$path" = .github/workflows/build-kernel.yml
-          series=(linux-erhai linux-erhai-lts)
-          if [[ $INCLUDE_TESTING == true ]]; then series+=(linux-erhai-testing); fi
+          if [[ $TESTING_ONLY == true ]]; then
+            series=(linux-erhai-testing)
+          else
+            series=(linux-erhai linux-erhai-lts)
+            if [[ $INCLUDE_TESTING == true ]]; then series+=(linux-erhai-testing); fi
+          fi
           test "$(jq -r .head_repository.full_name <<< "$run_json")" = "$GITHUB_REPOSITORY"
           if [[ "$KERNEL_RUN" != "$GITHUB_RUN_ID" ]]; then
             test "$(jq -r .conclusion <<< "$run_json")" = success
@@ -67,6 +78,8 @@ jobs:
             (cd "$dest" && sha256sum --check --strict SHA256SUMS)
           done
       - name: Build and inspect the release-specific pacman packages
+        env:
+          TESTING_ONLY: ${{ inputs.testing_only }}
         run: |
           bootstrap=$(mktemp -d "$RUNNER_TEMP/bootstrap.XXXXXXXX")
           mkdir -p dist
@@ -75,6 +88,7 @@ jobs:
           sudo unshare --mount --propagation private bash -eu -c '
             root=$1
             work=$2
+            testing_only=$3
             mount --bind "$root" "$root"
             mount -t proc proc "$root/proc"
             mount --rbind /dev "$root/dev"
@@ -93,6 +107,46 @@ jobs:
             sed -i "/^[[:space:]]*DownloadUser[[:space:]]*=/d" "$root/etc/pacman.conf"
             chroot "$root" /usr/bin/pacman -Syu --noconfirm fakeroot gcc make patch python mkinitcpio systemd-ukify
             chroot "$root" /usr/bin/useradd --create-home --user-group cfgbuilder
+            shopt -s nullglob
+            if [[ $testing_only == true ]]; then
+              chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/testing-packages /work/build/smoke-unixnu-packages
+              chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
+                ERHAI_SERIES=linux-erhai-testing ERHAI_KERNEL_DIST=/work/build/testing-input \
+                /usr/bin/bash /work/scripts/build-packages.sh /work/dist/testing-packages linux-erhai
+              chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/bash \
+                /work/scripts/build-packages.sh /work/build/smoke-unixnu-packages erhai-boot
+              testing=()
+              for archive in "$work"/dist/testing-packages/*.pkg.tar.*; do
+                testing+=("/work/dist/testing-packages/${archive##*/}")
+              done
+              test "${#testing[@]}" -eq 2
+              smoke_pkgs=("${testing[@]}")
+              for archive in "$work"/build/smoke-unixnu-packages/*.pkg.tar.*; do
+                smoke_pkgs+=("/work/build/smoke-unixnu-packages/${archive##*/}")
+              done
+              chroot "$root" /usr/bin/pacman -U --noconfirm "${smoke_pkgs[@]}"
+              chroot "$root" /usr/bin/pacman -Qk linux-erhai-testing linux-erhai-testing-headers
+              testrel=$(cat "$root/usr/lib/erhai/series/linux-erhai-testing")
+              [[ $testrel == *-perpetua-erhai-testing-* ]]
+              test -s "$root/usr/lib/modules/$testrel/build/Module.symvers"
+              test -s "$root/usr/lib/erhai/kernels/$testrel/modules.sha256"
+              grep -qx CONFIG_CHARGER_SC8547A=m "$root/usr/lib/erhai/kernels/$testrel/config"
+              fixture=/work/build/unixnu-smoke
+              mkdir -p "$root$fixture"/{boot,usr/lib}
+              ln -s /usr/lib/erhai "$root$fixture/usr/lib/erhai"
+              ln -s /usr/lib/modules "$root$fixture/usr/lib/modules"
+              chroot "$root" /usr/bin/erhai-boot --root "$fixture" configure-unixnu 22222222-3333-4444-8555-666666666666
+              chroot "$root" /usr/bin/env ERHAI_MODULE_ROOT=/ /usr/lib/erhai/uki/build-initramfs.sh \
+                "/usr/lib/erhai/kernels/$testrel" "$fixture/$testrel.initramfs"
+              chroot "$root" /usr/bin/erhai-boot --root "$fixture" publish-split "$testrel" "$fixture/$testrel.initramfs"
+              chroot "$root" /usr/bin/erhai-boot --root "$fixture" verify
+              for entry in current fallback; do
+                for file in vmlinuz initrd.img dtb cmdline; do
+                  test -s "$root$fixture/boot/erhai/$entry/$file"
+                done
+              done
+              exit 0
+            fi
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/kernel-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/env \
               ERHAI_KERNEL_DIST=/work/build/kernel-input \
@@ -100,7 +154,6 @@ jobs:
             chroot "$root" /usr/bin/install -d -o cfgbuilder -g cfgbuilder /work/dist/unixnu-packages
             chroot "$root" /usr/bin/runuser -u cfgbuilder -- /usr/bin/bash \
               /work/scripts/build-packages.sh /work/dist/unixnu-packages erhai-boot erhai-boot-switch
-            shopt -s nullglob
             release=$(tar --zstd -xOf "$work/build/kernel-input/perpetua-kernel-arm64.tar.zst" ./kernelrelease)
             test -n "$release"
             kernel_packages=()
@@ -264,16 +317,21 @@ jobs:
             grep -F "is not installed" "$work/build/linux-reject.log"
             chroot "$root" /usr/bin/boot-switch dump --mailbox-file "$fixture/sdam2" --nvram-file "$fixture/nvram" |
               grep -Fxq "mailbox=03fc"
-          ' bash "$bootstrap" "$PWD"
+          ' bash "$bootstrap" "$PWD" "$TESTING_ONLY"
           sudo chown -R "$(id -u):$(id -g)" dist
           shopt -s nullglob
-          packages=(dist/kernel-packages/*.pkg.tar.*)
-          test "${#packages[@]}" -eq 2
-          packages+=(dist/lts-packages/*.pkg.tar.*)
-          test "${#packages[@]}" -eq 4
-          if [[ -d build/testing-input ]]; then
-            packages+=(dist/testing-packages/*.pkg.tar.*)
-            test "${#packages[@]}" -eq 6
+          if [[ $TESTING_ONLY == true ]]; then
+            packages=(dist/testing-packages/*.pkg.tar.*)
+            test "${#packages[@]}" -eq 2
+          else
+            packages=(dist/kernel-packages/*.pkg.tar.*)
+            test "${#packages[@]}" -eq 2
+            packages+=(dist/lts-packages/*.pkg.tar.*)
+            test "${#packages[@]}" -eq 4
+            if [[ -d build/testing-input ]]; then
+              packages+=(dist/testing-packages/*.pkg.tar.*)
+              test "${#packages[@]}" -eq 6
+            fi
           fi
           for package in "${packages[@]}"; do
             tar -xOf "$package" .PKGINFO | sed -n '/^pkgname = /p; /^depend = linux-erhai/p'
