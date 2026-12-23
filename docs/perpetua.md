@@ -1,14 +1,14 @@
 # Denial Mobile kernel for UniXNU
 
-The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The default (-9) and LTS (-lts-3) series use [linux-perpetua 33bffc9c](https://github.com/denialwm/linux-perpetua/tree/33bffc9cfad959632ea50a6ecb0f81ad3e11b022) on Linux 7.3.7. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
+The active pin is `perpetua_kernel` in [sources.lock](../sources.lock). The default (-1) and LTS (-lts-1) series use [linux-perpetua 6aadb382](https://github.com/denialwm/linux-perpetua/tree/6aadb3824a35efd1964d60d941b2f5b6ea5fe9c0) on Linux 7.3.10. Upstream describes the international OPD2415. This port targets OPD2413 on C.34 and keeps the Arch user space. The [previous integration](https://github.com/shaklow/arch-erhai/tree/7966a057c63160e695fb1be3c972fdcf049133f5) and `ubuntu_kernel` pin are retained for comparison and recovery.
 
 ## December battery and transport update
 
-The [122-commit comparison](https://github.com/denialwm/linux-perpetua/compare/3f760a095993...33bffc9cfad9) stays on 7.3.7. Key changes for Erhai include the following.
+The [122-commit comparison](https://github.com/denialwm/linux-perpetua/compare/3f760a095993...33bffc9cfad9) stayed on 7.3.7; [33bffc9c..6aadb382](https://github.com/denialwm/linux-perpetua/compare/33bffc9cfad9...6aadb3824a35) merges Linux 7.3.10, upstream MSM submitqueue priority ordering, Qualcomm Bluetooth wake handling during setup, and eight ath12k fixes including WCN7860 asynchronous SBS suppression. Key changes for Erhai include the following.
 
 - [PMIC GLINK registration](https://github.com/denialwm/linux-perpetua/commit/a93b17e08b) prevents losing the RPMsg endpoint when the platform driver defers. The separate [UPower coldplug fix](charging.md#battery-discovery-at-boot) handles a working endpoint with late charger firmware.
 - [PMIH0108 pin setup](https://github.com/denialwm/linux-perpetua/commit/33bffc9cfad9) avoids falsely hot battery-connector and MOS readings before charger firmware starts. [ADC saturation](https://github.com/denialwm/linux-perpetua/commit/2c9e62c3e831) handles extreme Gen4 thermistor codes. Check early temperature readings both plugged and unplugged.
-- Review [SM8750 gamma LUT](https://github.com/denialwm/linux-perpetua/commit/16dcd7a78a) and [DSI divider](https://github.com/denialwm/linux-perpetua/commit/4948ee6457) changes when comparing displays. Neither implements the testing-only CTL flush change. The Wi-Fi changes concern ath10k. Retain the local ath12k fixes.
+- Review [SM8750 gamma LUT](https://github.com/denialwm/linux-perpetua/commit/16dcd7a78a) and [DSI divider](https://github.com/denialwm/linux-perpetua/commit/4948ee6457) changes when comparing displays. Neither implements the local shared-CTL flush change.
 
 ## Local differences
 
@@ -19,21 +19,18 @@ The [122-commit comparison](https://github.com/denialwm/linux-perpetua/compare/3
 
 - [Iris decode order](../kernel/iris-decode-order.patch) adapts [Ubuntu's HFI gen2 controls](https://github.com/yzddmr6/linux-sm8750/commit/8165d466fb01b9c45d48513dc8571588be7ca154) for synchronous VA clients. Firmware ordering stays unchanged until requested. Recheck the [VA and V4L2 paths](video.md) together when updating Perpetua.
 
-- [MSM queue priorities](../kernel/msm-priority.patch) applies [Ubuntu commit 6dee61a1](https://github.com/yzddmr6/linux-sm8750/commit/6dee61a1c46b605167368786409bbd5baf89b88e) to both series starting with linux-erhai 1:7.3.7-8 and linux-erhai-lts 1:7.3.7-2. Within a ring, map user priorities to HIGH, NORMAL and LOW. Keep the KERNEL queue reserved for VM_BIND. Both builds test the patched mapping and entity array offsets before compilation. Check compositor frame times with a concurrent Turnip workload on hardware. GPU clocks, thermal policy and deadline boosts are unchanged.
+- MSM queue priorities: Linux 7.3.10 ([Perpetua commit 683cc4d7](https://github.com/denialwm/linux-perpetua/commit/683cc4d76)) maps user priorities within a ring to HIGH, NORMAL and LOW while keeping KERNEL reserved for internal submissions, superseding the local `msm-priority.patch` used on 7.3.7. Both series continue to verify the mapping and entity array offsets before compilation via [check-msm-priority.py](../kernel/check-msm-priority.py). Check compositor frame times with a concurrent Turnip workload on hardware. GPU clocks, thermal policy and deadline boosts are unchanged.
 
 ## WCN7860 recovery and scans
 
 Both series apply [ath12k-erhai.patch](../kernel/ath12k-erhai.patch) to the pinned Perpetua driver. Keep the Denial 157 firmware, DSP loader, NetworkManager defaults and radio power sequencing unchanged for comparison. The old audit compares Omarchy with Ubuntu. Its shared column does not describe Perpetua.
 
-The following changes come from [oneplus-erhai-linux](https://github.com/TheMojoMan/oneplus-erhai-linux). The recovery gate also handles CRASH_FLUSH. The SBS backport uses Perpetua's existing MAC configuration command and honors qcom,no-dbs first. Only WCN7860 hw2.0 with asynchronous SBS enabled changes its advertised mode.
+Perpetua `6aadb382` now carries upstream equivalents for three former local patches — [00aba6a9](https://github.com/denialwm/linux-perpetua/commit/00aba6a9b) (skip links without a radio on scan failure), [253ac0be](https://github.com/denialwm/linux-perpetua/commit/253ac0be2) (disable/enable CE interrupts once) and [08756f3a](https://github.com/denialwm/linux-perpetua/commit/08756f3a0) (keep WCN7860 out of asynchronous SBS) — alongside additional ath12k resume, thermal, TX-power and group-frame fixes. The remaining four changes in `ath12k-erhai.patch` come from [oneplus-erhai-linux](https://github.com/TheMojoMan/oneplus-erhai-linux), with the recovery gate also handling CRASH_FLUSH:
 
-- [408b3056](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/408b3056815d7b8f159a20d8d903570b96f20505) skip the links without a radio when a scan fails (Vladyslav Tymoshchuk)
 - [b84a9a24](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/b84a9a245c80493dc072460d29e5eb90cbcce89b) prevent scan during firmware recovery (Jose Ignacio Tornos Martinez)
 - [7a9988b9](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/7a9988b92d7be463d40fd586d6aa15fd07435d42) track the firmware generation across recovery (Teguh Sobirin)
 - [df00eefb](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/df00eefbf5fe80e715410f9eda4e1c9af04ca2cd) replenish the RX buffers reaped without a complete MSDU (Joonhoe Kim)
-- [0018c123](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/0018c123698beb1e9a159711e22bd06daae50da1) disable and enable the CE interrupts only once (Vladyslav Tymoshchuk)
 - [0078c372](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/0078c372b4f9a59b94a9a246846cb94ee9af9e81) send the computed scan priority to the firmware (Edouard Durand)
-- [8f32c5ac](https://github.com/TheMojoMan/oneplus-erhai-linux/commit/8f32c5ac12d401cf127c8b8163f50510a2f5e2fd) keep the WCN7860 firmware out of asynchronous SBS (yzddmr6)
 
 The observed 0x252 flags include REGISTERED, CRASH_FLUSH and RECOVERY. FW_READY_COMPLETE can be cleared by firmware stop. The log alone cannot identify the first failure. MHI RDDM and recovery FW_READY messages now record flags and generation. Do not bypass the reset guard or force a reset loop.
 

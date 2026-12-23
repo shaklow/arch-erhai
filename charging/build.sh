@@ -18,7 +18,7 @@ cleanup() {
 trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
-git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,msm-priority}.patch
+git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch
 series=${ERHAI_SERIES:-linux-erhai}
 [[ $series == linux-erhai || $series == linux-erhai-testing ]]
 git -C "$source_dir" apply "$project/kernel/dpu-shared-ctl.patch"
