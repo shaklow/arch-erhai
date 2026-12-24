@@ -1,0 +1,48 @@
+Subject: drm/msm/dsi: restart erhai dual-DSI links cleanly while keeping boot PHY timings
+
+On OnePlus Pad 2 Pro (oneplus,erhai), taking over ABL's live dual-DSI DSC
+video stream skips dsi_sw_reset()/dsi_ctrl_enable(), panel init/PPS, and
+programmable fetch setup, leaving the right half (slave DSI link) prone to
+garbling during rapid 120 Hz animations until a full DPMS off/on modeset.
+
+Save and load ABL's 70 ns T_LPX PHY lane timings in the non-takeover handover
+path before stopping the bootloader PLL, reject live boot-stream takeover on
+oneplus,erhai so dsi_mgr_settle_boot_stream() stops both interfaces cleanly,
+and run dsi_sw_reset() before dsi_ctrl_enable() on first power-on.
+
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -2333,6 +2333,9 @@ static bool dsi_boot_stream_fits(struct msm_dsi_host *msm_host)
+ 	u32 ctrl = dsi_read(msm_host, REG_DSI_CTRL);
+ 	u32 total = dsi_read(msm_host, REG_DSI_TOTAL);
+ 
++	if (of_machine_is_compatible("oneplus,erhai"))
++		return false;
++
+ 	return (msm_host->mode_flags & MIPI_DSI_MODE_VIDEO) &&
+ 	       (ctrl & DSI_CTRL_ENABLE) && (ctrl & DSI_CTRL_VID_MODE_EN) &&
+ 	       (total & DSI_TOTAL_V_TOTAL__MASK) >> DSI_TOTAL_V_TOTAL__SHIFT ==
+@@ -2846,10 +2849,11 @@ int msm_dsi_host_power_on(struct mipi_dsi_host *host,
+ 		/* The link clocks and the power are this power-on's from here. */
+ 		msm_dsi_host_drop_boot_stream(host);
+ 	} else {
+-		if (msm_host->splash) {
++		if (msm_host->splash && !of_machine_is_compatible("oneplus,erhai")) {
+ 			msm_host->splash = false;
+ 			dsi_write(msm_host, REG_DSI_CLK_CTRL, DSI_CLK_CTRL_ENABLE_CLKS);
+ 		} else {
++			msm_host->splash = false;
+ 			dsi_sw_reset(msm_host);
+ 		}
+ 		dsi_ctrl_enable(msm_host, phy_shared_timings, phy);
+--- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
++++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+@@ -1149,6 +1149,8 @@ static int dsi_7nm_phy_enable(struct msm_dsi_phy *phy,
+ 	 * itself and the PHY it clocks, so that stopping it shuts it down.
+ 	 */
+ 	if (pll->handover) {
++		dsi_7nm_phy_save_boot_timing(phy, clk_req);
++		dsi_7nm_phy_load_boot_timing(phy, clk_req);
+ 		pll->handover = false;
+ 		if (dsi_phy_hw_v4_0_is_pll_on(phy)) {
+ 			dsi_pll_7nm_take_bias(pll, 1);
