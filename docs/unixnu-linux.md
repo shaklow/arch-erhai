@@ -36,7 +36,7 @@ python3 -B "$UP/tools/install" inspect --serial "$DEVICE_SERIAL" \
 "${arch[@]}" build --inputs "$PRIVATE/inputs" --installer "$PRIVATE/ram/installer.img"
 ```
 
-`inspect` 通过 fastboot 临时启动 RAM 环境，校验本机设备树后返回引导加载器。v0.14.0 在启动时生成内存表，12 GB 和 16 GB 机型构建时不再需要导出映射。纯 Linux 使用独立的构建入口，不能把生成的包交给上游 macOS 安装器。
+`inspect` 通过 fastboot 临时启动 RAM 环境，校验本机设备树后返回引导加载器。v0.14.0 起在启动时生成内存表，12 GB 和 16 GB 机型构建时不再需要导出映射。纯 Linux 使用独立的构建入口，不能把生成的包交给上游 macOS 安装器。
 
 ## 2. 只读准备与备份
 

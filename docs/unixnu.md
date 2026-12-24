@@ -254,7 +254,7 @@ fastboot getvar slot-unbootable:a
 
 当 A 槽处于活动状态且未确认成功时，即使 Arch 正常启动，ABL 仍可能扣减重试次数并最终回退到 B。已确认成功的槽不能只看剩余次数。若次数很低，请先备份并停止反复重启，保留这四项输出以及最近刷写或切槽记录。不要用反复切槽、改 GPT 或强制标记成功来掩盖问题。Arch 与其他系统共用引导，默认禁用 Phonewave 的 `slot-success`，避免替未完成启动验证的 Android 更新确认成功。
 
-`erhai-boot-switch 0.14.0-2` 支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0 的 NVRAM 记录。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
+`erhai-boot-switch >= 0.14.0-2`（当前 `0.15.0-1`）支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0+ 的 NVRAM 记录。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
 
 <a id="erhai-slot-success"></a>
 ### 在 Arch 内确认当前 A/B 槽（可选，待实机验证）
