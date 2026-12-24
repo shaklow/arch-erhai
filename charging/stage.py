@@ -10,7 +10,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 DONOR = "e87020348141086978e542fcd9661fbf4359e82a"
-BASE = "6aadb3824a35efd1964d60d941b2f5b6ea5fe9c0"
+BASE = "a3529d72955eec82e497a3000c3a529bf252907b"
 
 
 def fetch(entry):
