@@ -27,8 +27,10 @@ jobs:
           "$RUNNER_TEMP/test-thermal"
           gcc -Wall -Wextra -Werror charging/test-floor.c -o "$RUNNER_TEMP/test-floor"
           "$RUNNER_TEMP/test-floor"
+          python3 -m py_compile packages/erhai-boot-switch/boot-healthy.py
           systemd-analyze verify --man=no packages/erhai-overrides/erhai-charge.service
           systemd-analyze verify --man=no packages/erhai-overrides/erhai-slot-success.service
+          systemd-analyze verify --man=no packages/erhai-boot-switch/erhai-boot-healthy.service
           python3 -m unittest discover -s tests
           git diff-tree --root --check HEAD
       - name: Verify Android and Arch against the pinned UniXNU sources without a device

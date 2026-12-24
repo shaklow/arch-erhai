@@ -203,7 +203,7 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。默认快充内核和备用 `linux-erhai-lts` 都在主源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
-`linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。未保存过上次选择（或已保存系统被卸载）时，菜单回退到 `unixnu.toml` 的 `default`（可在 Arch 中用 `sudo boot-switch default linux` 调整）。从 Arch 可用 `sudo boot-switch list` 查看已安装系统。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
+`linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。未保存过上次选择（或已保存系统被卸载）时，菜单回退到 `unixnu.toml` 的 `default`（可在 Arch 中用 `sudo boot-switch default linux` 调整）。从 Arch 可用 `sudo boot-switch list` 查看已安装系统。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。`erhai-boot-switch >= 0.15.0-2` 默认在 `multi-user.target` 启用 `erhai-boot-healthy.service`，在根分区可写、非救援模式、`systemd-user-sessions.service` 就绪且至少一个通用访问/桌面服务（`sshd.service`、`denial.service`、`umbriel-session.service`、`display-manager.service` 或 `getty@tty1.service`）稳定运行 15 秒后自动执行 `boot-switch clear-attempts`（可通过 `/etc/erhai/boot-healthy.conf` 自定义 `units=`、`any_units=`、`settle=`）。
 
 ## 增量升级 macOS 和 UniXNU
 
@@ -254,7 +254,7 @@ fastboot getvar slot-unbootable:a
 
 当 A 槽处于活动状态且未确认成功时，即使 Arch 正常启动，ABL 仍可能扣减重试次数并最终回退到 B。已确认成功的槽不能只看剩余次数。若次数很低，请先备份并停止反复重启，保留这四项输出以及最近刷写或切槽记录。不要用反复切槽、改 GPT 或强制标记成功来掩盖问题。Arch 与其他系统共用引导，默认禁用 Phonewave 的 `slot-success`，避免替未完成启动验证的 Android 更新确认成功。
 
-`erhai-boot-switch >= 0.14.0-2`（当前 `0.15.0-1`）支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0+ 的 NVRAM 记录。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
+`erhai-boot-switch >= 0.14.0-2`（当前 `0.15.0-2`）支持 v0.13.x 的 SDAM2 旧计数和 v0.14.0+ 的 NVRAM 记录，并默认启用基于 `sshd.service` 等通用服务的 `erhai-boot-healthy.service` 自动清零。用 `sudo boot-switch dump` 查看 `guard-backend`。有效的新计数优先，旧计数需通过互补字节检查，`empty` 表示没有可识别的活动计数。记录不一致或读取出错时不要强制清除。`clear-attempts` 仅确认 UniXNU 启动，不能设置 A/B 槽成功标志。`guard` 的 `slot` 指冗余记录位置，与 Android 槽无关。
 
 <a id="erhai-slot-success"></a>
 ### 在 Arch 内确认当前 A/B 槽（可选，待实机验证）
@@ -285,4 +285,4 @@ sudo erhai-slot-success status
 
 ## 真机验收
 
-记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后执行 `sudo boot-switch clear-attempts`，再用 `sudo boot-switch dump` 核对`guard=` 中 launcher、boot_bin、macos、linux 四项均为零。Phonewave 默认不提供 `display-manager.service`，无法依赖图形登录健康服务清零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。
+记录各系统冷启动、菜单超时及默认项失败后的回退，以及 Arch 对 ext4、设备树、ABL 显示交接、蓝牙和一次性切换的验证。Phonewave 首次桌面检查官方 `mesa` 和 `vulkan-freedreno`。确认根分区与登录正常后，检查 `systemctl status erhai-boot-healthy.service` 是否在稳定运行 15 秒后自动清零（也可手动执行 `sudo boot-switch clear-attempts`），再用 `sudo boot-switch dump` 核对 `guard=` 中 launcher、boot_bin、macos、linux 四项均为零。填写 [硬件验收矩阵](hardware-matrix.md) 并记录结果。

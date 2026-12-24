@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+[Unit]
+Description=Clear UniXNU boot guard counters after generic userspace health checks
+After=local-fs.target systemd-user-sessions.service sshd.service denial.service umbriel-session.service display-manager.service
+ConditionPathExists=/dev/disk/by-partlabel/macos_nvram
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 /usr/lib/erhai/boot-switch/boot-healthy.py
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
