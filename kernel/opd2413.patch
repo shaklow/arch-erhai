@@ -12,7 +12,7 @@
  	compatible = "oneplus,erhai", "qcom,sm8750";
  	chassis-type = "tablet";
  
-@@ -113,26 +115,6 @@ chosen {
+@@ -113,26 +115,6 @@
  		#size-cells = <2>;
  		ranges;
  
@@ -39,7 +39,23 @@
  		/* Bootloader splash, left running by ABL (XN242, two video-mode links) */
  		framebuffer: framebuffer@fc800000 {
  			compatible = "simple-framebuffer";
-@@ -350,17 +332,12 @@ cont_splash_mem: cont-splash@fc800000 {
+@@ -209,7 +191,6 @@
+ 			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
+ 			debounce-interval = <32>;
+ 			linux,can-disable;
+-			wakeup-source;
+ 		};
+ 
+ 		/*
+@@ -224,7 +205,6 @@
+ 			linux,input-type = <EV_SW>;
+ 			gpios = <&tlmm 97 GPIO_ACTIVE_LOW>;
+ 			debounce-interval = <15>;
+-			wakeup-source;
+ 		};
+ 	};
+ 
+@@ -350,17 +330,12 @@
  			no-map;
  		};
  
@@ -61,7 +77,7 @@
  		};
  	};
  
-@@ -381,7 +358,7 @@ sound {
+@@ -381,7 +356,7 @@
  		pinctrl-0 = <&i2s1_default>;
  		pinctrl-names = "default";
  
@@ -70,7 +86,7 @@
  		audio-routing = "IN1_HPHL", "HPHL_OUT",
  				"IN2_HPHR", "HPHR_OUT",
  				"AMIC1", "MIC BIAS1",
-@@ -575,6 +552,8 @@ board_temp: thermal-sensor-board {
+@@ -575,6 +550,8 @@
  		#thermal-sensor-cells = <0>;
  		io-channels = <&pmk8550_vadc 0x74d>;
  		io-channel-names = "sensor-channel";
@@ -79,7 +95,7 @@
  	};
  
  	/*
-@@ -1925,16 +1904,27 @@ fast-full-charge {
+@@ -1925,16 +1902,27 @@
  };
  
  &pmih0108_gpios {
@@ -111,7 +127,7 @@
  	pinctrl-names = "default";
  
  	channel@44 {
-@@ -2023,7 +2013,7 @@ amp_ch3: audio-codec@34 {
+@@ -2023,7 +2011,7 @@
  		reg = <0x34>;
  
  		sound-name-prefix = "Speaker Ch3";
@@ -120,7 +136,7 @@
  
  		awinic,audio-channel = <3>;
  		awinic,sync-flag;
-@@ -2036,7 +2026,7 @@ amp_ch1: audio-codec@35 {
+@@ -2036,7 +2024,7 @@
  		reg = <0x35>;
  
  		sound-name-prefix = "Speaker Ch1";
@@ -129,7 +145,7 @@
  
  		awinic,audio-channel = <1>;
  		awinic,sync-flag;
-@@ -2049,7 +2039,7 @@ amp_ch5: audio-codec@36 {
+@@ -2049,7 +2037,7 @@
  		reg = <0x36>;
  
  		sound-name-prefix = "Speaker Ch5";
@@ -138,7 +154,7 @@
  
  		awinic,audio-channel = <5>;
  		awinic,sync-flag;
-@@ -2068,7 +2058,7 @@ amp_ch0: audio-codec@34 {
+@@ -2068,7 +2056,7 @@
  		reg = <0x34>;
  
  		sound-name-prefix = "Speaker Ch0";
@@ -147,7 +163,7 @@
  
  		awinic,audio-channel = <0>;
  		awinic,sync-flag;
-@@ -2081,7 +2071,7 @@ amp_ch2: audio-codec@35 {
+@@ -2081,7 +2069,7 @@
  		reg = <0x35>;
  
  		sound-name-prefix = "Speaker Ch2";
@@ -156,7 +172,7 @@
  
  		awinic,audio-channel = <2>;
  		awinic,sync-flag;
-@@ -2094,7 +2084,7 @@ amp_ch6: audio-codec@36 {
+@@ -2094,7 +2082,7 @@
  		reg = <0x36>;
  
  		sound-name-prefix = "Speaker Ch6";
@@ -165,7 +181,7 @@
  
  		awinic,audio-channel = <6>;
  		awinic,sync-flag;
-@@ -2383,21 +2373,21 @@ &qupv3_2 {
+@@ -2383,21 +2371,21 @@
  };
  
  &remoteproc_adsp {
@@ -192,7 +208,7 @@
  
  	status = "okay";
  };
-@@ -2430,7 +2420,7 @@ touchscreen@0 {
+@@ -2430,7 +2418,7 @@
  
  		panel = <&display_panel>;
  
@@ -201,7 +217,17 @@
  		/*
  		 * The controller's own axes are the portrait frame of the stock
  		 * tp node's panel-coords (x 24000 across the short side). The
-@@ -2931,3 +2921,19 @@ &usb_hsphy {
+@@ -2445,9 +2433,6 @@
+ 		touchscreen-y-mm = <274>;
+ 		touchscreen-inverted-x;
+ 		touchscreen-swapped-x-y;
+-
+-		/* A double tap on the blanked panel wakes the system. */
+-		wakeup-source;
+ 	};
+ };
+ 
+@@ -2931,3 +2916,19 @@
  
  	status = "okay";
  };
