@@ -1,13 +1,13 @@
 pkgname=erhai-boot-switch
-pkgver=0.14.0
-pkgrel=2
+pkgver=0.15.0
+pkgrel=1
 pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/yzddmr6/onepluspad-2pro-macos'
 license=('BSD-2-Clause-Patent')
 depends=('glibc' 'python' 'systemd' 'util-linux')
 makedepends=('gcc' 'patch')
-_commit='190aa67ffd3069f0e4b33e0123f2e9b8c246e615'
+_commit='c5dee36fa8637bc6b558168fc0609f5ae8750547'
 _source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commit"
 source=(
   'guard-compat.patch'
@@ -25,17 +25,17 @@ source=(
   "BSD-2-Clause-Patent.txt::$_source/LICENSES/BSD-2-Clause-Patent.txt"
 )
 sha256sums=(
-  '32fa794ed4756fabbd080b551e8eab5cbc021825ef9fd03c0bb11e1f96244637'
+  '75c27d4378168f42e4d36c5bb0617d177066a2e2a8a61feb5b50b20eb638570d'
   'e79ab0ef384762782ef3897b4d55e3e72e263197890d70b3a8d119e2e383421c'
-  'cf7b5c116be5bee9114b4e5dd7c2edacce0a35ad126197d509718610d44e8587'
+  '9dcece99546a3bb74f5ee332e4922764979420b7f727d503d88ba4bb8081c351'
   '7383a152ba5ffe2fb9f1f29402c5413afaccc459abec881c07a6cab3e83235f8'
   '393990ed46c5a86a4b7f050fc7df5a531e4deb4bbfcf93b1a006b85a80586bbd'
   '3747a56ddbd7673682ec04c9166660431d5c5eeffd0437d3e0c272cd557e2856'
-  '1531d9e732c950a844e071b1b2c9e5034678e88d2ed74f541b7e08ed5769c30a'
-  '88d1bb091a77a3cedc3089eca90bf63b8fbdbdcf3d5608bf17236b9f21168987'
+  'b96f9241ab9cfe10cbbc14344bcb978bb2672cbf42b76a9600fab03b741c53bf'
+  '0628343bde752d3b30592926d587a3887c5d9b618142b75d58140c9b37e8d90a'
   '9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b'
-  'dd4812e8784f74c5f1e488a60d31559ef7f09c38370dc3b4265be5daa61e4d8e'
-  '6bb5fc65d62b9215e1cf3c55c7750fa351e54e39ba9aeeeffe7015179d88deeb'
+  '950ab94b3bd0efdfa0dba3755a7327055b102afee0bb5fa122b775eee2986596'
+  'ef564c3ddbc64ceb8bc0cb14c988f252b7f558cb1f72f03e93ca9239f1c2a7f0'
   'e4e2d08053da93e3f21dfd23c3b6a8a5beb65f9d2974f36755267935eb226089'
   'd819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0'
 )

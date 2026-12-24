@@ -32,12 +32,12 @@ grep '  installer.img$' SHA256SUMS | sha256sum --check --strict - && fastboot bo
 两种含 macOS 的布局都必须使用本项目适配的安装器。准备补丁目录需要 Git 和 jq。构建还需按上游说明准备 Apple 输入和工具链，Linux 主机需可用的 Docker、KVM 和充足磁盘空间。设置 `ARCH_ERHAI` 为本仓库绝对路径。以下脚本从 sources.lock 读取版本，克隆到全新目录，校验提交并应用[单根分区补丁](../patches/unixnu/0001-single-linux-rootfs.patch)。补丁失败时停止，不要继续安装。保留此目录用于恢复和增量升级。不含 macOS 的两种布局另见各自的安装指南。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-v0.14.0"
+MACOS_PROJECT="$HOME/unixnu-arch-v0.15.0"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT"
 ```
 
-使用上游 macOS `v0.14.0` 的固定提交 `190aa67ffd3069f0e4b33e0123f2e9b8c246e615`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/INSTALL.md)
+使用上游 macOS `v0.15.0` 的固定提交 `c5dee36fa8637bc6b558168fc0609f5ae8750547`，按上游说明执行 `tools/build bundle`，根据下表选择布局。为保留 Arch Advanced 菜单，使用补丁源码和 `--from-source`，不要使用上游 `--prebuilt auto` 的原版固件。构建需准备对应的 Xcode SDK 和 KDK。12 GB 和 16 GB 机型共用启动时生成内存表的固件，构建时无需连接设备。构建时必须按设备容量选择 `--disk-gib 256` 或 `--disk-gib 512`（默认 512）。安装器直接读取设备几何信息，不接受 `--disk-gib`。构建和安装的 Android、Linux 容量参数须一致。省略 Linux 容量时沿用上游的对半分配。根分区至少 68 GiB，还需为 macOS 分区保留至少 64 GiB 并容纳构建的系统盘。请从此目录执行 `tools/install`，不要使用原版安装器。`ARCH_ERHAI` 和 `BUNDLE` 分别指向本仓库检出目录和构建产出的私人安装包目录。 [上游构建说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.15.0/docs/BUILD.md) · [上游安装说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.15.0/docs/INSTALL.md)
 
 ### 可选的免编译模式
 
@@ -48,7 +48,7 @@ cd "$MACOS_PROJECT"
 上游清单匹配后，可用以下命令**替换**上面的准备步骤。此模式仅应用单根分区补丁。全新安装和更新都要保持所选固件模式。
 
 ```bash
-MACOS_PROJECT="$HOME/unixnu-arch-prebuilt-v0.14.0"
+MACOS_PROJECT="$HOME/unixnu-arch-prebuilt-v0.15.0"
 "$ARCH_ERHAI/scripts/prepare-unixnu.sh" --prebuilt "$MACOS_PROJECT" || exit 1
 cd "$MACOS_PROJECT" || exit 1
 ```
@@ -209,7 +209,7 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 ### 从 v0.13.x 用电脑升级
 
-**先备份所有系统的数据、原安装包和工作目录。** 用上方 v0.14.0 补丁源码构建相同布局、容量的完整包，跳过全新安装、分区及 Arch 刷写。旧双分区保留原状。按[上游更新说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.14.0/docs/BUILD.md#从电脑升级)运行下方预览。v0.13.x 的 ESP 缺少平板更新所需的扫描记录。**不要选平板“重装 macOS”，也不要用 `install --keep-android-linux`，两者都会清空 macOS 数据。**
+**先备份所有系统的数据、原安装包和工作目录。** 用上方 v0.15.0 补丁源码构建相同布局、容量的完整包，跳过全新安装、分区及 Arch 刷写。旧双分区保留原状。按[上游更新说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.15.0/docs/BUILD.md#从电脑升级)运行下方预览。v0.13.x 的 ESP 缺少平板更新所需的扫描记录。**不要选平板“重装 macOS”，也不要用 `install --keep-android-linux`，两者都会清空 macOS 数据。**
 
 核对 Installed、Candidate、System 和 boot_a。更换系统时仅替换 APFS System 与 Preboot，保留 Data，容器需约 20 GiB 可用空间，主机还需容纳 disk.sparse。若出现 GPT、Android、Arch 或 Data 擦写计划，立即停止。v0.12.x 或更早版本未经本项目验证，不要套用此升级路径。
 

@@ -4,4 +4,4 @@
 
 从 v0.13.x 保留数据升级请用电脑端 update。平板“重装 macOS”会清空 macOS 数据。请勿用全新安装更新现有系统。
 
-基于 [yzddmr6 v0.14.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.14.0)，使用 [Omokage](https://github.com/CECHAMO81/Omokage_Grub_Theme) 和 Aa 玫瑰庄园体菜单字形（仅非商业用途）。详见仓库 docs/unixnu.md 和 firmware/omokage/README.md。
+基于 [yzddmr6 v0.15.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.15.0)，使用 [Omokage](https://github.com/CECHAMO81/Omokage_Grub_Theme) 和 Aa 玫瑰庄园体菜单字形（仅非商业用途）。详见仓库 docs/unixnu.md 和 firmware/omokage/README.md。

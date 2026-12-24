@@ -115,9 +115,15 @@ def build(up, stock, ui, payload, dest, tag):
         'opt/erhai/ui/erhai-installer-ui': lambda _: (ui/'erhai-installer-ui').read_bytes(),
         prefix+'tablet.py': lambda _: source.encode(),
     }
-    server = (src/'setup_server.py').read_text().replace(
-        "        name = name if name == 'download' else",
-        "        name = 'check' if name == 'arch' else name if name == 'download' else")
+    server_src = (src/'setup_server.py').read_text()
+    old_xfer = "        self.progress.update(name, done, total)"
+    if server_src.count(old_xfer) != 1:
+        raise ValueError('Review tablet setup_server progress overlay: ' + old_xfer)
+    server = server_src.replace(
+        old_xfer,
+        "        self.progress.update('check' if name == 'arch' else name, done, total)",
+        1,
+    )
     compile(server, 'setup_server.py', 'exec')
     changes[prefix+'setup_server.py'] = lambda _: server.encode()
     for name in ('layout.py', 'main.py'):
