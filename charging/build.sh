@@ -18,13 +18,10 @@ cleanup() {
 trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
-git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai}.patch
+git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,dsi-boot-stream}.patch
 series=${ERHAI_SERIES:-linux-erhai}
 [[ $series == linux-erhai || $series == linux-erhai-testing ]]
 git -C "$source_dir" apply "$project/kernel/dpu-shared-ctl.patch"
-if [[ $series == linux-erhai-testing ]]; then
-    git -C "$source_dir" apply "$project/kernel/testing-dsi-boot-stream.patch"
-fi
 bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
 python3 "$project/charging/stage.py" "$source_dir"
 bash "$project/tests/battmgr/check.sh" "$source_dir/drivers/power/supply/qcom_battmgr.c"
