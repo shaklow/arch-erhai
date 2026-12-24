@@ -2,16 +2,17 @@ diff --git a/package/UniXNUPkg/Library/UniXNULib/Internal.h b/package/UniXNUPkg/
 index f20cd5e..adba40b 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Internal.h
 +++ b/package/UniXNUPkg/Library/UniXNULib/Internal.h
-@@ -410,6 +410,8 @@ ErhaiLoadEntryArgs (
+@@ -410,6 +410,9 @@ ErhaiLoadEntryArgs (
  // Volumes and files (Volume.c)
  // ---------------------------------------------------------------------------
  
++VOID ErhaiRememberBootSelection (IN CONST CHAR8 *EntryId OPTIONAL);
 +EFI_STATUS ArchReadIndex (EFI_HANDLE Volume, CHAR8 **Text, UINTN *Size);
 +
  EFI_STATUS
  UniXNUReadFile (
    IN  EFI_HANDLE    Volume,
-@@ -641,6 +643,7 @@ typedef struct {
+@@ -641,6 +644,7 @@ typedef struct {
    CHAR16                          Notice[96];       ///< Result of the last boot attempt.
    CHAR16                          SourceHint[96];   ///< Cached config source label for footer.
  } UNIXNU_UI;
@@ -56,6 +57,14 @@ index cf28adb..708aeb9 100644
      BootCopy = *Entry;
      if (Entry->Confirm != NULL) {
        UINTN  Choice;
+@@ -156,6 +168,7 @@ UniXNURun (
+       continue;
+     }
+ 
++    ErhaiRememberBootSelection (BootCopy.Id);
+     Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
+     if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
+       return EFI_SUCCESS;
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
 index fd3fc80..513673d 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Menu.c

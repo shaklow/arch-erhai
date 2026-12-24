@@ -23,10 +23,34 @@ cd unixnu
 patch --batch --forward --fuzz=0 -s -p1 < "$manager/unixnu-boot-manager.patch"
 d=package/UniXNUPkg/Library/UniXNULib
 cp "$manager"/{BootHandoff.h,PickerLogic.h,UiPicker.c,generated/PickerAssets.h} "$d"
+cp "$manager"/{ErhaiGuardStore.h,ErhaiSdam.h,ErhaiBootTerminal.h,LinuxFdtTransplant.h,ErhaiBootBridge.c} "$d"
 cp "$patched/boot/stage0/handoff.h" "$d/stage0_handoff.h"
 cp "$patched/boot/guard/boot_guard.h" "$d/boot_guard.h"
+cp "$patched/boot/darwin/Handoff.h" "$d/Handoff.h"
+cp "$patched/firmware/diagnostic/Checkpoint.h" "$d/Checkpoint.h"
+python3 - "$patched" "$d/ErhaiBootBoard.h" <<'PY'
+from pathlib import Path
+import runpy, sys, tomllib
+patched, out = Path(sys.argv[1]), Path(sys.argv[2])
+mod = runpy.run_path(str(patched / "tools/boot-stage-darwin.py"))
+cfg = tomllib.loads((patched / "boards/erhai/board.toml").read_text())
+out.write_text(mod["render_boot_board_header"](cfg))
+PY
+arm_inc=../mu/ArmPkg/Include
+if [[ ! -f "$arm_inc/Library/ArmSmcLib.h" ]]; then
+    arm_inc=../stub-inc
+    mkdir -p "$arm_inc/Library"
+    cat > "$arm_inc/Library/ArmSmcLib.h" <<'EOF'
+#ifndef ARM_SMC_LIB_H_
+#define ARM_SMC_LIB_H_
+typedef struct { UINTN Arg0, Arg1, Arg2, Arg3, Arg4, Arg5, Arg6, Arg7; } ARM_SMC_ARGS;
+VOID ArmCallSmc (IN OUT ARM_SMC_ARGS *Args);
+#endif
+EOF
+fi
 # The full board build generates this logging PCD and links the EFI protocols.
 clang --target=aarch64-none-elf -ffreestanding -fshort-wchar -Werror \
     -D_PCD_GET_MODE_32_PcdUniXNUDebugLevel=0 -I../mu/MdePkg/Include \
     -I../mu/MdePkg/Include/AArch64 -I../mu/MdeModulePkg/Include \
-    -Ipackage/UniXNUPkg/Include -I"$d" -c "$d"/{Main,Volume,Menu,UiPicker}.c
+    -I"$arm_inc" -Ipackage/UniXNUPkg/Include -I"$d" \
+    -c "$d"/{Main,Volume,Menu,UiPicker,ErhaiBootBridge}.c

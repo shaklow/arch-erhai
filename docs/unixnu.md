@@ -197,13 +197,13 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 初次重启时按住音量键打开 UniXNU，先验证 macOS，三系统还要验证 Android，再选择 **Arch Linux** 验证 Perpetua 内核。
 
-使用 Arch Advanced 固件时，支持的横屏模式使用上游图形菜单，单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。
+使用 Arch Advanced 固件时，支持的横屏模式使用上游图形菜单（含触控选择），单个内核时只显示 Arch Linux，多个系列时增加 Arch Advanced。内核子菜单使用英文系列名称。菜单默认记住上次交互启动的顶层系统（`macos`、`linux` 或 `android`，写入 `macos_nvram` 末尾两个 CRC32 轮换槽，与开头启动守卫槽隔离；不记录 `installer`/`reset`/`fastboot` 等工具项）。从 `Arch Advanced` 选定任意内核系列也会将顶层默认记为 `linux`，具体默认内核系列仍由 `erhai-boot` 控制；`boot-switch next <os>` 保持一次性生效，不覆盖已记住的默认系统。
 
 ## 更新内核与回退
 
 请阅读[多内核管理与恢复](kernel-series.md)。同系列更新覆盖旧版本，回退需提前安装独立的内核系列。默认快充内核和备用 `linux-erhai-lts` 都在主源。请在更新后运行 `sudo erhai-boot verify`，钩子失败时保持开机并修复。
 
-`linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。默认启动 Arch 可在 Arch 中执行 `sudo boot-switch default linux`。从 Arch 可用 `sudo boot-switch list` 查看已安装系统，`sudo boot-switch default linux` 持久设置默认项。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
+`linux-macos` 只能在 Arch 与 macOS 之间切换，不能请求 Android。未保存过上次选择（或已保存系统被卸载）时，菜单回退到 `unixnu.toml` 的 `default`（可在 Arch 中用 `sudo boot-switch default linux` 调整）。从 Arch 可用 `sudo boot-switch list` 查看已安装系统。`sudo boot-switch next macos`、`sudo boot-switch next android` 和 `sudo boot-switch next menu` 设置下次启动并重启，其中 Android 仅适用于三系统。macOS 上使用上游 `boot-switch next linux` 返回 Arch。UniXNU 检查 `linux` 项的四个启动文件，并通过设备树将检测结果传给系统。安装多个内核时可从 Arch Advanced 选择另一系列。切换工具经由内核的 NVMEM sysfs 访问 PMIC SDAM2。先用 `sudo boot-switch dump` 和 `sudo boot-switch boot-stage` 确认能读取信箱和诊断状态，再验证暖重启切换。确认成功后，可在运行显示管理器的桌面系统启用 `erhai-boot-healthy.service`，在显示管理器启动后清除尝试计数。
 
 ## 增量升级 macOS 和 UniXNU
 
