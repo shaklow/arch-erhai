@@ -96,7 +96,7 @@ sudo boot-switch dump
 "${dual[@]}" commit "${device[@]}" --arch-booted
 ```
 
-Phonewave 默认不提供 display-manager.service，不能依赖上游的 erhai-boot-healthy.service 自动清除计数。实机测试期间，每次成功登录 Arch 后运行 `sudo boot-switch clear-attempts`。分别验证冷启动、Android、Arch 和 `sudo boot-switch next android`。使用[多内核管理](kernel-series.md)设置默认系列。单内核时高级选项隐藏。切换默认项使用 `sudo boot-switch default android` 或 `sudo boot-switch default linux`。不要使用上游 macOS 的 update 命令维护双系统。
+`erhai-boot-switch >= 0.15.0-2` 默认启用通用的 `erhai-boot-healthy.service`（不依赖 `display-manager.service`，在 `sshd.service` 等通用登录/桌面服务稳定运行 15 秒后自动清除尝试计数）；若实机验证阶段需要手动排查或禁用了该服务，可在确认登录正常后运行 `sudo boot-switch clear-attempts`。分别验证冷启动、Android、Arch 和 `sudo boot-switch next android`。使用[多内核管理](kernel-series.md)设置默认系列。单内核时高级选项隐藏。切换默认项使用 `sudo boot-switch default android` 或 `sudo boot-switch default linux`。不要使用上游 macOS 的 update 命令维护双系统。
 
 若试启动失败，停止操作，不要执行 commit。仅当可以进入 bootloader fastboot、原备份仍完整、GPT 与原始表或计划表完全一致时，才可以选择以下**清空数据的恢复流程**。它会恢复原厂 GPT 和启动分区，清除 Android 用户数据，丢失 Arch 分区的访问入口。中断造成 GPT 不匹配时工具会拒绝写入，应保留所有文件并单独评估恢复。
 

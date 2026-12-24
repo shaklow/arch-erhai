@@ -1,6 +1,6 @@
 pkgname=erhai-boot-switch
 pkgver=0.15.0
-pkgrel=1
+pkgrel=2
 pkgdesc='UniXNU one-shot boot selection for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/yzddmr6/onepluspad-2pro-macos'
@@ -12,6 +12,8 @@ _source="https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/$_commi
 source=(
   'guard-compat.patch'
   'test-guard.py'
+  'boot-healthy.py'
+  'erhai-boot-healthy.service'
   "boot-switch.c::$_source/tools/boot-switch/boot-switch.c"
   "build.py::$_source/tools/boot-switch/build.py"
   "handoff.h::$_source/boot/stage0/handoff.h"
@@ -21,12 +23,13 @@ source=(
   "gop.toml::$_source/boards/erhai/gop.toml"
   "boot-hook.py::$_source/tools/boot-hook.py"
   "layout.py::$_source/tools/installer/layout.py"
-  "erhai-boot-healthy.service::$_source/tools/boot-switch/linux/erhai-boot-healthy.service"
   "BSD-2-Clause-Patent.txt::$_source/LICENSES/BSD-2-Clause-Patent.txt"
 )
 sha256sums=(
   '75c27d4378168f42e4d36c5bb0617d177066a2e2a8a61feb5b50b20eb638570d'
   'e79ab0ef384762782ef3897b4d55e3e72e263197890d70b3a8d119e2e383421c'
+  'b76edd2edcfeaad9cf5bac2b4debc556b79d8a8f16a629b2cbbbe77dbb278214'
+  '229cea5aeca8e06c95fa09a79abc5b0da1c5e4d31254a38cd11df73d4242da97'
   '9dcece99546a3bb74f5ee332e4922764979420b7f727d503d88ba4bb8081c351'
   '7383a152ba5ffe2fb9f1f29402c5413afaccc459abec881c07a6cab3e83235f8'
   '393990ed46c5a86a4b7f050fc7df5a531e4deb4bbfcf93b1a006b85a80586bbd'
@@ -36,7 +39,6 @@ sha256sums=(
   '9e4c365f470a4123580ee38c379ed6e991d09e7fe69180823be289173e192b3b'
   '950ab94b3bd0efdfa0dba3755a7327055b102afee0bb5fa122b775eee2986596'
   'ef564c3ddbc64ceb8bc0cb14c988f252b7f558cb1f72f03e93ca9239f1c2a7f0'
-  'e4e2d08053da93e3f21dfd23c3b6a8a5beb65f9d2974f36755267935eb226089'
   'd819b4a682d211b1ea28064c827efc4c4bf48b901719870fab90adef767ae8c0'
 )
 
@@ -65,6 +67,9 @@ check() {
 package() {
   install -Dm755 "$srcdir/boot-switch" "$pkgdir/usr/bin/boot-switch"
   install -Dm644 "$srcdir/config.py" "$pkgdir/usr/lib/erhai/boot-switch/config.py"
+  install -Dm755 "$srcdir/boot-healthy.py" "$pkgdir/usr/lib/erhai/boot-switch/boot-healthy.py"
   install -Dm644 "$srcdir/erhai-boot-healthy.service" "$pkgdir/usr/lib/systemd/system/erhai-boot-healthy.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../erhai-boot-healthy.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/erhai-boot-healthy.service"
   install -Dm644 "$srcdir/BSD-2-Clause-Patent.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
