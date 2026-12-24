@@ -4,8 +4,8 @@
 
 | 系列 | 文件和模块 | 使用场景 |
 | --- | --- | --- |
-| `linux-erhai` | `7.3.10-perpetua-erhai-1` | 默认安装，Ubuntu 快充、Denial PLC 和双 DSI 共享 CTL 修复 |
-| `linux-erhai-lts` | `7.3.10-perpetua-erhai-lts-1` | 备用，沿用原主力版的 Denial 充电驱动 |
+| `linux-erhai` | `7.3.10-perpetua-erhai-2` | 默认安装，Ubuntu 快充、Denial PLC、双 DSI 共享 CTL 修复及 OPD2413 热敏 pinctrl / fbcon 修复 |
+| `linux-erhai-lts` | `7.3.10-perpetua-erhai-lts-2` | 备用，沿用原主力版的 Denial 充电驱动（同步 OPD2413 热敏 pinctrl / fbcon 修复） |
 
 两者都在正式源，独立更新。LTS 是项目备用系列的名称，两者当前均跟踪 Perpetua 7.3.10，未承诺 kernel.org 长期维护周期。默认版仅面向 [C.34 QBG](charging.md)。使用 BQ27Z561 或电量计类型不明时，不要切换到 Ubuntu 充电方案。
 
