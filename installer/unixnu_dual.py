@@ -95,7 +95,7 @@ def plan(layout, stock, android_gib, *, legacy_restore=False):
 
 def make_shim(repo, folder):
     # Same shim as boot-build-kc.py in ESP mode, with no appended XNU payload.
-    config = tomllib.loads((repo / 'pins/firmware.lock.toml').read_text())['erhai']
+    config = tomllib.loads((repo / 'boards/erhai/board.toml').read_text())['boot']['firmware']
     fd = (folder / 'erhai-esp.fd').read_bytes()
     need(len(fd) == config['size'], 'Unexpected UEFI FD size')
     watchdog = SimpleNamespace(ramoops_base=config['ramoops_base'], bark=30000,

@@ -2,7 +2,7 @@
 
 源码构建默认使用 [Omokage 主题和预览](../firmware/omokage/README.md)。请在构建主机安装 Pillow（Arch 的 `python-pillow`，Debian 的 `python3-pil`）。如需原版卡片菜单，构建前执行 `export ERHAI_PICKER=stock`。主题编译进 UniXNU，预构建 EFI 不会换肤。已安装设备不要为换肤重新分区。
 
-这是实验性全新安装路径，尚未实机验证。它复用 [上游 v0.15.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.15.0) 的 Stage 0、UniXNU 图形菜单、Ext4Dxe 和 RAM 安装环境。不需要 macOS 系统盘、Apple SDK、IPSW 或 BOOT.BIN。只保留 Arch 引导时请使用[单系统流程](unixnu-linux.md)。需要 macOS 时请改用[三系统流程](unixnu.md)。
+这是实验性全新安装路径，尚未实机验证。它复用 [上游 v0.16.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/v0.16.0) 的 Stage 0、UniXNU 图形菜单、Ext4Dxe 和 RAM 安装环境。不需要 macOS 系统盘、Apple SDK、IPSW 或 BOOT.BIN。只保留 Arch 引导时请使用[单系统流程](unixnu-linux.md)。需要 macOS 时请改用[三系统流程](unixnu.md)。
 
 **试启动阶段会重新分区并清空 Android 用户数据。** 先独立备份个人文件、恢复所需的原厂固件和解锁信息。工具备份 GPT 与三个启动分区，无法恢复用户数据。只支持已解锁、原厂 GPT 和原厂启动镜像、活动槽 A、C.34 的 OPD2413。已有双系统或三系统会被拒绝。不要直接删除三系统的 macOS 分区。不要在改动引导后接受 Android OTA 或回锁。
 
@@ -22,7 +22,7 @@
 
 先按[全新安装前检查](unixnu.md#全新安装前检查)准备 libext2fs 开发文件和 C 编译器，确认 Android 快照状态为 `none`。
 
-使用 x86_64 Linux、Python 3.12+、Docker、Git、make、Clang、LLD、LLVM、mtools、e2fsprogs 和 fastboot。按照[上游主机准备说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.15.0/docs/INSTALL.md)设置 USB 权限和 udev 规则。使用干净的上游检出目录。输入、输出、备份均放在两个仓库之外。不要公开个人安装包和备份。
+使用 x86_64 Linux、Python 3.12+、Docker、Git、make、Clang、LLD、LLVM、mtools、e2fsprogs 和 fastboot。按照[上游主机准备说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.16.0/docs/INSTALL.md)设置 USB 权限和 udev 规则。使用干净的上游检出目录。输入、输出、备份均放在两个仓库之外。不要公开个人安装包和备份。
 
 在 arch-erhai 仓库根目录打开 Bash。下面的命令使用同一个终端及工作目录。先替换序列号并确认 fastboot 只列出目标设备。
 
@@ -34,8 +34,8 @@ WORK="$PRIVATE/work"
 DEVICE_SERIAL=REPLACE_WITH_DEVICE_SERIAL
 umask 077
 mkdir -p "$PRIVATE/inputs"
-git clone --depth=1 --branch v0.15.0 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$UP"
-test "$(git -C "$UP" rev-parse HEAD)" = c5dee36fa8637bc6b558168fc0609f5ae8750547 || exit 1
+git clone --depth=1 --branch v0.16.0 https://github.com/yzddmr6/onepluspad-2pro-macos.git "$UP"
+test "$(git -C "$UP" rev-parse HEAD)" = 99d7077fe9ae0889d7c428395dc91a27b5b6fb83 || exit 1
 dual=(python3 "$ARCH_ERHAI/installer/unixnu_dual.py" --upstream "$UP" --bundle "$PRIVATE/bundle")
 device=(--serial "$DEVICE_SERIAL" --work "$WORK")
 cd "$PRIVATE"

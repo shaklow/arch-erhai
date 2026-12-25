@@ -9,7 +9,7 @@
                   "  boot-switch dump [--mailbox-file FILE] [--nvram-file FILE]\n"
                   "  boot-switch boot-stage [--mailbox-file FILE]\n");
  #endif
-@@ -582,14 +582,89 @@
+@@ -586,14 +586,89 @@
      return rc;
  }
  
@@ -101,7 +101,7 @@
      printf("guard=launcher:%u boot_bin:%u macos:%u linux:%u slot:%d sequence:%u\n",
             st.g.launcher, st.g.boot_bin, st.g.macos, st.g.linux_os, st.slot, st.sequence);
      return 0;
-@@ -706,7 +781,10 @@
+@@ -710,7 +785,10 @@
  #ifdef __linux__
          if (check_target_installed(target_id, canonical) != 0) return 1;
          if (linux_sdam_op(opts.mailbox_file, 1, target_id) != 0) return 1;
@@ -113,7 +113,7 @@
          if (!opts.no_reboot && trigger_os_reboot() != 0) {
              (void)linux_sdam_op(opts.mailbox_file, 2, 0);
              return 1;
-@@ -723,12 +801,12 @@
+@@ -727,12 +805,12 @@
  #ifdef __linux__
      if (strcmp(opts.cmd, "dump") == 0) {
          int rc = linux_sdam_dump(opts.mailbox_file);

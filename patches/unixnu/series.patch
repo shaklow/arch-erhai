@@ -1,8 +1,8 @@
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Internal.h b/package/UniXNUPkg/Library/UniXNULib/Internal.h
-index f20cd5e..adba40b 100644
+index 5094025..342e350 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Internal.h
 +++ b/package/UniXNUPkg/Library/UniXNULib/Internal.h
-@@ -410,6 +410,9 @@ ErhaiLoadEntryArgs (
+@@ -431,6 +431,9 @@ ErhaiLoadEntryArgs (
  // Volumes and files (Volume.c)
  // ---------------------------------------------------------------------------
  
@@ -12,7 +12,7 @@ index f20cd5e..adba40b 100644
  EFI_STATUS
  UniXNUReadFile (
    IN  EFI_HANDLE    Volume,
-@@ -641,6 +644,7 @@ typedef struct {
+@@ -662,6 +665,7 @@ typedef struct {
    CHAR16                          Notice[96];       ///< Result of the last boot attempt.
    CHAR16                          SourceHint[96];   ///< Cached config source label for footer.
  } UNIXNU_UI;
@@ -21,7 +21,7 @@ index f20cd5e..adba40b 100644
  /**
    Decide whether the menu uses the portrait layout. Landscape never does and
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Main.c b/package/UniXNUPkg/Library/UniXNULib/Main.c
-index cf28adb..708aeb9 100644
+index 8eb5ef2..19e31d4 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Main.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Main.c
 @@ -6,6 +6,7 @@
@@ -62,14 +62,14 @@ index cf28adb..708aeb9 100644
      }
  
 +    ErhaiRememberBootSelection (BootCopy.Id);
+     ErhaiTouchRelease ();
      Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
      if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
-       return EFI_SUCCESS;
 diff --git a/package/UniXNUPkg/Library/UniXNULib/Menu.c b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-index fd3fc80..513673d 100644
+index 4b01dd8..9b60972 100644
 --- a/package/UniXNUPkg/Library/UniXNULib/Menu.c
 +++ b/package/UniXNUPkg/Library/UniXNULib/Menu.c
-@@ -125,7 +125,8 @@ MenuRunInternal (
+@@ -124,7 +124,8 @@ MenuRunInternal (
    IN UNIXNU_UI         *Ui,
    IN UNIXNU_CONFIG     *Config,
    IN UNIXNU_MENU_MODE  Mode,
@@ -80,7 +80,7 @@ index fd3fc80..513673d 100644
  {
    EFI_STATUS                     Status;
 @@ -157,7 +158,7 @@ MenuRunInternal (
-   UINTN          Count;
+   UINTN          LoadMs;
  
    Count             = Config->EntryCount;
 -  Picker            = !IsTools && UniXNUUiPickerIsActive (Ui);
@@ -88,7 +88,7 @@ index fd3fc80..513673d 100644
    FocusCount        = Picker ? (Count + 1) : Count;
    Selected          = Config->DefaultIndex;
    Touch             = NULL;
-@@ -294,6 +295,9 @@ MenuRunInternal (
+@@ -305,6 +306,9 @@ MenuRunInternal (
  
      Status = MenuWait (EventCount, Events, &Signaled);
      if (EFI_ERROR (Status)) {
@@ -98,7 +98,7 @@ index fd3fc80..513673d 100644
        break;
      }
  
-@@ -404,6 +408,10 @@ MenuRunInternal (
+@@ -415,6 +419,10 @@ MenuRunInternal (
          CountdownTerminal = FALSE;
        }
  
@@ -109,7 +109,7 @@ index fd3fc80..513673d 100644
        if ((Key.ScanCode == SCAN_UP) || (Key.UnicodeChar == L'k')) {
          Selected = (Selected + FocusCount - 1) % FocusCount;
        } else if ((Key.ScanCode == SCAN_DOWN) || (Key.UnicodeChar == L'j')) {
-@@ -432,6 +440,10 @@ MenuRunInternal (
+@@ -443,6 +451,10 @@ MenuRunInternal (
      if (Selected != Previous) {
        UniXNUUiDrawEntry (Ui, Config, Previous, FALSE);
        UniXNUUiDrawEntry (Ui, Config, Selected, TRUE);
@@ -120,7 +120,7 @@ index fd3fc80..513673d 100644
      }
    }
  
-@@ -450,7 +462,7 @@ UniXNUMenuRun (
+@@ -461,7 +473,7 @@ UniXNUMenuRun (
    IN UNIXNU_MENU_MODE  Mode
    )
  {
@@ -129,7 +129,7 @@ index fd3fc80..513673d 100644
  }
  
  //
-@@ -571,7 +583,7 @@ UniXNUMenuRunTools (
+@@ -582,7 +594,7 @@ UniXNUMenuRunTools (
    CopyMem (SavedNotice, Ui->Notice, sizeof (SavedNotice));
    Ui->Notice[0] = L'\0';
    for ( ; ;) {
@@ -138,7 +138,7 @@ index fd3fc80..513673d 100644
      if ((Selected == 0) || (Selected > PluginCount)) {
        break;
      }
-@@ -794,3 +806,26 @@ UniXNUMenuConfirm (
+@@ -801,3 +813,26 @@ UniXNUMenuConfirm (
    gBS->CloseEvent (Timer);
    return Confirmed;
  }
