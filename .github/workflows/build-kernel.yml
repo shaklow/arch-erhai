@@ -57,8 +57,10 @@ jobs:
           sudo apt-get install -y bc bison device-tree-compiler flex gcc libelf-dev libssl-dev kmod pahole zlib1g-dev zstd
       - name: Check out the locked kernel revision
         run: |
-          url=$(jq -r .perpetua_kernel.repository sources.lock)
-          commit=$(jq -r .perpetua_kernel.commit sources.lock)
+          key=perpetua_kernel
+          if [[ "${{ matrix.series }}" == "linux-erhai-testing" ]]; then key=perpetua_testing_kernel; fi
+          url=$(jq -r ".$key.repository" sources.lock)
+          commit=$(jq -r ".$key.commit" sources.lock)
           git init linux
           git -C linux fetch --depth=1 "$url" "$commit"
           git -C linux checkout --detach "$commit"

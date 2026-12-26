@@ -11,6 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 DONOR = "e87020348141086978e542fcd9661fbf4359e82a"
 BASE = "6aadb3824a35efd1964d60d941b2f5b6ea5fe9c0"
+TESTING_BASE = "0b5702555ff8b371590cb030b69667ad1266d0d7"
 
 
 def fetch(entry):
@@ -25,7 +26,12 @@ def fetch(entry):
 
 def stage(root):
     lock = json.loads((HERE.parent / "sources.lock").read_text())
-    if lock["perpetua_kernel"]["commit"] != BASE or lock["ubuntu_kernel"]["commit"] != DONOR:
+    testing_pin = lock.get("perpetua_testing_kernel", {}).get("commit")
+    if (
+        lock["perpetua_kernel"]["commit"] != BASE
+        or (testing_pin is not None and testing_pin != TESTING_BASE)
+        or lock["ubuntu_kernel"]["commit"] != DONOR
+    ):
         raise ValueError("review charging integration before changing either kernel pin")
     with ThreadPoolExecutor(6) as pool:
         files = dict(pool.map(fetch, (HERE / "ubuntu.files").read_text().splitlines()))

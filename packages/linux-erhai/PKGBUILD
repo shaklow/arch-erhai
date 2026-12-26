@@ -7,8 +7,9 @@ case ${ERHAI_SERIES:-linux-erhai} in
   linux-erhai) ;;
   linux-erhai-testing)
     pkgbase=linux-erhai-testing
-    pkgrel=$((pkgrel + 3))
-    printf -v _release "%s-perpetua-erhai-testing-%s" "$pkgver" "$pkgrel"
+    pkgver=7.4.0
+    pkgrel=1
+    _release=7.4.0-perpetua-erhai-testing-1
     ;;
   linux-erhai-lts)
     pkgbase=linux-erhai-lts

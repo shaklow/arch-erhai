@@ -18,6 +18,13 @@
     "base_version": "7.3.10",
     "dtb": "qcom/sm8750-oneplus-erhai.dtb"
   },
+  "perpetua_testing_kernel": {
+    "repository": "https://github.com/denialwm/linux-perpetua.git",
+    "ref": "perpetua/v7.4",
+    "commit": "0b5702555ff8b371590cb030b69667ad1266d0d7",
+    "base_version": "7.4.0",
+    "dtb": "qcom/sm8750-oneplus-erhai.dtb"
+  },
   "ubuntu_kernel": {
     "repository": "https://github.com/yzddmr6/linux-sm8750.git",
     "ref": "main",

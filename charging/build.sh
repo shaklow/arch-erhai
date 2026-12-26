@@ -9,7 +9,17 @@ source=$(realpath "$1")
 mkdir -p "$2"
 out=$(realpath "$2")
 [[ -z $(ls -A "$out") && "$out" != "$source"/* ]]
-commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["perpetua_kernel"]["commit"])' "$project/sources.lock")
+series=${ERHAI_SERIES:-linux-erhai}
+[[ $series == linux-erhai || $series == linux-erhai-testing ]]
+pin_key=perpetua_kernel
+opd_patch=$project/kernel/opd2413.patch
+iris_patch=$project/kernel/iris-decode-order.patch
+if [[ $series == linux-erhai-testing ]]; then
+    pin_key=perpetua_testing_kernel
+    opd_patch=$project/kernel/opd2413-v7.4.patch
+    iris_patch=$project/kernel/iris-decode-order-v7.4.patch
+fi
+commit=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["commit"])' "$project/sources.lock" "$pin_key")
 tmp=$(mktemp -d)
 cleanup() {
     git -C "$source" worktree remove --force "$tmp/linux" || true
@@ -18,9 +28,7 @@ cleanup() {
 trap cleanup EXIT
 git -C "$source" worktree add --detach "$tmp/linux" "$commit"
 source_dir=$tmp/linux
-git -C "$source_dir" apply "$project"/kernel/{opd2413,pogo,erhai-headset,iris-decode-order,ath12k-erhai,dsi-boot-stream}.patch
-series=${ERHAI_SERIES:-linux-erhai}
-[[ $series == linux-erhai || $series == linux-erhai-testing ]]
+git -C "$source_dir" apply "$opd_patch" "$project"/kernel/{pogo,erhai-headset}.patch "$iris_patch" "$project"/kernel/{ath12k-erhai,dsi-boot-stream}.patch
 git -C "$source_dir" apply "$project/kernel/dpu-shared-ctl.patch"
 bash "$project/tests/dpu/check.sh" "$source_dir/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c"
 python3 "$project/charging/stage.py" "$source_dir"

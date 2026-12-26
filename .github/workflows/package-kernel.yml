@@ -73,7 +73,9 @@ jobs:
             revision=$(<"$dest/BUILD_REVISION")
             [[ $revision =~ ^[0-9a-f]{40}$ ]]
             git fetch --depth=1 origin "$revision"
-            test "$(jq -r .perpetua_kernel.commit sources.lock)" = "$(git show "$revision:sources.lock" | jq -er .perpetua_kernel.commit)"
+            key=perpetua_kernel
+            if [[ $name == linux-erhai-testing ]]; then key=perpetua_testing_kernel; fi
+            test "$(jq -r ".$key.commit" sources.lock)" = "$(git show "$revision:sources.lock" | jq -er ".$key.commit")"
             git diff --exit-code "$revision" HEAD -- scripts/build-kernel.sh kernel/ charging/ packages/linux-erhai/
             (cd "$dest" && sha256sum --check --strict SHA256SUMS)
           done

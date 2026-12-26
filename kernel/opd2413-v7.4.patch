@@ -1,0 +1,208 @@
+--- a/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-oneplus-erhai.dts
+@@ -23,8 +23,10 @@
+ #include "pmih0108.dtsi"
+ #include "pmk8550.dtsi"
+ 
++/delete-node/ &cpusys_vm_mem;
++
+ / {
+-	model = "OnePlus Pad 3";
++	model = "OnePlus Pad 2 Pro";
+ 	compatible = "oneplus,erhai", "qcom,sm8750";
+ 	chassis-type = "tablet";
+ 
+@@ -113,26 +115,6 @@
+ 		#size-cells = <2>;
+ 		ranges;
+ 
+-		/*
+-		 * The init_boot every phone shares carries the boot userspace.
+-		 * The firmware offers PSCI system suspend but returns from it at
+-		 * once, so the tablet sleeps in s2idle, as the stock system does.
+-		 */
+-		bootargs = "rdinit=/init console=tty0 panic=0 loglevel=7 log_buf_len=2M bootconfig mem_sleep_default=s2idle";
+-
+-		/*
+-		 * The bootloader picks one of the erhai overlays of dtbo, all on
+-		 * the same SunP base tree; its project id names the tablet.
+-		 */
+-		fdt-handoff {
+-			stock-compatible = "qcom,sun", "qcom,sunp";
+-			stock-bootargs = "oplusboot.prjname=24924",
+-					 "oplusboot.prjname=24926",
+-					 "oplusboot.prjname=24974",
+-					 "oplusboot.prjname=24976";
+-			keep-initrd;
+-		};
+-
+ 		/* Bootloader splash, left running by ABL (XN242, two video-mode links) */
+ 		framebuffer: framebuffer@fc800000 {
+ 			compatible = "simple-framebuffer";
+@@ -209,7 +191,6 @@
+ 			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
+ 			debounce-interval = <32>;
+ 			linux,can-disable;
+-			wakeup-source;
+ 		};
+ 
+ 		/*
+@@ -224,7 +205,6 @@
+ 			linux,input-type = <EV_SW>;
+ 			gpios = <&tlmm 97 GPIO_ACTIVE_LOW>;
+ 			debounce-interval = <15>;
+-			wakeup-source;
+ 		};
+ 	};
+ 
+@@ -350,17 +330,12 @@
+ 			no-map;
+ 		};
+ 
+-		/*
+-		 * Where the stock kernel places its dynamic ramoops region, with
+-		 * its zones: no dmesg records, the console, then pmsg. Recovery
+-		 * then shows this kernel's console after a warm reset.
+-		 */
+-		ramoops@880000000 {
++		ramoops@afff00000 {
+ 			compatible = "ramoops";
+-			reg = <0x8 0x80000000 0x0 0x240000>;
++			reg = <0xa 0xfff00000 0x0 0x100000>;
++			record-size = <0x20000>;
+ 			console-size = <0x40000>;
+-			pmsg-size = <0x200000>;
+-			no-map;
++			pmsg-size = <0x20000>;
+ 		};
+ 	};
+ 
+@@ -381,7 +356,7 @@
+ 		pinctrl-0 = <&i2s1_default>;
+ 		pinctrl-names = "default";
+ 
+-		model = "OnePlus-Pad3";
++		model = "OnePlus-Pad-2-Pro";
+ 		audio-routing = "IN1_HPHL", "HPHL_OUT",
+ 				"IN2_HPHR", "HPHR_OUT",
+ 				"AMIC1", "MIC BIAS1",
+@@ -2023,7 +1998,7 @@
+ 		reg = <0x34>;
+ 
+ 		sound-name-prefix = "Speaker Ch3";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <3>;
+ 		awinic,sync-flag;
+@@ -2036,7 +2011,7 @@
+ 		reg = <0x35>;
+ 
+ 		sound-name-prefix = "Speaker Ch1";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <1>;
+ 		awinic,sync-flag;
+@@ -2049,7 +2024,7 @@
+ 		reg = <0x36>;
+ 
+ 		sound-name-prefix = "Speaker Ch5";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <5>;
+ 		awinic,sync-flag;
+@@ -2068,7 +2043,7 @@
+ 		reg = <0x34>;
+ 
+ 		sound-name-prefix = "Speaker Ch0";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <0>;
+ 		awinic,sync-flag;
+@@ -2081,7 +2056,7 @@
+ 		reg = <0x35>;
+ 
+ 		sound-name-prefix = "Speaker Ch2";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <2>;
+ 		awinic,sync-flag;
+@@ -2094,7 +2069,7 @@
+ 		reg = <0x36>;
+ 
+ 		sound-name-prefix = "Speaker Ch6";
+-		firmware-name = "qcom/sm8750/erhai/aw88261_acf.bin";
++		firmware-name = "awinic/erhai/aw88261_acf.bin";
+ 
+ 		awinic,audio-channel = <6>;
+ 		awinic,sync-flag;
+@@ -2383,21 +2358,21 @@
+ };
+ 
+ &remoteproc_adsp {
+-	firmware-name = "qcom/sm8750/oneplus/erhai/adsp.mdt",
+-			"qcom/sm8750/oneplus/erhai/adsp_dtb.mdt";
++	firmware-name = "qcom/sm8750/erhai/adsp.mdt",
++			"qcom/sm8750/erhai/adsp_dtb.mdt";
+ 
+ 	status = "okay";
+ };
+ 
+ &remoteproc_cdsp {
+-	firmware-name = "qcom/sm8750/oneplus/erhai/cdsp.mdt",
+-			"qcom/sm8750/oneplus/erhai/cdsp_dtb.mdt";
++	firmware-name = "qcom/sm8750/erhai/cdsp.mdt",
++			"qcom/sm8750/erhai/cdsp_dtb.mdt";
+ 
+ 	status = "okay";
+ };
+ 
+ &remoteproc_soccp {
+-	firmware-name = "qcom/sm8750/oneplus/erhai/soccp.mbn";
++	firmware-name = "qcom/sm8750/erhai/soccp.mbn";
+ 
+ 	status = "okay";
+ };
+@@ -2430,7 +2405,7 @@
+ 
+ 		panel = <&display_panel>;
+ 
+-		firmware-name = "novatek/erhai/novatek_nt36536_fw.bin";
++		firmware-name = "novatek/nt36536-xn242.bin";
+ 		/*
+ 		 * The controller's own axes are the portrait frame of the stock
+ 		 * tp node's panel-coords (x 24000 across the short side). The
+@@ -2445,9 +2420,6 @@
+ 		touchscreen-y-mm = <274>;
+ 		touchscreen-inverted-x;
+ 		touchscreen-swapped-x-y;
+-
+-		/* A double tap on the blanked panel wakes the system. */
+-		wakeup-source;
+ 	};
+ };
+ 
+@@ -2931,3 +2903,19 @@
+ 
+ 	status = "okay";
+ };
++
++/* OPD2413 C.34 reserves the whole range up to cpucp at 0x81200000. */
++&gunyah_hyp_mem {
++	reg = <0x0 0x80000000 0x0 0x1200000>;
++};
++
++&pmk8550_rtc {
++	nvmem-cells = <&rtc_offset>;
++	nvmem-cell-names = "offset";
++};
++
++&pmk8550_sdam_2 {
++	rtc_offset: rtc-offset@bc {
++		reg = <0xbc 0x4>;
++	};
++};
