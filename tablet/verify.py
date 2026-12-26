@@ -1,4 +1,5 @@
 """Read back the generated installer and verify the downloads it will request."""
+import gzip
 import hashlib
 import json
 import lzma
@@ -20,7 +21,7 @@ with tempfile.TemporaryDirectory() as work:
     root = Path(work)
     meta = json.loads((root/'etc/erhai-installer.json').read_text())
     assert meta['url'] == base+'/installer.img'
-    assert meta['kernel_gz_sha256'] == hashlib.sha256(kernel).hexdigest()
+    assert meta['kernel_sha256'] == hashlib.sha256(gzip.decompress(kernel)).hexdigest()
     assert meta['dtb_sha256'] == hashlib.sha256(dtb).hexdigest()
     app = root/'opt/erhai'
     assert json.loads((app/'release.json').read_text())['assets'] == base
