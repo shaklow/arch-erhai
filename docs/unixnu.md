@@ -207,6 +207,10 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 ## 增量升级 macOS 和 UniXNU
 
+### 平板端免电脑准备新版安装器（`erhai-boot update`）
+
+`erhai-boot >= 0.3.0` 提供 `sudo erhai-boot update`（支持 `--check`、`--reboot`、`--tag`、`--image`、`--proxy`、`--force`）：自动查询 `shaklow/arch-erhai` 最新的 `tablet-v*` 发布，下载并校验 `SHA256SUMS` 与 `installer.img` 内部摘要，原子解包 `Image`、`initramfs.img`、`erhai.dtb`、`cmdline` 到 `macos_esp:/EFI/erhai-installer/`，并在 `macos_esp:/unixnu.toml` 缺少 `Install and update` 条目时自动补齐。完成后重启，在 UniXNU 菜单选择 `Install and update` 即可直接在平板上执行更新，无需连接电脑 `fastboot boot`。
+
 ### 从 v0.13.x 用电脑升级
 
 **先备份所有系统的数据、原安装包和工作目录。** 用上方 v0.16.0 补丁源码构建相同布局、容量的完整包，跳过全新安装、分区及 Arch 刷写。旧双分区保留原状。按[上游更新说明](https://github.com/yzddmr6/onepluspad-2pro-macos/blob/v0.16.0/docs/BUILD.md#从电脑升级)运行下方预览。v0.13.x 的 ESP 缺少平板更新所需的扫描记录。**不要选平板“重装 macOS”，也不要用 `install --keep-android-linux`，两者都会清空 macOS 数据。**

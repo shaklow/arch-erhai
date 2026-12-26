@@ -3,9 +3,12 @@
 
 import argparse
 from contextlib import contextmanager
+import errno
 import fcntl
 import hashlib
+import io
 import json
+import lzma
 import os
 from pathlib import Path
 import re
@@ -15,7 +18,10 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import urllib.error
+import urllib.request
 import uuid
+import zlib
 
 
 KERNELS = "usr/lib/erhai/kernels"
@@ -24,6 +30,23 @@ CONFIG = "etc/erhai/kernel.cmdline"
 MODE = "etc/erhai/boot-mode"
 SPLIT_STORE = ".erhai-unixnu"
 SPLIT_FILES = ("vmlinuz", "initrd.img", "dtb", "cmdline")
+DEFAULT_INSTALLER_REPO = "shaklow/arch-erhai"
+INSTALLER_DIR = "EFI/erhai-installer"
+INSTALLER_FILES = ("Image", "initramfs.img", "erhai.dtb", "cmdline")
+INSTALLER_META = "erhai-boot.json"
+INSTALLER_TAG_RE = re.compile(r"^tablet-v(\d+)\.(\d+)\.(\d+)-(\d+)$")
+SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+MACOS_ESP_DEVICE = Path("/dev/disk/by-partlabel/macos_esp")
+INSTALLER_MENU_ENTRY = (
+    '\n[[entry]]\n'
+    'id = "installer"\n'
+    'title = "Install and update"\n'
+    'type = "linux"\n'
+    f'path = "/{INSTALLER_DIR}/Image"\n'
+    f'initrd = "/{INSTALLER_DIR}/initramfs.img"\n'
+    f'dtb = "/{INSTALLER_DIR}/erhai.dtb"\n'
+    f'args_file = "/{INSTALLER_DIR}/cmdline"\n'
+)
 
 
 class SplitCommitUncertain(OSError):
@@ -578,6 +601,588 @@ def show_series(root, boot, verify):
               "running" if root == Path("/") and os.uname().release == release else "")
 
 
+def parse_installer_tag(tag):
+    match = INSTALLER_TAG_RE.fullmatch(tag.strip())
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups())
+
+
+def parse_semver(version):
+    if not isinstance(version, str):
+        return None
+    match = SEMVER_RE.fullmatch(version.strip())
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups())
+
+
+def parse_sha256sums(text):
+    sums = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        match = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(.+)", line)
+        if not match:
+            raise ValueError(f"invalid SHA256SUMS line: {raw_line}")
+        sums[match.group(2).strip()] = match.group(1).lower()
+    return sums
+
+
+def http_opener(proxy=None):
+    handlers = []
+    if proxy:
+        handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+    return urllib.request.build_opener(*handlers)
+
+
+def http_request(url, *, accept=None):
+    headers = {"User-Agent": "erhai-boot/0.3"}
+    if accept:
+        headers["Accept"] = accept
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        headers["Authorization"] = f"Bearer {token}"
+    return urllib.request.Request(url, headers=headers)
+
+
+def _release_from_tag(repo, tag, *, image_url=None, sums_url=None, image_size=None):
+    parsed = parse_installer_tag(tag)
+    base = f"https://github.com/{repo}/releases/download/{tag}"
+    version = f"{parsed[0]}.{parsed[1]}.{parsed[2]}" if parsed else None
+    return {
+        "tag": tag,
+        "version": version,
+        "sort_key": parsed,
+        "sums_url": sums_url or f"{base}/SHA256SUMS",
+        "image_url": image_url or f"{base}/installer.img",
+        "image_size": image_size,
+    }
+
+
+def _discover_releases_without_api(repo, opener):
+    tags = set()
+    try:
+        atom = fetch_text(opener, f"https://github.com/{repo}/releases.atom")
+        for match in re.finditer(r"/releases/tag/(tablet-v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)", atom):
+            tags.add(match.group(1))
+    except (OSError, urllib.error.URLError):
+        pass
+    try:
+        rev = fetch_text(opener, f"https://raw.githubusercontent.com/{repo}/arch-erhai-unixnu/tablet/revision")
+        first = rev.strip().split()[:1]
+        if first and parse_installer_tag(first[0]):
+            tags.add(first[0])
+    except (OSError, urllib.error.URLError):
+        pass
+    candidates = []
+    for tag in sorted(tags, key=parse_installer_tag, reverse=True):
+        candidate = _release_from_tag(repo, tag)
+        try:
+            sums = parse_sha256sums(fetch_text(opener, candidate["sums_url"]))
+        except (OSError, ValueError, urllib.error.URLError):
+            continue
+        if "installer.img" in sums:
+            candidates.append((candidate["sort_key"], candidate))
+            break
+    return candidates
+
+
+def fetch_latest_installer_release(repo, opener, tag=None):
+    if tag:
+        return _release_from_tag(repo, tag)
+    candidates = []
+    api_rate_limited = False
+    for page in range(1, 6):
+        api_url = f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}"
+        try:
+            with opener.open(http_request(api_url, accept="application/vnd.github+json"), timeout=30) as reply:
+                releases = json.loads(reply.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 429):
+                api_rate_limited = True
+                break
+            raise
+        if not releases:
+            break
+        for release in releases:
+            if release.get("draft"):
+                continue
+            tag_name = release.get("tag_name") or ""
+            sort_key = parse_installer_tag(tag_name)
+            if not sort_key:
+                continue
+            assets = {asset.get("name"): asset for asset in release.get("assets", [])}
+            if "installer.img" not in assets or "SHA256SUMS" not in assets:
+                continue
+            candidates.append((sort_key, _release_from_tag(
+                repo,
+                tag_name,
+                sums_url=assets["SHA256SUMS"]["browser_download_url"],
+                image_url=assets["installer.img"]["browser_download_url"],
+                image_size=assets["installer.img"].get("size"),
+            )))
+        if candidates or len(releases) < 100:
+            break
+    if not candidates and api_rate_limited:
+        candidates = _discover_releases_without_api(repo, opener)
+    if not candidates:
+        raise ValueError(f"no published tablet-v* installer releases found in {repo}")
+    candidates.sort(key=lambda item: item[0])
+    return candidates[-1][1]
+
+
+def fetch_text(opener, url):
+    with opener.open(http_request(url), timeout=30) as reply:
+        return reply.read().decode("utf-8")
+
+
+def download_file(opener, url, destination, *, label=None, expected_size=None):
+    hasher = hashlib.sha256()
+    done = 0
+    is_tty = sys.stderr.isatty()
+    last_report = -1
+    with opener.open(http_request(url), timeout=60) as reply, destination.open("wb") as out:
+        total = expected_size
+        if not total:
+            header_len = reply.headers.get("Content-Length")
+            if header_len and header_len.isdigit():
+                total = int(header_len)
+        while True:
+            chunk = reply.read(256 * 1024)
+            if not chunk:
+                break
+            out.write(chunk)
+            hasher.update(chunk)
+            done += len(chunk)
+            if label and total:
+                pct = min(100, (done * 100) // total)
+                if is_tty and pct != last_report:
+                    sys.stderr.write(
+                        f"\rDownloading {label}: {done / (1024 * 1024):.1f} / {total / (1024 * 1024):.1f} MiB ({pct}%)"
+                    )
+                    sys.stderr.flush()
+                    last_report = pct
+        out.flush()
+        os.fsync(out.fileno())
+    if label and is_tty and last_report >= 0:
+        sys.stderr.write("\n")
+        sys.stderr.flush()
+    return hasher.hexdigest()
+
+
+def parse_android_v2_boot(data):
+    if len(data) < 4096 or data[:8] != b"ANDROID!" or struct.unpack_from("<I", data, 40)[0] != 2:
+        raise ValueError("installer.img is not an Android v2 boot image")
+    ksize = struct.unpack_from("<I", data, 8)[0]
+    rsize = struct.unpack_from("<I", data, 16)[0]
+    dsize = struct.unpack_from("<I", data, 1648)[0]
+    if not ksize or not rsize or not dsize:
+        raise ValueError("installer.img is missing kernel, ramdisk, or DTB segment")
+    page = 4096
+    align = lambda n: -(-n // page) * page
+    koff = page
+    roff = koff + align(ksize)
+    doff = roff + align(rsize)
+    if doff + dsize > len(data):
+        raise ValueError("truncated Android v2 boot image")
+    kernel_gz = data[koff : koff + ksize]
+    ramdisk = data[roff : roff + rsize]
+    dtb = data[doff : doff + dsize]
+    cmdline = data[64:576].split(b"\0", 1)[0]
+    return kernel_gz, ramdisk, dtb, cmdline
+
+
+def _read_exact(stream, size):
+    chunks = []
+    remaining = size
+    while remaining:
+        chunk = stream.read(remaining)
+        if not chunk:
+            raise ValueError("unexpected end of initramfs cpio archive")
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _skip_exact(stream, size):
+    remaining = size
+    while remaining:
+        chunk = stream.read(min(remaining, 256 * 1024))
+        if not chunk:
+            raise ValueError("unexpected end of initramfs cpio archive")
+        remaining -= len(chunk)
+
+
+def read_cpio_members(ramdisk, wanted):
+    wanted_set = set(wanted)
+    found = {}
+    with lzma.LZMAFile(io.BytesIO(ramdisk), mode="rb") as stream:
+        while len(found) < len(wanted_set):
+            header = _read_exact(stream, 110)
+            if header[:6] not in (b"070701", b"070702"):
+                raise ValueError("unsupported initramfs cpio header")
+            filesize = int(header[54:62], 16)
+            namesize = int(header[94:102], 16)
+            raw_name = _read_exact(stream, namesize)
+            name_pad = (-(110 + namesize)) % 4
+            if name_pad:
+                _skip_exact(stream, name_pad)
+            name = raw_name.rstrip(b"\0").decode("utf-8", "replace").lstrip("./")
+            if name == "TRAILER!!!":
+                break
+            if name in wanted_set:
+                found[name] = _read_exact(stream, filesize)
+            elif filesize:
+                _skip_exact(stream, filesize)
+            data_pad = (-filesize) % 4
+            if data_pad:
+                _skip_exact(stream, data_pad)
+    return found
+
+
+def extract_installer_image(image_path, *, allow_non_arch=False):
+    data = image_path.read_bytes()
+    installer_sha256 = hashlib.sha256(data).hexdigest()
+    kernel_gz, ramdisk, dtb, cmdline = parse_android_v2_boot(data)
+    if len(dtb) < 4 or dtb[:4] != b"\xd0\x0d\xfe\xed":
+        raise ValueError("invalid device tree in installer.img")
+    kernel = zlib.decompress(kernel_gz, wbits=31)
+    ramdisk_sha = hashlib.sha256(ramdisk).hexdigest()
+    cmdline_text = cmdline.decode("ascii")
+    if f"erhai.initrd_sha256={ramdisk_sha}" not in cmdline_text.split():
+        raise ValueError("installer.img cmdline does not match its initramfs digest")
+    members = read_cpio_members(ramdisk, ("etc/erhai-installer.json", "opt/erhai/arch.json"))
+    if "etc/erhai-installer.json" not in members:
+        raise ValueError("installer.img is missing /etc/erhai-installer.json")
+    meta = json.loads(members["etc/erhai-installer.json"].decode("utf-8"))
+    if meta.get("dtb_sha256") != hashlib.sha256(dtb).hexdigest():
+        raise ValueError("installer.img DTB does not match /etc/erhai-installer.json")
+    if "kernel_sha256" in meta:
+        if meta["kernel_sha256"] != hashlib.sha256(kernel).hexdigest():
+            raise ValueError("installer.img kernel Image does not match /etc/erhai-installer.json")
+    elif "kernel_gz_sha256" in meta:
+        if meta["kernel_gz_sha256"] != hashlib.sha256(kernel_gz).hexdigest():
+            raise ValueError("installer.img compressed kernel does not match /etc/erhai-installer.json")
+    else:
+        raise ValueError("installer.img metadata is missing kernel checksum")
+    if "opt/erhai/arch.json" not in members and not allow_non_arch:
+        raise ValueError(
+            "installer.img does not contain the Arch Erhai overlay (/opt/erhai/arch.json); "
+            "use --force to override"
+        )
+    files = {
+        "Image": kernel,
+        "initramfs.img": ramdisk,
+        "erhai.dtb": dtb,
+        "cmdline": cmdline + b"\n",
+    }
+    return files, meta, installer_sha256
+
+
+def read_installed_unixnu_version(esp):
+    marker = esp / "EFI/DARWIN/VERSION"
+    if not marker.is_file():
+        return None
+    try:
+        return json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def installer_files_valid(esp, expected_files_sha):
+    dest = esp / INSTALLER_DIR
+    for name in INSTALLER_FILES:
+        path = dest / name
+        if not path.is_file() or not path.stat().st_size:
+            return False
+        if expected_files_sha and digest(path) != expected_files_sha.get(name):
+            return False
+    return True
+
+
+def read_staged_installer(esp):
+    dest = esp / INSTALLER_DIR
+    if not all((dest / name).is_file() and (dest / name).stat().st_size for name in INSTALLER_FILES):
+        return None
+    meta_path = dest / INSTALLER_META
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = None
+        if isinstance(meta, dict) and installer_files_valid(esp, meta.get("files")):
+            return meta
+    try:
+        ramdisk = (dest / "initramfs.img").read_bytes()
+        members = read_cpio_members(ramdisk, ("etc/erhai-installer.json",))
+        if "etc/erhai-installer.json" not in members:
+            return None
+        info = json.loads(members["etc/erhai-installer.json"].decode("utf-8"))
+        cmdline_words = (dest / "cmdline").read_text(encoding="ascii").split()
+        ramdisk_sha = hashlib.sha256(ramdisk).hexdigest()
+        if f"erhai.initrd_sha256={ramdisk_sha}" not in cmdline_words:
+            return None
+        if info.get("dtb_sha256") != digest(dest / "erhai.dtb"):
+            return None
+        if "kernel_sha256" in info and info["kernel_sha256"] != digest(dest / "Image"):
+            return None
+        tag_match = re.search(r"/releases/download/([^/]+)/installer\.img$", info.get("url", ""))
+        return {
+            "tag": tag_match.group(1) if tag_match else None,
+            "version": info.get("version"),
+            "installer_sha256": None,
+            "url": info.get("url"),
+        }
+    except (OSError, ValueError, lzma.LZMAError):
+        return None
+
+
+def has_installer_menu_entry(esp):
+    config_path = esp / "unixnu.toml"
+    if not config_path.is_file():
+        return False
+    try:
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return any(entry.get("id") == "installer" for entry in parsed.get("entry", []))
+
+
+def sync_esp_directory(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    except OSError as error:
+        if error.errno != errno.EINVAL:
+            raise
+    finally:
+        os.close(descriptor)
+
+
+def atomic_write_esp(path, content):
+    staged = path.with_name(path.name + ".NEW")
+    with staged.open("wb") as out:
+        out.write(content)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(staged, path)
+
+
+def stage_installer_files(esp, files, metadata):
+    dest = esp / INSTALLER_DIR
+    dest.mkdir(parents=True, exist_ok=True)
+    meta_bytes = (json.dumps(metadata, indent=2) + "\n").encode("utf-8")
+    all_items = {**files, INSTALLER_META: meta_bytes}
+    existing_total = sum((dest / name).stat().st_size for name in all_items if (dest / name).is_file())
+    new_total = sum(len(data) for data in all_items.values())
+    peak_extra = max(len(data) for data in all_items.values()) + max(0, new_total - existing_total) + (4 * 1024 * 1024)
+    if shutil.disk_usage(esp).free < peak_extra:
+        raise ValueError(f"insufficient free space on {esp} to stage installer files")
+    for name, data in all_items.items():
+        atomic_write_esp(dest / name, data)
+    sync_esp_directory(dest)
+    if not installer_files_valid(esp, metadata["files"]):
+        raise ValueError("staged installer files failed read-back verification")
+
+
+def ensure_installer_menu_entry(esp):
+    config_path = esp / "unixnu.toml"
+    if not config_path.is_file():
+        return False, "missing"
+    text = config_path.read_text(encoding="utf-8")
+    parsed = tomllib.loads(text)
+    for entry in parsed.get("entry", []):
+        if entry.get("id") == "installer":
+            return False, "present"
+    updated = text.rstrip("\n") + "\n" + INSTALLER_MENU_ENTRY
+    tomllib.loads(updated)
+    atomic_write_esp(config_path, updated.encode("utf-8"))
+    sync_esp_directory(esp)
+    return True, "added"
+
+
+@contextmanager
+def open_macos_esp(esp_override=None, *, write=True):
+    if esp_override is not None:
+        esp = esp_override.resolve(strict=True)
+        if not esp.is_dir():
+            raise ValueError(f"expected an ESP directory at {esp}")
+        yield esp
+        return
+    if not MACOS_ESP_DEVICE.exists():
+        raise ValueError(f"{MACOS_ESP_DEVICE} not found; pass --esp PATH if mounted elsewhere")
+    probe = subprocess.run(
+        ["findmnt", "--source", str(MACOS_ESP_DEVICE), "--json", "--output", "TARGET,OPTIONS"],
+        capture_output=True, text=True,
+    )
+    if probe.returncode == 0 and probe.stdout.strip():
+        fs = json.loads(probe.stdout)["filesystems"][0]
+        options = set((fs.get("options") or "").split(","))
+        target = Path(fs["target"])
+        if write and "ro" in options:
+            raise ValueError(f"macos_esp is mounted read-only at {target}")
+        yield target
+        if write:
+            subprocess.run(["sync"], check=False)
+        return
+    mountpoint = Path(tempfile.mkdtemp(prefix="erhai-esp-"))
+    mode = "rw" if write else "ro"
+    try:
+        subprocess.run(
+            ["mount", "-t", "vfat", "-o", f"{mode},umask=0077", str(MACOS_ESP_DEVICE), str(mountpoint)],
+            check=True,
+        )
+        try:
+            yield mountpoint
+        finally:
+            if write:
+                subprocess.run(["sync"], check=False)
+            subprocess.run(["umount", str(mountpoint)], check=True)
+    finally:
+        try:
+            mountpoint.rmdir()
+        except OSError:
+            pass
+
+
+def _download_temp_dir():
+    for candidate in (os.environ.get("TMPDIR"), "/tmp", "/var/tmp"):
+        if candidate and Path(candidate).is_dir():
+            if shutil.disk_usage(candidate).free >= 128 * 1024 * 1024:
+                return candidate
+    return None
+
+
+def update_installer(args):
+    if args.image and args.check:
+        raise ValueError("--check cannot be combined with --image")
+    opener = http_opener(args.proxy)
+    release = None
+    expected_image_sha = None
+    if not args.image:
+        release = fetch_latest_installer_release(args.repo, opener, tag=args.tag)
+        sums = parse_sha256sums(fetch_text(opener, release["sums_url"]))
+        expected_image_sha = sums.get("installer.img")
+        if not expected_image_sha:
+            raise ValueError(f"SHA256SUMS for {release['tag']} is missing installer.img")
+
+    with open_macos_esp(args.esp, write=not args.check) as esp:
+        installed = read_installed_unixnu_version(esp)
+        staged = read_staged_installer(esp)
+        installed_ver = installed.get("version") if installed else None
+        macos_build = installed.get("macos_build") if installed else None
+        if installed_ver:
+            extra = f" (macOS {macos_build})" if macos_build else ""
+            print(f"Installed system: v{installed_ver}{extra}")
+        else:
+            print("Installed system: unknown (EFI/DARWIN/VERSION not found)")
+        if staged:
+            staged_label = staged.get("tag") or (f"v{staged['version']}" if staged.get("version") else "present")
+            print(f"Staged installer: {staged_label}")
+        else:
+            print("Staged installer: none")
+
+        if args.image:
+            image_path = args.image.resolve(strict=True)
+            files, meta, image_sha = extract_installer_image(image_path, allow_non_arch=args.force)
+            tag = args.tag
+            if not tag:
+                match = re.search(r"/releases/download/([^/]+)/installer\.img$", meta.get("url", ""))
+                tag = match.group(1) if match else image_path.name
+            metadata = {
+                "tag": tag,
+                "version": meta.get("version"),
+                "installer_sha256": image_sha,
+                "url": meta.get("url"),
+                "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()},
+            }
+            stage_installer_files(esp, files, metadata)
+            added, menu_state = ensure_installer_menu_entry(esp)
+            print(f"Staged {tag} (v{meta.get('version', 'unknown')}) into {INSTALLER_DIR}/")
+            if added:
+                print('Added "Install and update" entry to unixnu.toml.')
+            elif menu_state == "missing":
+                print("Warning: unixnu.toml not found on ESP; add the Install and update entry manually.")
+            print('Reboot and choose "Install and update" in UniXNU to install the update.')
+            if args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+            return
+
+        target_tag = release["tag"]
+        target_ver = release["version"]
+        print(f"Latest installer: {target_tag}" + (f" (v{target_ver})" if target_ver else ""))
+        already_staged = bool(
+            staged and (
+                (staged.get("installer_sha256") and staged["installer_sha256"] == expected_image_sha)
+                or (
+                    staged.get("installer_sha256") is None
+                    and staged.get("tag") == target_tag
+                    and staged.get("url") == release["image_url"]
+                )
+            )
+        )
+        installed_tuple = parse_semver(installed_ver)
+        target_tuple = parse_semver(target_ver)
+        system_up_to_date = bool(installed_tuple and target_tuple and installed_tuple >= target_tuple)
+
+        if args.check:
+            menu_ok = has_installer_menu_entry(esp)
+            if already_staged and menu_ok:
+                if system_up_to_date:
+                    print("Already up to date.")
+                else:
+                    print(f'Installer {target_tag} is already staged. Reboot and select "Install and update" in UniXNU.')
+            else:
+                print(f"Update available: run 'sudo erhai-boot update' to stage {target_tag}.")
+            return
+
+        if already_staged and not args.force:
+            added, menu_state = ensure_installer_menu_entry(esp)
+            if added:
+                print('Added "Install and update" entry to unixnu.toml.')
+            elif menu_state == "missing":
+                print("Warning: unixnu.toml not found on ESP.")
+            if system_up_to_date:
+                print(f"Already up to date ({target_tag}). Use --force to re-stage.")
+            else:
+                print(f'Installer {target_tag} is already staged and verified.')
+                print('Reboot and choose "Install and update" in UniXNU to install the update.')
+            if args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+            return
+
+        with tempfile.TemporaryDirectory(prefix="erhai-boot-update-", dir=_download_temp_dir()) as work:
+            image_path = Path(work) / "installer.img"
+            actual_sha = download_file(
+                opener, release["image_url"], image_path,
+                label=f"{target_tag}/installer.img", expected_size=release.get("image_size"),
+            )
+            if actual_sha != expected_image_sha:
+                raise ValueError(
+                    f"installer.img SHA-256 mismatch: expected {expected_image_sha}, got {actual_sha}"
+                )
+            files, meta, image_sha = extract_installer_image(image_path, allow_non_arch=args.force)
+            metadata = {
+                "tag": target_tag,
+                "version": meta.get("version") or target_ver,
+                "installer_sha256": image_sha,
+                "url": release["image_url"],
+                "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()},
+            }
+            stage_installer_files(esp, files, metadata)
+            added, menu_state = ensure_installer_menu_entry(esp)
+            print(f"Staged {target_tag} (v{metadata['version'] or 'unknown'}) into {INSTALLER_DIR}/")
+            if added:
+                print('Added "Install and update" entry to unixnu.toml.')
+            elif menu_state == "missing":
+                print("Warning: unixnu.toml not found on ESP; add the Install and update entry manually.")
+            print('Reboot and choose "Install and update" in UniXNU to install the update.')
+            if args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"), help="root directory for staged images")
@@ -600,9 +1205,23 @@ def main():
     for action in ("list", "verify", "repair", "refresh", "remove-series", "sync-series"):
         actions.add_parser(action)
     actions.add_parser("set-default").add_argument("series", choices=SERIES)
+    update_parser = actions.add_parser(
+        "update", help="check for the latest tablet installer release and stage it onto macos_esp"
+    )
+    update_parser.add_argument("--check", action="store_true", help="only check versions without modifying macos_esp")
+    update_parser.add_argument("--tag", help="stage a specific tablet-v* release tag instead of the latest")
+    update_parser.add_argument("--image", type=Path, help="stage from a local installer.img instead of downloading")
+    update_parser.add_argument("--esp", type=Path, help="use an already-mounted macos_esp directory")
+    update_parser.add_argument("--repo", default=DEFAULT_INSTALLER_REPO, help="GitHub repository (owner/name)")
+    update_parser.add_argument("--proxy", help="HTTP/HTTPS proxy URL for GitHub requests")
+    update_parser.add_argument("--force", action="store_true", help="re-download and overwrite even if already staged")
+    update_parser.add_argument("--reboot", action="store_true", help="reboot automatically once the update is staged")
     args = parser.parse_args()
 
     try:
+        if args.action == "update":
+            update_installer(args)
+            return
         root = args.root.resolve(strict=True)
         if args.action in ("install-targets", "sync-series") and not (root / CONFIG).exists():
             return
@@ -696,7 +1315,10 @@ def main():
             else:
                 for release in targets(sys.stdin):
                     install(root, boot, release)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (
+        OSError, ValueError, subprocess.SubprocessError,
+        urllib.error.URLError, json.JSONDecodeError, lzma.LZMAError, zlib.error,
+    ) as error:
         parser.exit(1, f"erhai-boot: {error}\n")
 
 
