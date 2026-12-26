@@ -7,9 +7,10 @@ case ${ERHAI_SERIES:-linux-erhai} in
   linux-erhai) ;;
   linux-erhai-testing)
     pkgbase=linux-erhai-testing
-    pkgver=7.4.0
-    pkgrel=1
-    _release=7.4.0-perpetua-erhai-testing-1
+    _testing_ver=7.4.0
+    _testing_rel=1
+    pkgver=$_testing_ver; pkgrel=$_testing_rel
+    printf -v _release "%s-perpetua-erhai-testing-%s" "$pkgver" "$pkgrel"
     ;;
   linux-erhai-lts)
     pkgbase=linux-erhai-lts
