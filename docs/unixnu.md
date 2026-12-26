@@ -209,7 +209,7 @@ python3 "$ARCH_ERHAI/installer/unixnu_root.py" "${root_args[@]}" --flash
 
 ### 平板端免电脑准备新版安装器（`erhai-boot update`）
 
-`erhai-boot >= 0.3.0` 提供 `sudo erhai-boot update`（支持 `--check`、`--reboot`、`--tag`、`--image`、`--proxy`、`--force`）：自动查询 `shaklow/arch-erhai` 最新的 `tablet-v*` 发布，下载并校验 `SHA256SUMS` 与 `installer.img` 内部摘要，原子解包 `Image`、`initramfs.img`、`erhai.dtb`、`cmdline` 到 `macos_esp:/EFI/erhai-installer/`，并在 `macos_esp:/unixnu.toml` 缺少 `Install and update` 条目时自动补齐。完成后重启，在 UniXNU 菜单选择 `Install and update` 即可直接在平板上执行更新，无需连接电脑 `fastboot boot`。
+`erhai-boot >= 0.3.0` 提供 `sudo erhai-boot update`（支持 `--check`、`-y/--yes`、`--reboot`、`--tag`、`--image`、`--proxy`、`--force`）：自动查询 `shaklow/arch-erhai` 最新的 `tablet-v*` 发布，并在确认后下载并校验 `SHA256SUMS` 与 `installer.img` 内部摘要，原子解包 `Image`、`initramfs.img`、`erhai.dtb`、`cmdline` 到 `macos_esp:/EFI/erhai-installer/`，并在 `macos_esp:/EFI/UniXNU/unixnu.toml` 缺少 `Install and update` 条目时自动补齐。完成后重启，在 UniXNU 菜单选择 `Install and update` 即可直接在平板上执行更新，无需连接电脑 `fastboot boot`。
 
 ### 从 v0.13.x 用电脑升级
 

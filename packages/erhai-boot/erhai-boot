@@ -32,6 +32,7 @@ SPLIT_STORE = ".erhai-unixnu"
 SPLIT_FILES = ("vmlinuz", "initrd.img", "dtb", "cmdline")
 DEFAULT_INSTALLER_REPO = "shaklow/arch-erhai"
 INSTALLER_DIR = "EFI/erhai-installer"
+UNIXNU_MENU = "EFI/UniXNU/unixnu.toml"
 INSTALLER_FILES = ("Image", "initramfs.img", "erhai.dtb", "cmdline")
 INSTALLER_META = "erhai-boot.json"
 INSTALLER_TAG_RE = re.compile(r"^tablet-v(\d+)\.(\d+)\.(\d+)-(\d+)$")
@@ -940,7 +941,7 @@ def read_staged_installer(esp):
 
 
 def has_installer_menu_entry(esp):
-    config_path = esp / "unixnu.toml"
+    config_path = esp / UNIXNU_MENU
     if not config_path.is_file():
         return False
     try:
@@ -988,7 +989,7 @@ def stage_installer_files(esp, files, metadata):
 
 
 def ensure_installer_menu_entry(esp):
-    config_path = esp / "unixnu.toml"
+    config_path = esp / UNIXNU_MENU
     if not config_path.is_file():
         return False, "missing"
     text = config_path.read_text(encoding="utf-8")
@@ -999,7 +1000,7 @@ def ensure_installer_menu_entry(esp):
     updated = text.rstrip("\n") + "\n" + INSTALLER_MENU_ENTRY
     tomllib.loads(updated)
     atomic_write_esp(config_path, updated.encode("utf-8"))
-    sync_esp_directory(esp)
+    sync_esp_directory(config_path.parent)
     return True, "added"
 
 
@@ -1055,9 +1056,23 @@ def _download_temp_dir():
     return None
 
 
+def confirm_update(prompt, *, assume_yes=False):
+    if assume_yes:
+        return True
+    if not sys.stdin.isatty():
+        raise ValueError("refusing to modify macos_esp without confirmation on non-interactive stdin (pass --yes)")
+    try:
+        answer = input(f"{prompt} [y/N] ").strip().lower()
+    except EOFError:
+        return False
+    return answer in ("y", "yes")
+
+
 def update_installer(args):
     if args.image and args.check:
         raise ValueError("--check cannot be combined with --image")
+    if args.esp is None and os.geteuid() != 0:
+        raise ValueError("update requires root privileges to access macos_esp; please run with sudo (e.g. sudo erhai-boot update)")
     opener = http_opener(args.proxy)
     release = None
     expected_image_sha = None
@@ -1091,6 +1106,12 @@ def update_installer(args):
             if not tag:
                 match = re.search(r"/releases/download/([^/]+)/installer\.img$", meta.get("url", ""))
                 tag = match.group(1) if match else image_path.name
+            if not confirm_update(
+                f"Stage {tag} from {image_path} into macos_esp:/{INSTALLER_DIR}/?",
+                assume_yes=args.yes,
+            ):
+                print("Aborted.")
+                return
             metadata = {
                 "tag": tag,
                 "version": meta.get("version"),
@@ -1102,9 +1123,9 @@ def update_installer(args):
             added, menu_state = ensure_installer_menu_entry(esp)
             print(f"Staged {tag} (v{meta.get('version', 'unknown')}) into {INSTALLER_DIR}/")
             if added:
-                print('Added "Install and update" entry to unixnu.toml.')
+                print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
             elif menu_state == "missing":
-                print("Warning: unixnu.toml not found on ESP; add the Install and update entry manually.")
+                print(f"Warning: {UNIXNU_MENU} not found on ESP; add the Install and update entry manually.")
             print('Reboot and choose "Install and update" in UniXNU to install the update.')
             if args.reboot:
                 subprocess.run(["systemctl", "reboot"], check=True)
@@ -1126,24 +1147,36 @@ def update_installer(args):
         installed_tuple = parse_semver(installed_ver)
         target_tuple = parse_semver(target_ver)
         system_up_to_date = bool(installed_tuple and target_tuple and installed_tuple >= target_tuple)
+        menu_ok = has_installer_menu_entry(esp)
 
         if args.check:
-            menu_ok = has_installer_menu_entry(esp)
             if already_staged and menu_ok:
                 if system_up_to_date:
                     print("Already up to date.")
                 else:
                     print(f'Installer {target_tag} is already staged. Reboot and select "Install and update" in UniXNU.')
+            elif already_staged:
+                print(
+                    f'Installer {target_tag} is staged, but "Install and update" is missing from {UNIXNU_MENU}. '
+                    "Run 'sudo erhai-boot update' to add it."
+                )
             else:
                 print(f"Update available: run 'sudo erhai-boot update' to stage {target_tag}.")
             return
 
         if already_staged and not args.force:
-            added, menu_state = ensure_installer_menu_entry(esp)
-            if added:
-                print('Added "Install and update" entry to unixnu.toml.')
-            elif menu_state == "missing":
-                print("Warning: unixnu.toml not found on ESP.")
+            if not menu_ok:
+                if not confirm_update(
+                    f'Add "Install and update" entry to {UNIXNU_MENU}?',
+                    assume_yes=args.yes,
+                ):
+                    print("Aborted.")
+                    return
+                added, menu_state = ensure_installer_menu_entry(esp)
+                if added:
+                    print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
+                elif menu_state == "missing":
+                    print(f"Warning: {UNIXNU_MENU} not found on ESP.")
             if system_up_to_date:
                 print(f"Already up to date ({target_tag}). Use --force to re-stage.")
             else:
@@ -1151,6 +1184,14 @@ def update_installer(args):
                 print('Reboot and choose "Install and update" in UniXNU to install the update.')
             if args.reboot:
                 subprocess.run(["systemctl", "reboot"], check=True)
+            return
+
+        size_hint = f" (~{release['image_size'] / (1024 * 1024):.1f} MiB)" if release.get("image_size") else ""
+        if not confirm_update(
+            f"Download and stage {target_tag}{size_hint} into macos_esp:/{INSTALLER_DIR}/?",
+            assume_yes=args.yes,
+        ):
+            print("Aborted.")
             return
 
         with tempfile.TemporaryDirectory(prefix="erhai-boot-update-", dir=_download_temp_dir()) as work:
@@ -1175,9 +1216,9 @@ def update_installer(args):
             added, menu_state = ensure_installer_menu_entry(esp)
             print(f"Staged {target_tag} (v{metadata['version'] or 'unknown'}) into {INSTALLER_DIR}/")
             if added:
-                print('Added "Install and update" entry to unixnu.toml.')
+                print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
             elif menu_state == "missing":
-                print("Warning: unixnu.toml not found on ESP; add the Install and update entry manually.")
+                print(f"Warning: {UNIXNU_MENU} not found on ESP; add the Install and update entry manually.")
             print('Reboot and choose "Install and update" in UniXNU to install the update.')
             if args.reboot:
                 subprocess.run(["systemctl", "reboot"], check=True)
@@ -1215,6 +1256,7 @@ def main():
     update_parser.add_argument("--repo", default=DEFAULT_INSTALLER_REPO, help="GitHub repository (owner/name)")
     update_parser.add_argument("--proxy", help="HTTP/HTTPS proxy URL for GitHub requests")
     update_parser.add_argument("--force", action="store_true", help="re-download and overwrite even if already staged")
+    update_parser.add_argument("-y", "--yes", action="store_true", help="proceed without interactive confirmation")
     update_parser.add_argument("--reboot", action="store_true", help="reboot automatically once the update is staged")
     args = parser.parse_args()
 

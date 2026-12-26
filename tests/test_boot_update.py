@@ -146,7 +146,9 @@ class BootUpdateTest(unittest.TestCase):
         self.tmp = Path(scratch.name)
         self.esp = self.tmp / "esp"
         self.esp.mkdir()
-        (self.esp / "unixnu.toml").write_text(SAMPLE_UNIXNU_TOML, encoding="utf-8")
+        self.menu_path = self.esp / boot_tool.UNIXNU_MENU
+        self.menu_path.parent.mkdir(parents=True)
+        self.menu_path.write_text(SAMPLE_UNIXNU_TOML, encoding="utf-8")
         (self.esp / "EFI/DARWIN").mkdir(parents=True)
         (self.esp / "EFI/DARWIN/VERSION").write_text(
             json.dumps({"version": "0.15.0", "macos_build": "27.3"}) + "\n", encoding="utf-8"
@@ -161,6 +163,7 @@ class BootUpdateTest(unittest.TestCase):
             repo="shaklow/arch-erhai",
             proxy=None,
             force=False,
+            yes=True,
             reboot=False,
         )
         defaults.update(overrides)
@@ -284,7 +287,7 @@ class BootUpdateTest(unittest.TestCase):
             self.assertEqual(opener.calls.count(img_url), 1)
             for name, content in expected.items():
                 self.assertEqual((self.esp / boot_tool.INSTALLER_DIR / name).read_bytes(), content)
-            parsed = tomllib.loads((self.esp / "unixnu.toml").read_text(encoding="utf-8"))
+            parsed = tomllib.loads(self.menu_path.read_text(encoding="utf-8"))
             installer_entries = [e for e in parsed["entry"] if e["id"] == "installer"]
             self.assertEqual(len(installer_entries), 1)
             self.assertEqual(installer_entries[0]["path"], "/EFI/erhai-installer/Image")
@@ -296,7 +299,7 @@ class BootUpdateTest(unittest.TestCase):
                 boot_tool.update_installer(self._args())
             self.assertIn("already staged and verified", out.getvalue())
             self.assertEqual(opener.calls.count(img_url), 1)
-            parsed = tomllib.loads((self.esp / "unixnu.toml").read_text(encoding="utf-8"))
+            parsed = tomllib.loads(self.menu_path.read_text(encoding="utf-8"))
             self.assertEqual(len([e for e in parsed["entry"] if e["id"] == "installer"]), 1)
 
             # 4. removing erhai-boot.json (simulating upstream tablet.py staging) still detects staged release
@@ -306,6 +309,63 @@ class BootUpdateTest(unittest.TestCase):
                 boot_tool.update_installer(self._args())
             self.assertIn("already staged and verified", out.getvalue())
             self.assertEqual(opener.calls.count(img_url), 1)
+
+            # 5. once EFI/DARWIN/VERSION is v0.16.0 and menu entry is in EFI/UniXNU/unixnu.toml, --check says up to date
+            (self.esp / "EFI/DARWIN/VERSION").write_text(json.dumps({"version": "0.16.0"}) + "\n", encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                boot_tool.update_installer(self._args(check=True))
+            self.assertIn("Already up to date.", out.getvalue())
+
+            # 6. if menu entry is missing while staged matches, --check explicitly reports missing menu entry
+            self.menu_path.write_text(SAMPLE_UNIXNU_TOML, encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                boot_tool.update_installer(self._args(check=True))
+            self.assertIn('missing from EFI/UniXNU/unixnu.toml', out.getvalue())
+
+    def test_update_confirmation_prompt_abort_and_non_tty_guard(self):
+        img_bytes, _ = build_android_v2_installer(version="0.16.0", tag="tablet-v0.16.0-2")
+        img_sha = hashlib.sha256(img_bytes).hexdigest()
+        sums_url = "https://github.com/shaklow/arch-erhai/releases/download/tablet-v0.16.0-2/SHA256SUMS"
+        img_url = "https://github.com/shaklow/arch-erhai/releases/download/tablet-v0.16.0-2/installer.img"
+        opener = FakeOpener({
+            sums_url: f"{img_sha}  installer.img\n".encode(),
+            img_url: img_bytes,
+        })
+        with patch.object(boot_tool, "http_opener", return_value=opener):
+            # Non-interactive stdin without --yes refuses before downloading
+            with patch.object(boot_tool.sys, "stdin", SimpleNamespace(isatty=lambda: False)):
+                with self.assertRaisesRegex(ValueError, "pass --yes"):
+                    boot_tool.update_installer(self._args(tag="tablet-v0.16.0-2", yes=False))
+            self.assertNotIn(img_url, opener.calls)
+
+            # Interactive 'n' aborts cleanly without downloading or touching ESP
+            out = io.StringIO()
+            with patch.object(boot_tool.sys, "stdin", SimpleNamespace(isatty=lambda: True)), \
+                    patch("builtins.input", return_value="n"), \
+                    contextlib.redirect_stdout(out):
+                boot_tool.update_installer(self._args(tag="tablet-v0.16.0-2", yes=False))
+            self.assertIn("Aborted.", out.getvalue())
+            self.assertNotIn(img_url, opener.calls)
+            self.assertFalse((self.esp / boot_tool.INSTALLER_DIR).exists())
+
+            # Interactive 'y' proceeds and stages
+            out = io.StringIO()
+            with patch.object(boot_tool.sys, "stdin", SimpleNamespace(isatty=lambda: True)), \
+                    patch("builtins.input", return_value="y"), \
+                    contextlib.redirect_stdout(out):
+                boot_tool.update_installer(self._args(tag="tablet-v0.16.0-2", yes=False))
+            self.assertIn("Staged tablet-v0.16.0-2", out.getvalue())
+            self.assertEqual(opener.calls.count(img_url), 1)
+
+    def test_update_requires_root_without_esp_override(self):
+        opener = FakeOpener({})
+        with patch.object(boot_tool, "http_opener", return_value=opener), \
+                patch.object(boot_tool.os, "geteuid", return_value=1000):
+            with self.assertRaisesRegex(ValueError, "sudo erhai-boot update"):
+                boot_tool.update_installer(self._args(esp=None))
+        self.assertEqual(opener.calls, [])
 
     def test_update_rejects_download_checksum_mismatch(self):
         img_bytes, _ = build_android_v2_installer()
