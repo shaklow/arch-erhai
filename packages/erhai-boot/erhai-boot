@@ -10,7 +10,7 @@ import io
 import json
 import lzma
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import shutil
 import struct
@@ -32,22 +32,19 @@ SPLIT_STORE = ".erhai-unixnu"
 SPLIT_FILES = ("vmlinuz", "initrd.img", "dtb", "cmdline")
 DEFAULT_INSTALLER_REPO = "shaklow/arch-erhai"
 INSTALLER_DIR = "EFI/erhai-installer"
+INSTALLER_KEEP_DIRS = ("backup", "work")
 UNIXNU_MENU = "EFI/UniXNU/unixnu.toml"
 INSTALLER_FILES = ("Image", "initramfs.img", "erhai.dtb", "cmdline")
+INSTALLER_MENU_KEYS = (
+    ("path", "Image"),
+    ("initrd", "initramfs.img"),
+    ("dtb", "erhai.dtb"),
+    ("args_file", "cmdline"),
+)
 INSTALLER_META = "erhai-boot.json"
 INSTALLER_TAG_RE = re.compile(r"^tablet-v(\d+)\.(\d+)\.(\d+)-(\d+)$")
 SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 MACOS_ESP_DEVICE = Path("/dev/disk/by-partlabel/macos_esp")
-INSTALLER_MENU_ENTRY = (
-    '\n[[entry]]\n'
-    'id = "installer"\n'
-    'title = "Install and update"\n'
-    'type = "linux"\n'
-    f'path = "/{INSTALLER_DIR}/Image"\n'
-    f'initrd = "/{INSTALLER_DIR}/initramfs.img"\n'
-    f'dtb = "/{INSTALLER_DIR}/erhai.dtb"\n'
-    f'args_file = "/{INSTALLER_DIR}/cmdline"\n'
-)
 
 
 class SplitCommitUncertain(OSError):
@@ -892,8 +889,49 @@ def read_installed_unixnu_version(esp):
         return None
 
 
-def installer_files_valid(esp, expected_files_sha):
-    dest = esp / INSTALLER_DIR
+def installer_env_directory(version, ramdisk_sha):
+    label = re.sub(r"[^0-9A-Za-z._-]+", "", (version or "").strip()) or "custom"
+    return f"{INSTALLER_DIR}/{label}-{ramdisk_sha[:8]}"
+
+
+def _normalize_esp_dir(value):
+    rel = str(PurePosixPath(value)).lstrip("/")
+    parts = PurePosixPath(rel).parts
+    if not parts or any(part in ("", ".", "..") for part in parts):
+        return None
+    return "/".join(parts)
+
+
+def installer_menu_directory(esp):
+    config_path = esp / UNIXNU_MENU
+    if not config_path.is_file():
+        return None
+    try:
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    for entry in parsed.get("entry", []):
+        if entry.get("id") == "installer" and isinstance(entry.get("path"), str):
+            return _normalize_esp_dir(PurePosixPath(entry["path"]).parent)
+    return None
+
+
+def installer_menu_matches(esp, env_dir):
+    config_path = esp / UNIXNU_MENU
+    if not config_path.is_file():
+        return False
+    try:
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    expected = {key: f"/{env_dir}/{filename}" for key, filename in INSTALLER_MENU_KEYS}
+    for entry in parsed.get("entry", []):
+        if entry.get("id") == "installer":
+            return all(entry.get(key) == value for key, value in expected.items())
+    return False
+
+
+def installer_files_valid(dest, expected_files_sha):
     for name in INSTALLER_FILES:
         path = dest / name
         if not path.is_file() or not path.stat().st_size:
@@ -903,8 +941,8 @@ def installer_files_valid(esp, expected_files_sha):
     return True
 
 
-def read_staged_installer(esp):
-    dest = esp / INSTALLER_DIR
+def _read_staged_from_dir(esp, rel_dir):
+    dest = esp / rel_dir
     if not all((dest / name).is_file() and (dest / name).stat().st_size for name in INSTALLER_FILES):
         return None
     meta_path = dest / INSTALLER_META
@@ -913,8 +951,8 @@ def read_staged_installer(esp):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             meta = None
-        if isinstance(meta, dict) and installer_files_valid(esp, meta.get("files")):
-            return meta
+        if isinstance(meta, dict) and installer_files_valid(dest, meta.get("files")):
+            return {**meta, "dir": rel_dir}
     try:
         ramdisk = (dest / "initramfs.img").read_bytes()
         members = read_cpio_members(ramdisk, ("etc/erhai-installer.json",))
@@ -935,20 +973,28 @@ def read_staged_installer(esp):
             "version": info.get("version"),
             "installer_sha256": None,
             "url": info.get("url"),
+            "dir": rel_dir,
         }
     except (OSError, ValueError, lzma.LZMAError):
         return None
 
 
-def has_installer_menu_entry(esp):
-    config_path = esp / UNIXNU_MENU
-    if not config_path.is_file():
-        return False
-    try:
-        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
-        return False
-    return any(entry.get("id") == "installer" for entry in parsed.get("entry", []))
+def read_staged_installer(esp):
+    menu_dir = installer_menu_directory(esp)
+    if menu_dir is not None:
+        return _read_staged_from_dir(esp, menu_dir)
+    base = esp / INSTALLER_DIR
+    candidates = []
+    if base.is_dir():
+        for child in sorted(base.iterdir(), reverse=True):
+            if child.is_dir() and child.name not in INSTALLER_KEEP_DIRS:
+                candidates.append(f"{INSTALLER_DIR}/{child.name}")
+    candidates.append(INSTALLER_DIR)
+    for rel_dir in candidates:
+        found = _read_staged_from_dir(esp, rel_dir)
+        if found is not None:
+            return found
+    return None
 
 
 def sync_esp_directory(path):
@@ -971,37 +1017,85 @@ def atomic_write_esp(path, content):
     os.replace(staged, path)
 
 
-def stage_installer_files(esp, files, metadata):
-    dest = esp / INSTALLER_DIR
+def stage_installer_files(esp, env_dir, files, metadata):
+    dest = esp / env_dir
     dest.mkdir(parents=True, exist_ok=True)
     meta_bytes = (json.dumps(metadata, indent=2) + "\n").encode("utf-8")
     all_items = {**files, INSTALLER_META: meta_bytes}
     existing_total = sum((dest / name).stat().st_size for name in all_items if (dest / name).is_file())
     new_total = sum(len(data) for data in all_items.values())
-    peak_extra = max(len(data) for data in all_items.values()) + max(0, new_total - existing_total) + (4 * 1024 * 1024)
+    extra_bytes = (max(len(data) for data in all_items.values()) + max(0, new_total - existing_total)) if existing_total else new_total
+    peak_extra = extra_bytes + (4 * 1024 * 1024)
     if shutil.disk_usage(esp).free < peak_extra:
         raise ValueError(f"insufficient free space on {esp} to stage installer files")
     for name, data in all_items.items():
         atomic_write_esp(dest / name, data)
     sync_esp_directory(dest)
-    if not installer_files_valid(esp, metadata["files"]):
+    if dest.parent != esp:
+        sync_esp_directory(dest.parent)
+    if not installer_files_valid(dest, metadata["files"]):
         raise ValueError("staged installer files failed read-back verification")
 
 
-def ensure_installer_menu_entry(esp):
+def prune_old_installer_envs(esp, keep_dir):
+    base = esp / INSTALLER_DIR
+    if not base.is_dir():
+        return
+    for child in sorted(base.iterdir()):
+        rel = child.relative_to(esp).as_posix()
+        if child.is_dir() and child.name not in INSTALLER_KEEP_DIRS and rel != keep_dir:
+            shutil.rmtree(child)
+    if keep_dir != INSTALLER_DIR:
+        for name in (*INSTALLER_FILES, INSTALLER_META):
+            legacy = base / name
+            if legacy.is_file():
+                legacy.unlink()
+    sync_esp_directory(base)
+
+
+def ensure_installer_menu_entry(esp, env_dir):
     config_path = esp / UNIXNU_MENU
     if not config_path.is_file():
         return False, "missing"
     text = config_path.read_text(encoding="utf-8")
     parsed = tomllib.loads(text)
-    for entry in parsed.get("entry", []):
-        if entry.get("id") == "installer":
-            return False, "present"
-    updated = text.rstrip("\n") + "\n" + INSTALLER_MENU_ENTRY
-    tomllib.loads(updated)
+    expected = {key: f"/{env_dir}/{filename}" for key, filename in INSTALLER_MENU_KEYS}
+    existing = next((entry for entry in parsed.get("entry", []) if entry.get("id") == "installer"), None)
+    if existing is None:
+        entry_block = (
+            '\n[[entry]]\n'
+            'id = "installer"\n'
+            'title = "Install and update"\n'
+            'type = "linux"\n'
+            + "".join(f'{key} = "{value}"\n' for key, value in expected.items())
+        )
+        updated = text.rstrip("\n") + "\n" + entry_block
+        state = "added"
+    elif all(existing.get(key) == value for key, value in expected.items()):
+        return False, "present"
+    else:
+        blocks = re.split(r"^(?=[ \t]*\[)", text, flags=re.M)
+        at = next(
+            i for i, block in enumerate(blocks)
+            if re.search(r"""^\s*id\s*=\s*["']installer["']""", block, re.M)
+        )
+        for key, value in expected.items():
+            blocks[at], count = re.subn(
+                rf"^(\s*{key}\s*=\s*).*$",
+                lambda match, v=value: f'{match[1]}"{v}"',
+                blocks[at],
+                flags=re.M,
+            )
+            if count == 0:
+                blocks[at] = blocks[at].rstrip("\n") + f'\n{key} = "{value}"\n'
+        updated = "".join(blocks)
+        state = "updated"
+    verified = next((entry for entry in tomllib.loads(updated).get("entry", []) if entry.get("id") == "installer"), None)
+    if not verified or any(verified.get(key) != value for key, value in expected.items()):
+        raise ValueError(f"failed to update installer entry in {UNIXNU_MENU}")
     atomic_write_esp(config_path, updated.encode("utf-8"))
     sync_esp_directory(config_path.parent)
-    return True, "added"
+    return True, state
 
 
 @contextmanager
@@ -1106,8 +1200,10 @@ def update_installer(args):
             if not tag:
                 match = re.search(r"/releases/download/([^/]+)/installer\.img$", meta.get("url", ""))
                 tag = match.group(1) if match else image_path.name
+            file_digests = {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
+            env_dir = installer_env_directory(meta.get("version"), file_digests["initramfs.img"])
             if not confirm_update(
-                f"Stage {tag} from {image_path} into macos_esp:/{INSTALLER_DIR}/?",
+                f"Stage {tag} from {image_path} into macos_esp:/{env_dir}/?",
                 assume_yes=args.yes,
             ):
                 print("Aborted.")
@@ -1117,13 +1213,17 @@ def update_installer(args):
                 "version": meta.get("version"),
                 "installer_sha256": image_sha,
                 "url": meta.get("url"),
-                "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()},
+                "files": file_digests,
             }
-            stage_installer_files(esp, files, metadata)
-            added, menu_state = ensure_installer_menu_entry(esp)
-            print(f"Staged {tag} (v{meta.get('version', 'unknown')}) into {INSTALLER_DIR}/")
-            if added:
+            stage_installer_files(esp, env_dir, files, metadata)
+            changed, menu_state = ensure_installer_menu_entry(esp, env_dir)
+            if menu_state != "missing":
+                prune_old_installer_envs(esp, env_dir)
+            print(f"Staged {tag} (v{meta.get('version', 'unknown')}) into {env_dir}/")
+            if menu_state == "added":
                 print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
+            elif menu_state == "updated":
+                print(f'Updated "Install and update" entry in {UNIXNU_MENU}.')
             elif menu_state == "missing":
                 print(f"Warning: {UNIXNU_MENU} not found on ESP; add the Install and update entry manually.")
             print('Reboot and choose "Install and update" in UniXNU to install the update.')
@@ -1147,7 +1247,8 @@ def update_installer(args):
         installed_tuple = parse_semver(installed_ver)
         target_tuple = parse_semver(target_ver)
         system_up_to_date = bool(installed_tuple and target_tuple and installed_tuple >= target_tuple)
-        menu_ok = has_installer_menu_entry(esp)
+        staged_dir = staged["dir"] if staged else INSTALLER_DIR
+        menu_ok = bool(staged and installer_menu_matches(esp, staged_dir))
 
         if args.check:
             if already_staged and menu_ok:
@@ -1167,14 +1268,16 @@ def update_installer(args):
         if already_staged and not args.force:
             if not menu_ok:
                 if not confirm_update(
-                    f'Add "Install and update" entry to {UNIXNU_MENU}?',
+                    f'Update "Install and update" entry in {UNIXNU_MENU}?',
                     assume_yes=args.yes,
                 ):
                     print("Aborted.")
                     return
-                added, menu_state = ensure_installer_menu_entry(esp)
-                if added:
+                changed, menu_state = ensure_installer_menu_entry(esp, staged_dir)
+                if menu_state == "added":
                     print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
+                elif menu_state == "updated":
+                    print(f'Updated "Install and update" entry in {UNIXNU_MENU}.')
                 elif menu_state == "missing":
                     print(f"Warning: {UNIXNU_MENU} not found on ESP.")
             if system_up_to_date:
@@ -1205,18 +1308,25 @@ def update_installer(args):
                     f"installer.img SHA-256 mismatch: expected {expected_image_sha}, got {actual_sha}"
                 )
             files, meta, image_sha = extract_installer_image(image_path, allow_non_arch=args.force)
+            file_digests = {name: hashlib.sha256(content).hexdigest() for name, content in files.items()}
+            version = meta.get("version") or target_ver
+            env_dir = installer_env_directory(version, file_digests["initramfs.img"])
             metadata = {
                 "tag": target_tag,
-                "version": meta.get("version") or target_ver,
+                "version": version,
                 "installer_sha256": image_sha,
                 "url": release["image_url"],
-                "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()},
+                "files": file_digests,
             }
-            stage_installer_files(esp, files, metadata)
-            added, menu_state = ensure_installer_menu_entry(esp)
-            print(f"Staged {target_tag} (v{metadata['version'] or 'unknown'}) into {INSTALLER_DIR}/")
-            if added:
+            stage_installer_files(esp, env_dir, files, metadata)
+            changed, menu_state = ensure_installer_menu_entry(esp, env_dir)
+            if menu_state != "missing":
+                prune_old_installer_envs(esp, env_dir)
+            print(f"Staged {target_tag} (v{metadata['version'] or 'unknown'}) into {env_dir}/")
+            if menu_state == "added":
                 print(f'Added "Install and update" entry to {UNIXNU_MENU}.')
+            elif menu_state == "updated":
+                print(f'Updated "Install and update" entry in {UNIXNU_MENU}.')
             elif menu_state == "missing":
                 print(f"Warning: {UNIXNU_MENU} not found on ESP; add the Install and update entry manually.")
             print('Reboot and choose "Install and update" in UniXNU to install the update.')

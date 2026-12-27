@@ -269,6 +269,9 @@ class BootUpdateTest(unittest.TestCase):
             img_url: img_bytes,
         })
 
+        expected_dir = boot_tool.installer_env_directory(
+            "0.16.0", hashlib.sha256(expected["initramfs.img"]).hexdigest()
+        )
         with patch.object(boot_tool, "http_opener", return_value=opener):
             # 1. --check does not write to ESP or download installer.img
             out = io.StringIO()
@@ -278,7 +281,7 @@ class BootUpdateTest(unittest.TestCase):
             self.assertNotIn(img_url, opener.calls)
             self.assertFalse((self.esp / boot_tool.INSTALLER_DIR).exists())
 
-            # 2. update downloads, stages all 4 files + metadata, and appends Install and update entry
+            # 2. update downloads, stages all 4 files + metadata into versioned dir, and appends Install and update entry
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 boot_tool.update_installer(self._args())
@@ -286,12 +289,12 @@ class BootUpdateTest(unittest.TestCase):
             self.assertIn('Added "Install and update" entry', out.getvalue())
             self.assertEqual(opener.calls.count(img_url), 1)
             for name, content in expected.items():
-                self.assertEqual((self.esp / boot_tool.INSTALLER_DIR / name).read_bytes(), content)
+                self.assertEqual((self.esp / expected_dir / name).read_bytes(), content)
             parsed = tomllib.loads(self.menu_path.read_text(encoding="utf-8"))
             installer_entries = [e for e in parsed["entry"] if e["id"] == "installer"]
             self.assertEqual(len(installer_entries), 1)
-            self.assertEqual(installer_entries[0]["path"], "/EFI/erhai-installer/Image")
-            self.assertEqual(installer_entries[0]["args_file"], "/EFI/erhai-installer/cmdline")
+            self.assertEqual(installer_entries[0]["path"], f"/{expected_dir}/Image")
+            self.assertEqual(installer_entries[0]["args_file"], f"/{expected_dir}/cmdline")
 
             # 3. second update skips re-downloading and does not duplicate unixnu.toml entry
             out = io.StringIO()
@@ -302,8 +305,8 @@ class BootUpdateTest(unittest.TestCase):
             parsed = tomllib.loads(self.menu_path.read_text(encoding="utf-8"))
             self.assertEqual(len([e for e in parsed["entry"] if e["id"] == "installer"]), 1)
 
-            # 4. removing erhai-boot.json (simulating upstream tablet.py staging) still detects staged release
-            (self.esp / boot_tool.INSTALLER_DIR / boot_tool.INSTALLER_META).unlink()
+            # 4. removing erhai-boot.json (simulating upstream v0.17.0 tablet.py staging) still detects staged release
+            (self.esp / expected_dir / boot_tool.INSTALLER_META).unlink()
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 boot_tool.update_installer(self._args())
@@ -323,6 +326,56 @@ class BootUpdateTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 boot_tool.update_installer(self._args(check=True))
             self.assertIn('missing from EFI/UniXNU/unixnu.toml', out.getvalue())
+
+    def test_update_replaces_legacy_and_old_versioned_env_and_updates_menu_in_place(self):
+        # Seed legacy flat files + older versioned env + backup/work dirs that must never be deleted
+        base = self.esp / boot_tool.INSTALLER_DIR
+        old_ver = base / "0.16.0-deadbeef"
+        old_ver.mkdir(parents=True)
+        (old_ver / "Image").write_bytes(b"old-image")
+        (base / "Image").write_bytes(b"legacy-flat-image")
+        (base / "backup").mkdir()
+        (base / "backup/backup.json").write_text("{}\n", encoding="utf-8")
+        (base / "work").mkdir()
+        (base / "work/state").write_text("keep\n", encoding="utf-8")
+        self.menu_path.write_text(
+            SAMPLE_UNIXNU_TOML
+            + '\n[[entry]]\n'
+            + 'id = "installer"\n'
+            + 'title = "Install and update"\n'
+            + 'type = "linux"\n'
+            + 'path = "/EFI/erhai-installer/0.16.0-deadbeef/Image"\n'
+            + 'initrd = "/EFI/erhai-installer/0.16.0-deadbeef/initramfs.img"\n'
+            + 'dtb = "/EFI/erhai-installer/0.16.0-deadbeef/erhai.dtb"\n'
+            + 'args_file = "/EFI/erhai-installer/0.16.0-deadbeef/cmdline"\n',
+            encoding="utf-8",
+        )
+
+        img_bytes, expected = build_android_v2_installer(version="0.17.0", tag="tablet-v0.17.0-1")
+        local_img = self.tmp / "v017-installer.img"
+        local_img.write_bytes(img_bytes)
+        expected_dir = boot_tool.installer_env_directory(
+            "0.17.0", hashlib.sha256(expected["initramfs.img"]).hexdigest()
+        )
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            boot_tool.update_installer(self._args(image=local_img))
+        self.assertIn("Staged tablet-v0.17.0-1", out.getvalue())
+        self.assertIn('Updated "Install and update" entry', out.getvalue())
+        for name, content in expected.items():
+            self.assertEqual((self.esp / expected_dir / name).read_bytes(), content)
+        parsed = tomllib.loads(self.menu_path.read_text(encoding="utf-8"))
+        installer_entries = [e for e in parsed["entry"] if e["id"] == "installer"]
+        self.assertEqual(len(installer_entries), 1)
+        self.assertEqual(installer_entries[0]["path"], f"/{expected_dir}/Image")
+        self.assertEqual(installer_entries[0]["initrd"], f"/{expected_dir}/initramfs.img")
+        self.assertEqual(installer_entries[0]["dtb"], f"/{expected_dir}/erhai.dtb")
+        self.assertEqual(installer_entries[0]["args_file"], f"/{expected_dir}/cmdline")
+        self.assertFalse(old_ver.exists())
+        self.assertFalse((base / "Image").exists())
+        self.assertTrue((base / "backup/backup.json").is_file())
+        self.assertTrue((base / "work/state").is_file())
 
     def test_update_confirmation_prompt_abort_and_non_tty_guard(self):
         img_bytes, _ = build_android_v2_installer(version="0.16.0", tag="tablet-v0.16.0-2")
@@ -384,6 +437,9 @@ class BootUpdateTest(unittest.TestCase):
         img_bytes, expected = build_android_v2_installer(version="0.16.0", tag="tablet-v0.16.0-2")
         local_img = self.tmp / "local-installer.img"
         local_img.write_bytes(img_bytes)
+        expected_dir = boot_tool.installer_env_directory(
+            "0.16.0", hashlib.sha256(expected["initramfs.img"]).hexdigest()
+        )
 
         with patch.object(boot_tool.shutil, "disk_usage", return_value=SimpleNamespace(free=1024)):
             with self.assertRaisesRegex(ValueError, "insufficient free space"):
@@ -394,7 +450,7 @@ class BootUpdateTest(unittest.TestCase):
             boot_tool.update_installer(self._args(image=local_img))
         self.assertIn("Staged tablet-v0.16.0-2", out.getvalue())
         for name, content in expected.items():
-            self.assertEqual((self.esp / boot_tool.INSTALLER_DIR / name).read_bytes(), content)
+            self.assertEqual((self.esp / expected_dir / name).read_bytes(), content)
 
     def test_rate_limit_fallback_discovers_published_release(self):
         import urllib.error

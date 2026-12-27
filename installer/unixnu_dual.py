@@ -262,10 +262,21 @@ def prepare(app, api, layout):
     else:
         options = dict(android_path=app.work / 'backup/android/boot_a.img')
     hook['hook_boot_image'](output_path=target, **options, **inputs)
-    meta = hook['inspect_hooked_boot'](target.read_bytes())
+    boot_data = target.read_bytes()
+    meta = hook['inspect_hooked_boot'](boot_data)
     need(meta and meta['have_android'] == int(not standalone), 'Wrong Stage 0 Android mode')
-    ok, reason = hook['matches_stage0_and_uefi'](target.read_bytes(), **inputs)
-    need(ok and target.stat().st_size == info['boot_a']['bytes'], reason or 'Invalid boot size')
+    if standalone:
+        board = hook['load_board_config'](hook['DEFAULT_BOARD'], None)
+        avb = hook['parse_avb_footer'](boot_data)
+        uefi = hook['read_uefi_input'](hook['read_regular'](inputs['uefi_path'], board['boot_bytes']))
+        uefi['dtb'] = hook['read_regular'](dtb, board['dtb_window'])
+        expected = hook['compose_payload'](
+            None, hook['read_regular'](inputs['stage0_path'], hook['STAGE0_LIMIT']),
+            uefi, board, hook['DEFAULT_BOARD'])
+        ok = avb is not None and boot_data[:avb['original_size']] == expected
+    else:
+        ok = hook['is_hooked_with'](boot_data, **inputs)
+    need(ok and target.stat().st_size == info['boot_a']['bytes'], 'Stage 0 boot image verification failed')
     api.encode(app.file('esp'), app.work / 'esp.sparse', table.part(layout.ESP_NAME).first)
     api.zero_image(app.work / 'nvram.sparse', table.part(layout.NVRAM_NAME).size)
     api.save_json(app.work / 'dual.json', dict(

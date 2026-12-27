@@ -1,6 +1,6 @@
 pkgname=erhai-boot
 pkgver=0.3.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Kernel series and UniXNU menu management for Arch Erhai'
 arch=('aarch64')
 url='https://github.com/shaklow/arch-erhai'
@@ -13,17 +13,17 @@ source=(
   'build-initramfs.sh' 'build-uki.sh' 'mkinitcpio.conf' 'os-release' 'unixnu.toml' 'unixnu-dual.toml' 'unixnu-linux.toml' 'unixnu-macos.toml' 'LICENSE'
 )
 sha256sums=(
-  'c1089acdb10104284039810a7054c571cfb3b0ad0af4b80d03a1067e524680c0'
+  '671bf63dd839797ada50b1e8df1be31e6aa702e19a98aadd1323df3ea21b34b7'
   '31f494c1093f0dcf361ccd124fefca3e316eb16dffe03bfa8aed1de554fc9d2e'
   '9fb9ae78df98a6aaf883936db255650fef1e871457cc5891af120dc160e45414'
   'cebdd6b390c50ce2a6b236c405e7a6852e832a976d9dc68e511a96419e962dbf'
   '3debb13b64c1f20ad678ee5e9f593a928de04abbae91a6815f423b255a636d01'
   '3ca94a6bd26b811d6bed42d3e2d64632d83bce07255e23a532794a79399bd01a'
   '666ac337b056e4028f9cac844b9f66be8f76172805a311e5e954a5d3d5a2741d'
-  '605ef4b3d3348000a51113475e9f9b7de498bf789f55220865001a061361b304'
-  '58ccda24404af4159cbf0ae8843dd564e1ccb341f0cde02af58464f8c9c17e03'
-  'd7dde65bf85acd8d3019421a5fb6184d872568197985f2b6944c51c7643d5af0'
-  '3d2ac4f2345e7da23602b517870e2720bf62eb207dad94fd62c60074d284e79c'
+  '2e780c8b31ba9c858d3a16bf7a7b8f9028fae2dcadf800751bd3496e7f509ac8'
+  '9baed709c2f809a5a7b845cd084038bf5b3d6c4a5ebc0d89aa93ce11e05486a3'
+  'e5d38d04a143e8c88186b4043eac4d3f81f30887fe32399c672f6e9f9406c9b2'
+  '18828eb64c7897762e297ada3892c25870cca6c627f7f3ef61f96a433c9a9942'
   'd1dc7ba21ac036422830410139f127e0f301fd210c11eefa6738baf01eff3010'
 )
 
