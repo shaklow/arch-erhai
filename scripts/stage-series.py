@@ -16,7 +16,7 @@ patch = target.read_text()
 if "ArchDiscover (" in patch:
     raise SystemExit("prepare a new checkout instead of reapplying the menu patch")
 patch += (root / "patches/unixnu/series.patch").read_text()
-for header in ("ErhaiSeries.h", "ErhaiSeriesMenu.h", "ErhaiSavedDefault.h"):
+for header in ("ErhaiSeries.h", "ErhaiSeriesMenu.h", "ErhaiSavedDefault.h", "ErhaiTouchAsync.h"):
     lines = (root / "firmware" / header).read_text().splitlines()
     patch += f"--- /dev/null\n+++ b/package/UniXNUPkg/Library/UniXNULib/{header}\n"
     patch += f"@@ -0,0 +1,{len(lines)} @@\n"
@@ -190,7 +190,200 @@ bridge = replace_once(
     Config->DefaultIndex = Decision.default_index;""",
     "ErhaiBootBridge handoff decision",
 )
+bridge = replace_once(
+    bridge,
+    "UINT32 ErhaiGetInstalledOs(VOID)\n",
+    """UINT64 ErhaiMonotonicMs(VOID)
+{
+    diag_u64 Freq = frequency();
+    if (Freq == 0) {
+        return 0;
+    }
+    diag_u64 Now = counter();
+    return (UINT64)((Now / Freq) * 1000U + ((Now % Freq) * 1000U) / Freq);
+}
+
+UINT32 ErhaiGetInstalledOs(VOID)
+""",
+    "ErhaiBootBridge monotonic clock",
+)
 bridge_path.write_text(bridge)
+
+touch_path = manager / "ErhaiTouch.c"
+touch = touch_path.read_text()
+touch = replace_once(
+    touch,
+    '#include "Nt36536Protocol.h"\n',
+    '#include "Nt36536Protocol.h"\n#include "ErhaiTouchAsync.h"\n',
+    "ErhaiTouch includes",
+)
+touch = replace_once(
+    touch,
+    "STATIC struct touch_spi           mSpi;\n",
+    "STATIC struct touch_spi           mSpi;\n"
+    "STATIC struct erhai_touch_async   mAsync;\n"
+    "STATIC diag_u64                   mInitStart;\n",
+    "ErhaiTouch state fields",
+)
+touch = replace_once(
+    touch,
+    "    touch_spi_barrier(&mSpi);\n    mClaimed = FALSE;\n}\n",
+    "    touch_spi_barrier(&mSpi);\n    mClaimed = FALSE;\n"
+    "    if (!mTried) {\n        erhai_touch_async_reset(&mAsync);\n    }\n}\n",
+    "ErhaiTouch release abort reset",
+)
+touch = replace_once(
+    touch,
+    """// Null, or the step that failed.
+STATIC CONST CHAR8 *StartController(VOID)
+{
+    STATIC struct nt36536_reply Reply;
+    struct nt36536_trim         Trim;
+    struct touch_spi_levels     Levels = { 0, 0, 0 };
+
+    mSpi.half_cycle_ticks = touch_spi_half_cycle_ticks(frequency(), ERHAI_TOUCH_SPI_MAX_HZ);
+    ClaimPins();
+    // When the panel was powered up is not known here.
+    touch_sleep_ms(NT36536_SETTLE_MS);
+    if (!nt36536_read_trim(&mSpi, &Trim, &Levels)) {
+        return "trim";
+    }
+    CONST CHAR8 *Failed = nt36536_load(&mSpi, mTouchFirmware, &Reply);
+    if (Failed != NULL) {
+        return Failed;
+    }
+    mWide = nt36536_wide_contacts(Reply.bytes) != 0;
+    if (EFI_ERROR(gBS->CreateEvent(EVT_NOTIFY_WAIT, TPL_CALLBACK, TouchWaitNotify, NULL, &mPointer.WaitForInput))) {
+        return "event";
+    }
+    return NULL;
+}
+
+EFI_ABSOLUTE_POINTER_PROTOCOL *ErhaiEnsureTouchReady(UINTN *LoadMs)
+{
+    *LoadMs = 0;
+    if (!mTried) {
+        diag_u64     Start  = counter();
+        CONST CHAR8 *Failed = StartController();
+        mTried  = TRUE;
+        mReady  = Failed == NULL;
+        *LoadMs = (UINTN)((counter() - Start) * 1000U / frequency());
+        CHAR8 Line[64];
+        AsciiSPrint(Line, sizeof(Line), "Menu touch %a%a (%u ms)\\n", mReady ? "ready" : "failed: ", mReady ? "" : Failed,
+                    (UINT32)*LoadMs);
+        MenuCheckpoint(Line);
+        if (!mReady) {
+            ErhaiTouchRelease();
+        }
+    } else if (mReady && !mClaimed) {
+        ClaimPins();
+    }
+    return mReady ? &mPointer : NULL;
+}""",
+    """STATIC uint64_t TouchNowMs(void)
+{
+    return (uint64_t)ErhaiMonotonicMs();
+}
+
+STATIC VOID FinishTouchInit(CONST CHAR8 *Failed)
+{
+    mTried = TRUE;
+    mReady = Failed == NULL;
+    diag_u64 Freq = frequency();
+    UINT32   LoadMs = (Freq != 0) ? (UINT32)((counter() - mInitStart) * 1000U / Freq) : 0;
+    CHAR8    Line[64];
+    AsciiSPrint(Line, sizeof(Line), "Menu touch %a%a (%u ms)\\n", mReady ? "ready" : "failed: ", mReady ? "" : Failed,
+                LoadMs);
+    MenuCheckpoint(Line);
+    if (!mReady) {
+        ErhaiTouchRelease();
+    }
+}
+
+ERHAI_TOUCH_STATUS ErhaiTouchStep(EFI_ABSOLUTE_POINTER_PROTOCOL **OutTouch)
+{
+    if (OutTouch != NULL) {
+        *OutTouch = NULL;
+    }
+    if (mTried) {
+        if (!mReady) {
+            return ErhaiTouchFailed;
+        }
+        if (!mClaimed) {
+            ClaimPins();
+        }
+        if (OutTouch != NULL) {
+            *OutTouch = &mPointer;
+        }
+        return ErhaiTouchReady;
+    }
+    if (mAsync.phase == ERHAI_TOUCH_ASYNC_IDLE) {
+        mInitStart            = counter();
+        mSpi.half_cycle_ticks = touch_spi_half_cycle_ticks(frequency(), ERHAI_TOUCH_SPI_MAX_HZ);
+        ClaimPins();
+    }
+    enum erhai_touch_async_rc Rc = erhai_touch_async_step(&mAsync, &mSpi, mTouchFirmware, TouchNowMs, 12U, 8U);
+    if (Rc == ERHAI_TOUCH_ASYNC_BUSY) {
+        return ErhaiTouchBusy;
+    }
+    if (Rc == ERHAI_TOUCH_ASYNC_ERR) {
+        FinishTouchInit(mAsync.failed != NULL ? mAsync.failed : "unknown");
+        return ErhaiTouchFailed;
+    }
+    mWide = nt36536_wide_contacts(mAsync.reply.bytes) != 0;
+    if (mPointer.WaitForInput == NULL &&
+        EFI_ERROR(gBS->CreateEvent(EVT_NOTIFY_WAIT, TPL_CALLBACK, TouchWaitNotify, NULL, &mPointer.WaitForInput))) {
+        FinishTouchInit("event");
+        return ErhaiTouchFailed;
+    }
+    FinishTouchInit(NULL);
+    if (OutTouch != NULL) {
+        *OutTouch = &mPointer;
+    }
+    return ErhaiTouchReady;
+}
+
+EFI_ABSOLUTE_POINTER_PROTOCOL *ErhaiEnsureTouchReady(UINTN *LoadMs)
+{
+    if (LoadMs != NULL) {
+        *LoadMs = 0;
+    }
+    diag_u64                       Start  = counter();
+    EFI_ABSOLUTE_POINTER_PROTOCOL *Touch  = NULL;
+    ERHAI_TOUCH_STATUS             Status = ErhaiTouchStep(&Touch);
+    while (Status == ErhaiTouchBusy) {
+        touch_sleep_ms(1);
+        Status = ErhaiTouchStep(&Touch);
+    }
+    if (LoadMs != NULL) {
+        diag_u64 Freq = frequency();
+        *LoadMs       = (Freq != 0) ? (UINTN)((counter() - Start) * 1000U / Freq) : 0;
+    }
+    return (Status == ErhaiTouchReady) ? Touch : NULL;
+}""",
+    "ErhaiTouch async startup",
+)
+touch_path.write_text(touch)
+
+notouch_path = manager / "NoTouch.c"
+notouch = notouch_path.read_text()
+notouch = replace_once(
+    notouch,
+    "VOID ErhaiTouchRelease(VOID)\n",
+    """ERHAI_TOUCH_STATUS ErhaiTouchStep(EFI_ABSOLUTE_POINTER_PROTOCOL **OutTouch)
+{
+    if (OutTouch != NULL) {
+        *OutTouch = NULL;
+    }
+    return ErhaiTouchFailed;
+}
+
+VOID ErhaiTouchRelease(VOID)
+""",
+    "NoTouch async step",
+)
+notouch_path.write_text(notouch)
+
 
 theme = sys.argv[2] if len(sys.argv) == 3 else os.environ.get("ERHAI_PICKER", "omokage")
 if theme != "stock":

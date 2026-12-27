@@ -478,5 +478,204 @@ class BootUpdateTest(unittest.TestCase):
         self.assertEqual(latest["version"], "0.16.0")
 
 
+def build_arm64_pe(payload=b"menu-v1"):
+    header = bytearray(0x80)
+    header[0:2] = b"MZ"
+    struct.pack_into("<I", header, 0x3C, 0x40)
+    header[0x40:0x46] = b"PE\0\0\x64\xaa"
+    return bytes(header) + payload
+
+
+def build_boot_tar_zst(efi_bytes, *, member_name="UniXNU.efi"):
+    import subprocess
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        stage = root / "stage"
+        stage.mkdir()
+        (stage / member_name).write_bytes(efi_bytes)
+        (stage / "Ext4Dxe.efi").write_bytes(build_arm64_pe(b"ext4"))
+        archive = root / "erhai-prebuilt-boot.tar.zst"
+        subprocess.run(
+            ["tar", "--sort=name", "--owner=0", "--group=0", "--mtime=@0", "--zstd", "-cf", str(archive), "-C", str(stage), member_name, "Ext4Dxe.efi"],
+            check=True,
+        )
+        return archive.read_bytes()
+
+
+class BootUpdateMenuTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.esp = self.tmp / "esp"
+        (self.esp / "EFI/UniXNU").mkdir(parents=True)
+        (self.esp / "EFI/DARWIN").mkdir(parents=True)
+        (self.esp / "EFI/DARWIN/VERSION").write_text(
+            json.dumps({"version": "0.17.0", "macos_build": "25D2128"})
+        )
+        self.old_efi = build_arm64_pe(b"old-menu-binary")
+        (self.esp / boot_tool.UNIXNU_EFI).write_bytes(self.old_efi)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _args(self, **overrides):
+        defaults = dict(
+            check=False,
+            tag=None,
+            efi=None,
+            rollback=False,
+            esp=self.esp,
+            repo="shaklow/arch-erhai",
+            proxy=None,
+            force=False,
+            yes=True,
+            reboot=False,
+        )
+        defaults.update(overrides)
+        return SimpleNamespace(**defaults)
+
+    def _release_fixture(self, *, tag="tablet-v0.17.0-3", efi_bytes=None):
+        efi_bytes = efi_bytes or build_arm64_pe(b"new-async-touch-menu")
+        archive_bytes = build_boot_tar_zst(efi_bytes)
+        archive_sha = hashlib.sha256(archive_bytes).hexdigest()
+        api_url = "https://api.github.com/repos/shaklow/arch-erhai/releases?per_page=100&page=1"
+        base = f"https://github.com/shaklow/arch-erhai/releases/download/{tag}"
+        sums_url = f"{base}/SHA256SUMS"
+        boot_url = f"{base}/{boot_tool.BOOT_ARCHIVE_NAME}"
+        img_url = f"{base}/installer.img"
+        api_payload = json.dumps([
+            {
+                "tag_name": tag,
+                "draft": False,
+                "prerelease": True,
+                "assets": [
+                    {"name": "installer.img", "browser_download_url": img_url, "size": 100},
+                    {"name": boot_tool.BOOT_ARCHIVE_NAME, "browser_download_url": boot_url, "size": len(archive_bytes)},
+                    {"name": "SHA256SUMS", "browser_download_url": sums_url, "size": 200},
+                ],
+            }
+        ]).encode("utf-8")
+        sums_bytes = (
+            f"{'a' * 64}  installer.img\n"
+            f"{archive_sha}  {boot_tool.BOOT_ARCHIVE_NAME}\n"
+        ).encode("utf-8")
+        opener = FakeOpener({
+            api_url: api_payload,
+            sums_url: sums_bytes,
+            boot_url: archive_bytes,
+        })
+        return opener, efi_bytes, archive_sha, boot_url
+
+    def test_check_update_idempotent_and_rollback(self):
+        opener, new_efi, archive_sha, boot_url = self._release_fixture()
+
+        # 1. --check detects update without modifying ESP
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(check=True))
+        self.assertIn("Menu update available", out.getvalue())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), self.old_efi)
+        self.assertFalse((self.esp / boot_tool.UNIXNU_EFI_BAK).exists())
+
+        # 2. Interactive confirmation "n" aborts cleanly
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), \
+             patch.object(boot_tool.sys.stdin, "isatty", return_value=True), \
+             patch("builtins.input", return_value="n"), \
+             contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(yes=False))
+        self.assertIn("Aborted.", out.getvalue())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), self.old_efi)
+
+        # 3. Apply update: backs up old UniXNU.efi, writes new one and metadata
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args())
+        self.assertIn("Updated EFI/UniXNU/UniXNU.efi to tablet-v0.17.0-3", out.getvalue())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), new_efi)
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI_BAK).read_bytes(), self.old_efi)
+        meta = json.loads((self.esp / boot_tool.UNIXNU_MENU_META).read_text())
+        self.assertEqual(meta["tag"], "tablet-v0.17.0-3")
+        self.assertEqual(meta["boot_archive_sha256"], archive_sha)
+        self.assertEqual(meta["efi_sha256"], hashlib.sha256(new_efi).hexdigest())
+
+        # 4. Re-running hits metadata fast-path without re-downloading boot tarball
+        opener.calls.clear()
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args())
+        self.assertIn("already up to date", out.getvalue())
+        self.assertNotIn(boot_url, opener.calls)
+
+        # 5. Rollback restores old binary and clears metadata
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(rollback=True))
+        self.assertIn("Restored EFI/UniXNU/UniXNU.efi", out.getvalue())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), self.old_efi)
+        self.assertFalse((self.esp / boot_tool.UNIXNU_MENU_META).exists())
+
+    def test_version_mismatch_blocks_unless_forced(self):
+        opener, new_efi, _, _ = self._release_fixture(tag="tablet-v0.18.0-1")
+
+        # --check reports base firmware upgrade required without downloading boot archive
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(check=True))
+        self.assertIn("Base firmware upgrade required", out.getvalue())
+
+        # Normal update raises ValueError
+        with patch.object(boot_tool, "http_opener", return_value=opener):
+            with self.assertRaisesRegex(ValueError, "installed base UEFI is v0.17.0 while tablet-v0.18.0-1 targets v0.18.0"):
+                boot_tool.update_menu(self._args())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), self.old_efi)
+
+        # --force overrides
+        out = io.StringIO()
+        with patch.object(boot_tool, "http_opener", return_value=opener), contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(force=True))
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), new_efi)
+
+    def test_local_efi_and_validation_and_root_guard(self):
+        # Non-root without --esp fails before any network call
+        opener = FakeOpener({})
+        with patch.object(boot_tool.os, "geteuid", return_value=1000), \
+             patch.object(boot_tool, "http_opener", return_value=opener):
+            with self.assertRaisesRegex(ValueError, "requires root privileges.*sudo erhai-boot update-menu"):
+                boot_tool.update_menu(self._args(esp=None))
+        self.assertEqual(opener.calls, [])
+
+        # Reject invalid non-ARM64 PE file
+        bad_efi = self.tmp / "bad.efi"
+        bad_efi.write_bytes(b"not an efi binary" * 8)
+        with self.assertRaisesRegex(ValueError, "missing PE executable header"):
+            boot_tool.update_menu(self._args(efi=bad_efi))
+
+        # Accept valid local ARM64 UniXNU.efi
+        local_efi = self.tmp / "UniXNU.efi"
+        local_bytes = build_arm64_pe(b"local-custom-menu")
+        local_efi.write_bytes(local_bytes)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            boot_tool.update_menu(self._args(efi=local_efi))
+        self.assertIn("Updated EFI/UniXNU/UniXNU.efi from", out.getvalue())
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), local_bytes)
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI_BAK).read_bytes(), self.old_efi)
+
+    def test_rejects_boot_archive_sha_mismatch(self):
+        efi_bytes = build_arm64_pe(b"tampered")
+        archive_bytes = build_boot_tar_zst(efi_bytes)
+        base = "https://github.com/shaklow/arch-erhai/releases/download/tablet-v0.17.0-3"
+        opener = FakeOpener({
+            f"{base}/SHA256SUMS": f"{'0' * 64}  {boot_tool.BOOT_ARCHIVE_NAME}\n".encode(),
+            f"{base}/{boot_tool.BOOT_ARCHIVE_NAME}": archive_bytes,
+        })
+        with patch.object(boot_tool, "http_opener", return_value=opener):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                boot_tool.update_menu(self._args(tag="tablet-v0.17.0-3"))
+        self.assertEqual((self.esp / boot_tool.UNIXNU_EFI).read_bytes(), self.old_efi)
+
+
 if __name__ == "__main__":
     unittest.main()

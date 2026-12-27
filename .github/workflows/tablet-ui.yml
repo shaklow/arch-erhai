@@ -2,7 +2,12 @@ name: Build tablet UI and Omokage
 on:
   push:
     branches: [arch-erhai-unixnu]
-    paths: [tablet/ui.sh, .github/workflows/tablet-ui.yml]
+    paths:
+      - tablet/ui.sh
+      - .github/workflows/tablet-ui.yml
+      - firmware/**
+      - patches/unixnu/series.patch
+      - scripts/stage-series.py
   workflow_dispatch:
 permissions:
   contents: read

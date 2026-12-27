@@ -34,6 +34,10 @@ DEFAULT_INSTALLER_REPO = "shaklow/arch-erhai"
 INSTALLER_DIR = "EFI/erhai-installer"
 INSTALLER_KEEP_DIRS = ("backup", "work")
 UNIXNU_MENU = "EFI/UniXNU/unixnu.toml"
+UNIXNU_EFI = "EFI/UniXNU/UniXNU.efi"
+UNIXNU_EFI_BAK = "EFI/UniXNU/UniXNU.efi.bak"
+UNIXNU_MENU_META = "EFI/UniXNU/erhai-menu.json"
+BOOT_ARCHIVE_NAME = "erhai-prebuilt-boot.tar.zst"
 INSTALLER_FILES = ("Image", "initramfs.img", "erhai.dtb", "cmdline")
 INSTALLER_MENU_KEYS = (
     ("path", "Image"),
@@ -151,6 +155,14 @@ def installed_kernel(root, release):
     if (kernel / "kernelrelease").read_text().strip() != release:
         raise ValueError(f"installed kernel metadata does not match {release}")
     return kernel
+
+
+def verify_arm64_efi_bytes(data, label="EFI image"):
+    if len(data) < 64 or data[:2] != b"MZ":
+        raise ValueError(f"{label}: missing PE executable header")
+    pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
+    if pe_offset + 6 > len(data) or data[pe_offset : pe_offset + 6] != b"PE\0\0\x64\xaa":
+        raise ValueError(f"{label}: expected an ARM64 PE executable")
 
 
 def verify_arm64_efi(path):
@@ -645,7 +657,9 @@ def http_request(url, *, accept=None):
     return urllib.request.Request(url, headers=headers)
 
 
-def _release_from_tag(repo, tag, *, image_url=None, sums_url=None, image_size=None):
+def _release_from_tag(
+    repo, tag, *, image_url=None, sums_url=None, image_size=None, boot_url=None, boot_size=None
+):
     parsed = parse_installer_tag(tag)
     base = f"https://github.com/{repo}/releases/download/{tag}"
     version = f"{parsed[0]}.{parsed[1]}.{parsed[2]}" if parsed else None
@@ -656,6 +670,8 @@ def _release_from_tag(repo, tag, *, image_url=None, sums_url=None, image_size=No
         "sums_url": sums_url or f"{base}/SHA256SUMS",
         "image_url": image_url or f"{base}/installer.img",
         "image_size": image_size,
+        "boot_url": boot_url or f"{base}/{BOOT_ARCHIVE_NAME}",
+        "boot_size": boot_size,
     }
 
 
@@ -714,12 +730,15 @@ def fetch_latest_installer_release(repo, opener, tag=None):
             assets = {asset.get("name"): asset for asset in release.get("assets", [])}
             if "installer.img" not in assets or "SHA256SUMS" not in assets:
                 continue
+            boot_asset = assets.get(BOOT_ARCHIVE_NAME)
             candidates.append((sort_key, _release_from_tag(
                 repo,
                 tag_name,
                 sums_url=assets["SHA256SUMS"]["browser_download_url"],
                 image_url=assets["installer.img"]["browser_download_url"],
                 image_size=assets["installer.img"].get("size"),
+                boot_url=boot_asset["browser_download_url"] if boot_asset else None,
+                boot_size=boot_asset.get("size") if boot_asset else None,
             )))
         if candidates or len(releases) < 100:
             break
@@ -1334,6 +1353,248 @@ def update_installer(args):
                 subprocess.run(["systemctl", "reboot"], check=True)
 
 
+def extract_menu_efi_from_archive(archive_path):
+    listing = subprocess.check_output(["tar", "--zstd", "-tf", str(archive_path)], text=True).splitlines()
+    member = next(
+        (name for name in listing if PurePosixPath(name).parts == ("UniXNU.efi",)),
+        None,
+    )
+    if member is None:
+        raise ValueError(f"{BOOT_ARCHIVE_NAME} does not contain UniXNU.efi")
+    efi_bytes = subprocess.check_output(["tar", "--zstd", "-xOf", str(archive_path), member])
+    verify_arm64_efi_bytes(efi_bytes, "UniXNU.efi")
+    return efi_bytes
+
+
+def read_installed_menu_meta(esp):
+    meta_path = esp / UNIXNU_MENU_META
+    if not meta_path.is_file():
+        return None
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def install_menu_efi(esp, new_bytes, *, metadata):
+    efi_path = esp / UNIXNU_EFI
+    bak_path = esp / UNIXNU_EFI_BAK
+    meta_path = esp / UNIXNU_MENU_META
+    new_sha = hashlib.sha256(new_bytes).hexdigest()
+    needed = len(new_bytes) * 2 + (1024 * 1024)
+    if shutil.disk_usage(esp).free < needed:
+        raise ValueError(f"insufficient free space on {esp} to update {UNIXNU_EFI}")
+    efi_path.parent.mkdir(parents=True, exist_ok=True)
+    backed_up = False
+    if efi_path.is_file():
+        old_bytes = efi_path.read_bytes()
+        if hashlib.sha256(old_bytes).hexdigest() != new_sha:
+            atomic_write_esp(bak_path, old_bytes)
+            backed_up = True
+    atomic_write_esp(efi_path, new_bytes)
+    if digest(efi_path) != new_sha:
+        raise ValueError(f"{UNIXNU_EFI} failed read-back SHA-256 verification")
+    if metadata is not None:
+        atomic_write_esp(meta_path, (json.dumps(metadata, indent=2) + "\n").encode("utf-8"))
+    sync_esp_directory(efi_path.parent)
+    return new_sha, backed_up
+
+
+def update_menu(args):
+    if args.rollback and (args.check or args.efi or args.tag):
+        raise ValueError("--rollback cannot be combined with --check, --efi, or --tag")
+    if args.efi and args.check:
+        raise ValueError("--check cannot be combined with --efi")
+    if args.esp is None and os.geteuid() != 0:
+        raise ValueError(
+            "update-menu requires root privileges to access macos_esp; "
+            "please run with sudo (e.g. sudo erhai-boot update-menu)"
+        )
+
+    if args.rollback:
+        with open_macos_esp(args.esp, write=True) as esp:
+            bak_path = esp / UNIXNU_EFI_BAK
+            efi_path = esp / UNIXNU_EFI
+            meta_path = esp / UNIXNU_MENU_META
+            if not bak_path.is_file() or bak_path.is_symlink():
+                raise ValueError(f"no backup found at macos_esp:/{UNIXNU_EFI_BAK}")
+            verify_arm64_efi(bak_path)
+            bak_bytes = bak_path.read_bytes()
+            bak_sha = hashlib.sha256(bak_bytes).hexdigest()
+            current_sha = digest(efi_path) if efi_path.is_file() else None
+            if current_sha == bak_sha and not args.force:
+                print(f"{UNIXNU_EFI} already matches {UNIXNU_EFI_BAK} (sha256 {bak_sha[:12]}).")
+                return
+            if not confirm_update(
+                f"Restore macos_esp:/{UNIXNU_EFI} from {UNIXNU_EFI_BAK} ({len(bak_bytes)} bytes)?",
+                assume_yes=args.yes,
+            ):
+                print("Aborted.")
+                return
+            atomic_write_esp(efi_path, bak_bytes)
+            if digest(efi_path) != bak_sha:
+                raise ValueError(f"{UNIXNU_EFI} failed read-back SHA-256 verification after rollback")
+            if meta_path.is_file():
+                meta_path.unlink()
+            sync_esp_directory(efi_path.parent)
+            print(f"Restored {UNIXNU_EFI} from {UNIXNU_EFI_BAK} (sha256 {bak_sha[:12]}).")
+            print("Reboot to use the restored UniXNU boot menu.")
+            if args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+        return
+
+    if args.efi:
+        src_path = args.efi.resolve(strict=True)
+        verify_arm64_efi(src_path)
+        new_bytes = src_path.read_bytes()
+        new_sha = hashlib.sha256(new_bytes).hexdigest()
+        with open_macos_esp(args.esp, write=True) as esp:
+            installed = read_installed_unixnu_version(esp)
+            installed_ver = installed.get("version") if installed else None
+            efi_path = esp / UNIXNU_EFI
+            current_sha = digest(efi_path) if efi_path.is_file() else None
+            if installed_ver:
+                print(f"Installed system: v{installed_ver}")
+            if current_sha:
+                print(f"Installed UniXNU.efi: {current_sha[:12]} ({efi_path.stat().st_size} bytes)")
+            else:
+                print("Installed UniXNU.efi: missing")
+            if current_sha == new_sha and not args.force:
+                print(f"{UNIXNU_EFI} already matches {src_path} (sha256 {new_sha[:12]}).")
+                if args.reboot:
+                    subprocess.run(["systemctl", "reboot"], check=True)
+                return
+            if not confirm_update(
+                f"Replace macos_esp:/{UNIXNU_EFI} with {src_path} ({len(new_bytes)} bytes)?",
+                assume_yes=args.yes,
+            ):
+                print("Aborted.")
+                return
+            metadata = {
+                "tag": args.tag or src_path.name,
+                "version": installed_ver,
+                "boot_archive_sha256": None,
+                "efi_sha256": new_sha,
+                "previous_efi_sha256": current_sha,
+                "source": "local",
+            }
+            _, backed_up = install_menu_efi(esp, new_bytes, metadata=metadata)
+            print(f"Updated {UNIXNU_EFI} from {src_path} (sha256 {new_sha[:12]}).")
+            if backed_up:
+                print(f"Previous version backed up to {UNIXNU_EFI_BAK} (revert with 'sudo erhai-boot update-menu --rollback').")
+            print("Reboot to use the updated UniXNU boot menu.")
+            if args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+        return
+
+    opener = http_opener(args.proxy)
+    release = fetch_latest_installer_release(args.repo, opener, tag=args.tag)
+    sums = parse_sha256sums(fetch_text(opener, release["sums_url"]))
+    expected_boot_sha = sums.get(BOOT_ARCHIVE_NAME)
+    if not expected_boot_sha:
+        raise ValueError(f"SHA256SUMS for {release['tag']} is missing {BOOT_ARCHIVE_NAME}")
+
+    with open_macos_esp(args.esp, write=not args.check) as esp:
+        installed = read_installed_unixnu_version(esp)
+        installed_ver = installed.get("version") if installed else None
+        macos_build = installed.get("macos_build") if installed else None
+        menu_meta = read_installed_menu_meta(esp)
+        efi_path = esp / UNIXNU_EFI
+        current_sha = digest(efi_path) if efi_path.is_file() else None
+        target_tag = release["tag"]
+        target_ver = release["version"]
+
+        if installed_ver:
+            extra = f" (macOS {macos_build})" if macos_build else ""
+            print(f"Installed system: v{installed_ver}{extra}")
+        else:
+            print("Installed system: unknown (EFI/DARWIN/VERSION not found)")
+        if current_sha:
+            tag_hint = f", {menu_meta['tag']}" if (menu_meta and menu_meta.get("efi_sha256") == current_sha and menu_meta.get("tag")) else ""
+            print(f"Installed UniXNU.efi: {current_sha[:12]} ({efi_path.stat().st_size} bytes{tag_hint})")
+        else:
+            print("Installed UniXNU.efi: missing")
+        print(f"Latest menu release: {target_tag}" + (f" (v{target_ver})" if target_ver else ""))
+
+        installed_tuple = parse_semver(installed_ver)
+        target_tuple = parse_semver(target_ver)
+        if installed_tuple and target_tuple and installed_tuple != target_tuple and not args.force:
+            msg = (
+                f"installed base UEFI is v{installed_ver} while {target_tag} targets v{target_ver}; "
+                "use 'sudo erhai-boot update' and \"Install and update\" to upgrade the base firmware, "
+                "or pass --force to replace UniXNU.efi anyway"
+            )
+            if args.check:
+                print(f"Base firmware upgrade required: {msg}")
+                return
+            raise ValueError(msg)
+
+        already_recorded = bool(
+            current_sha
+            and menu_meta
+            and menu_meta.get("boot_archive_sha256") == expected_boot_sha
+            and menu_meta.get("efi_sha256") == current_sha
+        )
+        if already_recorded and not args.force:
+            print(f"UniXNU.efi is already up to date ({target_tag}).")
+            if not args.check and args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+            return
+
+        with tempfile.TemporaryDirectory(prefix="erhai-boot-menu-", dir=_download_temp_dir()) as work:
+            archive_path = Path(work) / BOOT_ARCHIVE_NAME
+            actual_boot_sha = download_file(
+                opener,
+                release["boot_url"],
+                archive_path,
+                label=f"{target_tag}/{BOOT_ARCHIVE_NAME}",
+                expected_size=release.get("boot_size"),
+            )
+            if actual_boot_sha != expected_boot_sha:
+                raise ValueError(
+                    f"{BOOT_ARCHIVE_NAME} SHA-256 mismatch: expected {expected_boot_sha}, got {actual_boot_sha}"
+                )
+            new_bytes = extract_menu_efi_from_archive(archive_path)
+
+        new_sha = hashlib.sha256(new_bytes).hexdigest()
+        if current_sha == new_sha and not args.force:
+            print(f"UniXNU.efi is already up to date ({target_tag}, sha256 {new_sha[:12]}).")
+            if not args.check and args.reboot:
+                subprocess.run(["systemctl", "reboot"], check=True)
+            return
+
+        if args.check:
+            print(
+                f"Menu update available: run 'sudo erhai-boot update-menu' to install "
+                f"{target_tag} (sha256 {new_sha[:12]}, {len(new_bytes)} bytes)."
+            )
+            return
+
+        if not confirm_update(
+            f"Update macos_esp:/{UNIXNU_EFI} to {target_tag} ({len(new_bytes)} bytes)?",
+            assume_yes=args.yes,
+        ):
+            print("Aborted.")
+            return
+
+        metadata = {
+            "tag": target_tag,
+            "version": target_ver,
+            "boot_archive_sha256": expected_boot_sha,
+            "efi_sha256": new_sha,
+            "previous_efi_sha256": current_sha,
+            "url": release["boot_url"],
+        }
+        _, backed_up = install_menu_efi(esp, new_bytes, metadata=metadata)
+        print(f"Updated {UNIXNU_EFI} to {target_tag} (sha256 {new_sha[:12]}).")
+        if backed_up:
+            print(f"Previous version backed up to {UNIXNU_EFI_BAK} (revert with 'sudo erhai-boot update-menu --rollback').")
+        print("Reboot to use the updated UniXNU boot menu.")
+        if args.reboot:
+            subprocess.run(["systemctl", "reboot"], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"), help="root directory for staged images")
@@ -1368,11 +1629,27 @@ def main():
     update_parser.add_argument("--force", action="store_true", help="re-download and overwrite even if already staged")
     update_parser.add_argument("-y", "--yes", action="store_true", help="proceed without interactive confirmation")
     update_parser.add_argument("--reboot", action="store_true", help="reboot automatically once the update is staged")
+    menu_parser = actions.add_parser(
+        "update-menu", help="quickly update EFI/UniXNU/UniXNU.efi on macos_esp without running the full installer"
+    )
+    menu_parser.add_argument("--check", action="store_true", help="only check UniXNU.efi without modifying macos_esp")
+    menu_parser.add_argument("--tag", help="install UniXNU.efi from a specific tablet-v* release tag")
+    menu_parser.add_argument("--efi", type=Path, help="install a local UniXNU.efi instead of downloading")
+    menu_parser.add_argument("--rollback", action="store_true", help="restore UniXNU.efi from UniXNU.efi.bak")
+    menu_parser.add_argument("--esp", type=Path, help="use an already-mounted macos_esp directory")
+    menu_parser.add_argument("--repo", default=DEFAULT_INSTALLER_REPO, help="GitHub repository (owner/name)")
+    menu_parser.add_argument("--proxy", help="HTTP/HTTPS proxy URL for GitHub requests")
+    menu_parser.add_argument("--force", action="store_true", help="overwrite even if versions differ or SHA-256 matches")
+    menu_parser.add_argument("-y", "--yes", action="store_true", help="proceed without interactive confirmation")
+    menu_parser.add_argument("--reboot", action="store_true", help="reboot automatically after updating UniXNU.efi")
     args = parser.parse_args()
 
     try:
         if args.action == "update":
             update_installer(args)
+            return
+        if args.action == "update-menu":
+            update_menu(args)
             return
         root = args.root.resolve(strict=True)
         if args.action in ("install-targets", "sync-series") and not (root / CONFIG).exists():

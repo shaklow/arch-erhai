@@ -23,7 +23,10 @@ cd unixnu
 patch --batch --forward --fuzz=0 -s -p1 < "$manager/unixnu-boot-manager.patch"
 d=package/UniXNUPkg/Library/UniXNULib
 cp "$manager"/{BootHandoff.h,PickerLogic.h,UiPicker.c,generated/PickerAssets.h} "$d"
-cp "$manager"/{ErhaiGuardStore.h,ErhaiSdam.h,ErhaiBootTerminal.h,LinuxFdtTransplant.h,ErhaiBootBridge.c} "$d"
+cp "$manager"/{ErhaiGuardStore.h,ErhaiSdam.h,ErhaiBootTerminal.h,LinuxFdtTransplant.h,ErhaiBootBridge.c,ErhaiTouch.c,NoTouch.c} "$d"
+cp "$patched/drivers/common/touch"/{TouchSpiTiming.h,TouchSpiTlmm.h} "$d"
+cp "$patched/drivers/board/erhai/touch/Nt36536Protocol.h" "$d"
+printf 'STATIC CONST UINT8 mTouchFirmware[258048] = {0};\n' > "$d/TouchFirmware.h"
 cp "$patched/boot/stage0/handoff.h" "$d/stage0_handoff.h"
 cp "$patched/boot/guard/boot_guard.h" "$d/boot_guard.h"
 cp "$patched/boot/darwin/Handoff.h" "$d/Handoff.h"
@@ -53,4 +56,4 @@ clang --target=aarch64-none-elf -ffreestanding -fshort-wchar -Werror \
     -D_PCD_GET_MODE_32_PcdUniXNUDebugLevel=0 -I../mu/MdePkg/Include \
     -I../mu/MdePkg/Include/AArch64 -I../mu/MdeModulePkg/Include \
     -I"$arm_inc" -Ipackage/UniXNUPkg/Include -I"$d" \
-    -c "$d"/{Main,Volume,Menu,UiPicker,ErhaiBootBridge}.c
+    -c "$d"/{Main,Volume,Menu,UiPicker,ErhaiBootBridge,ErhaiTouch,NoTouch}.c
