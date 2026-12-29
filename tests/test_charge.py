@@ -135,4 +135,3 @@ class ChargeTest(unittest.TestCase):
         self.assertIn("one.erenche.erhai.charge", rule)
         self.assertIn('subject.isInGroup("wheel")', rule)
         self.assertIn("polkit.Result.YES", rule)
-
