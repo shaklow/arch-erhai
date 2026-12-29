@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Arch Erhai</vendor>
+  <vendor_url>https://github.com/shaklow/arch-erhai</vendor_url>
+
+  <action id="one.erenche.erhai.charge">
+    <description>Change OnePlus Pad 2 Pro charging policy</description>
+    <description xml:lang="zh_CN">修改一加平板 2 Pro 充电策略</description>
+    <message>Authentication is required to change Erhai charging policy</message>
+    <message xml:lang="zh_CN">需要授权以修改 Erhai 充电策略</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/erhai-charge</annotate>
+  </action>
+</policyconfig>

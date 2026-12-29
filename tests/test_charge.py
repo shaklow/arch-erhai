@@ -118,3 +118,21 @@ class ChargeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.update("plc")
         self.assertFalse((c.STATE / "mode").exists())
+
+    def test_polkit_policy_and_rule(self):
+        import xml.etree.ElementTree as ET
+
+        pkg_dir = Path(__file__).resolve().parents[1] / "packages/erhai-overrides"
+        policy_path = pkg_dir / "one.erenche.erhai.charge.policy"
+        rule_path = pkg_dir / "50-erhai-charge.rules"
+        root = ET.fromstring(policy_path.read_text(encoding="utf-8"))
+        action = root.find("./action[@id='one.erenche.erhai.charge']")
+        self.assertIsNotNone(action)
+        exec_path = action.find("./annotate[@key='org.freedesktop.policykit.exec.path']")
+        self.assertIsNotNone(exec_path)
+        self.assertEqual(exec_path.text, "/usr/bin/erhai-charge")
+        rule = rule_path.read_text(encoding="utf-8")
+        self.assertIn("one.erenche.erhai.charge", rule)
+        self.assertIn('subject.isInGroup("wheel")', rule)
+        self.assertIn("polkit.Result.YES", rule)
+

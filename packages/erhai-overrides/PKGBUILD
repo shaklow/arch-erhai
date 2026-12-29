@@ -1,6 +1,6 @@
 pkgname=erhai-overrides
 pkgver=1
-pkgrel=10
+pkgrel=11
 pkgdesc='OPD2413 integration for Phonewave on UniXNU'
 arch=(aarch64)
 url=https://github.com/shaklow/arch-erhai
@@ -10,8 +10,8 @@ optdepends=('slot-success: optional A/B boot confirmation' 'openssh: sshd.servic
 conflicts=(erhai-sensors erhai-steinerd erhai-audio erhai-zram erhai-device erhai-tuned erhai-sddm)
 makedepends=(alsa-utils m4)
 _pin=1165f504b58ba2c082a862ae7be33c68d2255c5c
-source=("phonewave-$_pin.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_pin" stock-sensors.py charge.py erhai-charge.service sleep.py sleep.conf lid.conf slot-success.py slot-success.conf erhai-slot-success.service erhai-power-saver.conf erhai-balanced.conf erhai-performance.conf erhai-ppd.conf erhai-recommend.conf erhai-ppd.service.conf)
-sha256sums=('74ccf29ca2e9a674cada102f8c41ad0ac0d91455ce8d9a641b76fe1b7a9ec204' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7766d377126524d70a6fa517b7223275a8d470f151544cf444a66a196731b1f6' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e' 'd9d954766633abce6281a1b53059441c359f1a7a65f2a65267b1845bb51b1b87' '68aeac192de1d951a8f00af1e1b45cf7b9b705da662c79d910321bc2a14ce508' '295555e5a4626b0fe91556e8440bae75479902d878245d171a8d529be00105cd' '8ed5cfe0d5ff15e158417c97ce06285127b0c906ce2a24dbf19f4366184c5cba' '411ef77d6d22d890e6f5759341065d24152e09c2d05e1af1a58025856a11208b' '8c51644199f166f733620d2ba31cd1009e8d5fa6c112c3976677413ab8e9d435' '5a629fd97004694e076b0f19d57b49996b9049e15e15ccbdd859ce4085e1f776' 'e5f7bf3f1c0176fc80d388ddb03c508a1d7f978e12a597184063aad5a0649d80' '5dd75fd04aa49415855e4f7827eb6ba71290b23302b90af5b2a396aa780fe5a1' '6ddd76ecd4d9cdef5a2dd08f35257680f8368a7aad17fbba891f64ee08deeaf2' '5f8eed7a1c94df561b22afee2e914073a44d004cb7aab51d16b3a6009cca0214' '84ecfe425d376898262d373952957041d9f0248932ae26c0975d2e83bfe6c067')
+source=("phonewave-$_pin.tar.gz::https://codeload.github.com/denialwm/phonewave/tar.gz/$_pin" stock-sensors.py charge.py erhai-charge.service one.erenche.erhai.charge.policy 50-erhai-charge.rules sleep.py sleep.conf lid.conf slot-success.py slot-success.conf erhai-slot-success.service erhai-power-saver.conf erhai-balanced.conf erhai-performance.conf erhai-ppd.conf erhai-recommend.conf erhai-ppd.service.conf)
+sha256sums=('74ccf29ca2e9a674cada102f8c41ad0ac0d91455ce8d9a641b76fe1b7a9ec204' '8162612b7fc55e3915ecb92b84893c8a0447ce28178d092b7360c89d1df45f1f' '7766d377126524d70a6fa517b7223275a8d470f151544cf444a66a196731b1f6' '1141bc67ace3399f9afe0d2bb801f102c88b2958b292da85500b2954ecf6503e' 'c65ac3b0f33f8f9ca498298b00368bfc366ad16555034c1337806e792c2f6065' 'cbe2a05925e14e066550c268a0194cdc6665e77a2b80decfb417bd02d372e39a' 'd9d954766633abce6281a1b53059441c359f1a7a65f2a65267b1845bb51b1b87' '68aeac192de1d951a8f00af1e1b45cf7b9b705da662c79d910321bc2a14ce508' '295555e5a4626b0fe91556e8440bae75479902d878245d171a8d529be00105cd' '8ed5cfe0d5ff15e158417c97ce06285127b0c906ce2a24dbf19f4366184c5cba' '411ef77d6d22d890e6f5759341065d24152e09c2d05e1af1a58025856a11208b' '8c51644199f166f733620d2ba31cd1009e8d5fa6c112c3976677413ab8e9d435' '5a629fd97004694e076b0f19d57b49996b9049e15e15ccbdd859ce4085e1f776' 'e5f7bf3f1c0176fc80d388ddb03c508a1d7f978e12a597184063aad5a0649d80' '5dd75fd04aa49415855e4f7827eb6ba71290b23302b90af5b2a396aa780fe5a1' '6ddd76ecd4d9cdef5a2dd08f35257680f8368a7aad17fbba891f64ee08deeaf2' '5f8eed7a1c94df561b22afee2e914073a44d004cb7aab51d16b3a6009cca0214' '84ecfe425d376898262d373952957041d9f0248932ae26c0975d2e83bfe6c067')
 
 build() {
   local tp="$srcdir/phonewave-$_pin/devices/erhai/audio/topology"
@@ -44,6 +44,8 @@ GENERATOR
   install -Dm644 erhai-slot-success.service "$lib/systemd/system/erhai-slot-success.service"
   install -Dm755 charge.py "$pkgdir/usr/bin/erhai-charge"
   install -Dm644 erhai-charge.service "$lib/systemd/system/erhai-charge.service"
+  install -Dm644 one.erenche.erhai.charge.policy "$share/polkit-1/actions/one.erenche.erhai.charge.policy"
+  install -Dm644 50-erhai-charge.rules "$share/polkit-1/rules.d/50-erhai-charge.rules"
   install -d "$lib/systemd/system/multi-user.target.wants"
   # multi-user.target is the Phonewave desktop target. tuned-ppd requires tuned.
   local mode
