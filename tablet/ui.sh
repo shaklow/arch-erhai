@@ -24,7 +24,15 @@ import runpy,subprocess
 from pathlib import Path
 ui=runpy.run_path('boot/installer/ui/build')
 out=Path('ui-build').resolve()
-ui['prepare'](out,out/'inputs')
+inputs=out/'inputs'
+inputs.mkdir(parents=True,exist_ok=True)
+# ports.ubuntu.com behind Cloudflare rejects urllib's default User-Agent with 403;
+# stage_file() still checks every pinned SHA-256 in ui['prepare']().
+for deb in ui['LOCK']['deb']:
+    dst=inputs/deb['filename']
+    if not dst.is_file():
+        subprocess.run(['curl','-fsSL','--retry','3','-o',str(dst),deb['url']],check=True)
+ui['prepare'](out,inputs)
 ui['ninja'](out/'obj',out/'src',ui['UI'],f"clang --target=aarch64-linux-gnu --sysroot={out}/src/sysroot",
             '-DERHAI_UI_DEVICE','-static -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,--build-id=none -lm -lpthread')
 subprocess.run(['ninja','-C',out/'obj','-j4'],check=True)
