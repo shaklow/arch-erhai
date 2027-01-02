@@ -3,13 +3,13 @@
 @@ -63,7 +63,7 @@
                   "  boot-switch debug <on|off|status> [--config FILE]\n"
                   "      macOS's USB debug channel from its next start: an unauthenticated root shell and input injection\n"
-                  "  boot-switch next <macos|linux|android|menu|fastboot> [--no-reboot] [--mailbox-file FILE] [--nvram-file FILE]\n"
+                  "  boot-switch next <macos|linux|android|menu|fastboot|update> [--no-reboot] [--mailbox-file FILE] [--nvram-file FILE]\n"
 -                 "  boot-switch clear-attempts [--nvram-file FILE]\n"
 +                 "  boot-switch clear-attempts [--mailbox-file FILE] [--nvram-file FILE]\n"
                   "  boot-switch dump [--mailbox-file FILE] [--nvram-file FILE]\n"
                   "  boot-switch boot-stage [--mailbox-file FILE]\n");
  #endif
-@@ -586,14 +586,89 @@
+@@ -596,14 +596,89 @@
      return rc;
  }
  
@@ -95,17 +95,17 @@
 +    }
 +    if (clear) {
 +        if (st.slot < 0) return 0;
-+        return linux_guard_clear(nvram);
++        return linux_guard_unpause(nvram);
 +    }
 +    printf("guard-backend=%s\n", backend);
      printf("guard=launcher:%u boot_bin:%u macos:%u linux:%u slot:%d sequence:%u\n",
             st.g.launcher, st.g.boot_bin, st.g.macos, st.g.linux_os, st.slot, st.sequence);
      return 0;
-@@ -710,7 +785,10 @@
+@@ -720,7 +795,10 @@
  #ifdef __linux__
          if (check_target_installed(target_id, canonical) != 0) return 1;
          if (linux_sdam_op(opts.mailbox_file, 1, target_id) != 0) return 1;
--        (void)linux_guard_clear(opts.nvram_file);
+-        (void)linux_guard_unpause(opts.nvram_file);
 +        if (linux_guard(opts.mailbox_file, opts.nvram_file, 1) != 0) {
 +            (void)linux_sdam_op(opts.mailbox_file, 2, 0);
 +            return 1;
@@ -113,7 +113,7 @@
          if (!opts.no_reboot && trigger_os_reboot() != 0) {
              (void)linux_sdam_op(opts.mailbox_file, 2, 0);
              return 1;
-@@ -727,12 +805,12 @@
+@@ -737,12 +815,12 @@
  #ifdef __linux__
      if (strcmp(opts.cmd, "dump") == 0) {
          int rc = linux_sdam_dump(opts.mailbox_file);
@@ -123,7 +123,7 @@
      if (strcmp(opts.cmd, "boot-stage") == 0) {
          return linux_sdam_boot_stage(opts.mailbox_file) == 0 ? 0 : 1;
      }
--    return linux_guard_clear(opts.nvram_file) == 0 ? 0 : 1;
+-    return linux_guard_unpause(opts.nvram_file) == 0 ? 0 : 1;
 +    return linux_guard(opts.mailbox_file, opts.nvram_file, 1) == 0 ? 0 : 1;
  #elif defined(__APPLE__)
      return macos_kext_op("clear-attempts", kCFBooleanTrue) == 0 ? 0 : 1;

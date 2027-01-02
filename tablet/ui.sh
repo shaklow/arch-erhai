@@ -32,7 +32,7 @@ for deb in ui['LOCK']['deb']:
     dst=inputs/deb['filename']
     if not dst.is_file():
         subprocess.run(['curl','-fsSL','--retry','3','-o',str(dst),deb['url']],check=True)
-ui['prepare'](out,inputs)
+ui['prepare'](out,inputs,ui['LOCK']['deb'])
 ui['ninja'](out/'obj',out/'src',ui['UI'],f"clang --target=aarch64-linux-gnu --sysroot={out}/src/sysroot",
             '-DERHAI_UI_DEVICE','-static -fuse-ld=lld -Wl,--gc-sections -Wl,-s -Wl,--build-id=none -lm -lpthread')
 subprocess.run(['ninja','-C',out/'obj','-j4'],check=True)

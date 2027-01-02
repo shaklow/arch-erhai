@@ -38,3 +38,15 @@ with tempfile.TemporaryDirectory() as work:
     assert (app/'ui/erhai-installer-ui').read_bytes()[:4] == b'\x7fELF'
     efi = subprocess.check_output(['tar','--zstd','-xOf',dist/'erhai-prebuilt-boot.tar.zst','UniXNU.efi'])
     assert efi.startswith(b'MZ') and efi == Path('ui/UniXNU.efi').read_bytes()
+    subprocess.run(['sha256sum','-c','PREBUILT-SHA256SUMS'], cwd=dist, check=True)
+    prebuilt = json.loads((dist/'prebuilt-manifest.json').read_text())
+    for entry in prebuilt['archives'].values():
+        archive = dist/entry['filename']
+        assert entry['bytes'] == archive.stat().st_size
+        assert entry['sha256'] == sha(archive)
+    updater = subprocess.check_output(
+        ['tar','--zstd','-xOf',dist/'erhai-prebuilt-userland.tar.zst','utilities/install/usr/local/bin/erhai-update'],
+        text=True,
+    )
+    assert 'shaklow/arch-erhai' in updater and 'yzddmr6/onepluspad-2pro-macos' not in updater
+    subprocess.run(['sh','-n'], input=updater, text=True, check=True)

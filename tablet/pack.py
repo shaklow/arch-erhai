@@ -1,5 +1,6 @@
 """Reassemble the pinned Android v2 installer with a verified Arch overlay."""
 import hashlib
+import io
 import json
 import lzma
 from pathlib import Path
@@ -9,13 +10,109 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 
 HERE = Path(__file__).resolve().parent
+ERHAI_UPDATE_MEMBER = 'utilities/install/usr/local/bin/erhai-update'
+PREBUILT_NAMES = (
+    'erhai-prebuilt-boot.tar.zst',
+    'erhai-prebuilt-host-tools.tar.zst',
+    'erhai-prebuilt-kernel.tar.zst',
+    'erhai-prebuilt-userland.tar.zst',
+)
 
 
 def sha(path):
     with path.open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def patch_erhai_update(source):
+    """Redirect macOS erhai-update from upstream releases to shaklow/arch-erhai tablet-v<version>-<rev> releases."""
+    replacements = [
+        (
+            "RELEASES=https://github.com/yzddmr6/onepluspad-2pro-macos/releases/download\n",
+            "ARCH_API=https://api.github.com/repos/shaklow/arch-erhai/releases\n"
+            "RELEASES=https://github.com/shaklow/arch-erhai/releases/download\n",
+        ),
+        (
+            "release=$RELEASES/v$version\n",
+            "",
+        ),
+        (
+            "# The digests come from GitHub itself. What another release, or this one made anew, left goes; the rest is taken up.\n"
+            "sums=$(get \"$release/PREBUILT-SHA256SUMS\") || fail \"GitHub does not bring version $version\"\n",
+            "tag=\n"
+            "for page in 1 2 3 4 5; do\n"
+            "    found=$(get -H 'Accept: application/vnd.github+json' \"$ARCH_API?per_page=100&page=$page\" | jq -r --arg v \"$version\" '\n"
+            "        ( [ .[]\n"
+            "            | select((.draft | not)\n"
+            "                     and (.tag_name | startswith(\"tablet-v\" + $v + \"-\"))\n"
+            "                     and any(.assets[]?; .name == \"PREBUILT-SHA256SUMS\"))\n"
+            "            | { tag: .tag_name, tail: (.tag_name | ltrimstr(\"tablet-v\" + $v + \"-\")) }\n"
+            "            | select(.tail | test(\"^[0-9]+$\"))\n"
+            "            | { tag, rev: (.tail | tonumber) } ]\n"
+            "          | sort_by(.rev) | last | .tag // \"\" ) + \" \" + (length | tostring)\n"
+            "    ') || fail \"cannot check Arch Erhai releases for version $version\"\n"
+            "    case $found in *' '[0-9]*) ;; *) fail \"cannot check Arch Erhai releases for version $version\" ;; esac\n"
+            "    tag=${found% *}\n"
+            "    count=${found##* }\n"
+            "    [ -z \"$tag\" ] || break\n"
+            "    [ \"${count:-0}\" -ge 100 ] || break\n"
+            "done\n"
+            "[ -n \"$tag\" ] || fail \"Arch Erhai release for version $version is not published yet\"\n"
+            "release=$RELEASES/$tag\n"
+            "\n"
+            "# The digests come from GitHub itself. What another release, or this one made anew, left goes; the rest is taken up.\n"
+            "sums=$(get \"$release/PREBUILT-SHA256SUMS\") || fail \"GitHub does not bring version $version ($tag)\"\n",
+        ),
+    ]
+    for old, new in replacements:
+        if source.count(old) != 1:
+            raise ValueError('Review erhai-update overlay: ' + old)
+        source = source.replace(old, new, 1)
+    if 'yzddmr6/onepluspad-2pro-macos' in source:
+        raise ValueError('erhai-update still references upstream repository')
+    subprocess.run(['sh', '-n'], input=source, text=True, check=True)
+    return source
+
+
+def repack_userland(archive_path):
+    """Replace utilities/install/usr/local/bin/erhai-update in place while preserving all other tar metadata."""
+    archive_path = Path(archive_path).resolve()
+    with tempfile.TemporaryDirectory(dir=archive_path.parent, prefix='.userland-') as tmp:
+        tmp_dir = Path(tmp)
+        in_tar = tmp_dir / 'in.tar'
+        out_tar = tmp_dir / 'out.tar'
+        out_zst = tmp_dir / archive_path.name
+        subprocess.run(['zstd', '-dq', '-f', str(archive_path), '-o', str(in_tar)], check=True)
+        replaced = 0
+        with tarfile.open(in_tar, 'r') as src, tarfile.open(out_tar, 'w') as dst:
+            for member in src.getmembers():
+                if member.name == ERHAI_UPDATE_MEMBER:
+                    if not member.isfile():
+                        raise ValueError(f'Expected regular file for {ERHAI_UPDATE_MEMBER}')
+                    raw = src.extractfile(member).read().decode('utf-8')
+                    patched = patch_erhai_update(raw).encode('utf-8')
+                    info = tarfile.TarInfo(member.name)
+                    info.mode = member.mode
+                    info.uid = member.uid
+                    info.gid = member.gid
+                    info.mtime = member.mtime
+                    info.uname = member.uname
+                    info.gname = member.gname
+                    info.size = len(patched)
+                    dst.addfile(info, io.BytesIO(patched))
+                    replaced += 1
+                elif member.isfile():
+                    dst.addfile(member, src.extractfile(member))
+                else:
+                    dst.addfile(member)
+        if replaced != 1:
+            raise ValueError(f'Expected 1 {ERHAI_UPDATE_MEMBER} in {archive_path.name}, found {replaced}')
+        subprocess.run(['zstd', '-15', '--threads=0', '-q', '-f', str(out_tar), '-o', str(out_zst)], check=True)
+        out_zst.replace(archive_path)
 
 
 def overlay(source):
@@ -96,7 +193,14 @@ def build(up, stock, ui, payload, dest, tag):
     shutil.copyfile(ui/'UniXNU.efi', stage/'UniXNU.efi')
     subprocess.run(['tar', '--sort=name', '--owner=0', '--group=0', '--mtime=@0', '--zstd', '-cf',
                     boot, '-C', stage, *sorted(p.name for p in stage.iterdir())], check=True)
-    sums = ''.join(f'{sha(p)}  {p.name}\n' for p in sorted(dest.glob('erhai-prebuilt-*')))
+    repack_userland(dest/'erhai-prebuilt-userland.tar.zst')
+    manifest = json.loads((stock/'prebuilt-manifest.json').read_text())
+    for role, entry in manifest['archives'].items():
+        archive = dest/entry['filename']
+        entry['bytes'] = archive.stat().st_size
+        entry['sha256'] = sha(archive)
+    (dest/'prebuilt-manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    sums = ''.join(f'{sha(dest/name)}  {name}\n' for name in sorted(PREBUILT_NAMES))
     segment = runpy.run_path(str(up/'boot/installer/erhai-self-image'))['segments']
     hook = runpy.run_path(str(up/'tools/boot-hook.py'))
     image = (stock/'installer.img').read_bytes()
@@ -140,6 +244,8 @@ def build(up, stock, ui, payload, dest, tag):
     hook['seal_boot_image'](body, len(image), None, up/'tools/build-support/avbtool.py', target)
     if segment(target.read_bytes()) != (kernel, ram, dtb, cmd) or target.stat().st_size != len(image):
         raise ValueError('Installer image verification failed')
+    prebuilt_sums = ''.join(f'{sha(dest/name)}  {name}\n' for name in sorted([*PREBUILT_NAMES, 'prebuilt-manifest.json']))
+    (dest/'PREBUILT-SHA256SUMS').write_text(prebuilt_sums + f'{sha(target)}  installer.img\n')
     (dest/'SHA256SUMS').write_text(''.join(f'{sha(p)}  {p.name}\n' for p in sorted(dest.iterdir())))
 
 

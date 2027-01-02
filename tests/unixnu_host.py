@@ -28,6 +28,7 @@ def report(stock):
         lines.append(f'{p.number} {p.first} {p.last} 1 MiB 8300 {p.name}')
     for p in stock.parts:
         lines.extend([f'Partition GUID code: {p.kind}', f'Partition unique GUID: {p.guid}',
+                      f'First sector: {p.first}',
                       f'Attribute flags: {p.flags}', f"Partition name: '{p.name}'"])
     return '\n'.join(lines)
 

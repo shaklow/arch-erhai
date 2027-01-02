@@ -4,7 +4,7 @@
 
 | Input | Role and evidence |
 | --- | --- |
-| [UniXNU v1.2.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/f54fbf6c57a8a744725562eb211d82712d6c9869) | Arch-only and Android + Arch use a clean checkout. Both macOS layouts require [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
+| [UniXNU v1.3.0](https://github.com/yzddmr6/onepluspad-2pro-macos/tree/58fbb28c3de8e10b79753f79461ecf30169f9f17) | Arch-only and Android + Arch use a clean checkout. Both macOS layouts require [our installer patch](../patches/unixnu/0001-single-linux-rootfs.patch) for installation, update and recovery. |
 | [denialwm/linux-perpetua](https://github.com/denialwm/linux-perpetua) | Active kernel. See [board differences](perpetua.md). |
 | [yzddmr6/linux-sm8750 e870203](https://github.com/yzddmr6/linux-sm8750/tree/e87020348141086978e542fcd9661fbf4359e82a) | Previous kernel, pinned by Ubuntu Erhai v1.0.2. Includes the OPD2413 DTB and ABL display handoff fixes. |
 | [Denial Erhai firmware](https://github.com/shaklow/my-arch-repo/tree/main/pkgs/erhai-firmware) | Public Erhai boot tail, pinned archive and per-file hashes. The device supplies DSP firmware from modem and sensor data from super and persist. |
